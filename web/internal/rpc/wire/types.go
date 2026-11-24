@@ -24,6 +24,11 @@ type Member struct {
 
 type Struct []Member
 
+type Call struct {
+	Method string
+	Params []any
+}
+
 type Result struct {
 	Value any
 	Fault *Fault

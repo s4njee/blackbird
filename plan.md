@@ -459,7 +459,7 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 - [ ] `go test -fuzz` targets for the decoder and the SCGI response parser; 10 minutes each without a panic; CI runs 60 s each
 - Verify: `go test ./internal/rpc/xmlrpc -bench . -run Fixture`
 
-**E13.4 — JSON-RPC codec and negotiation**
+**E13.4 — JSON-RPC codec and negotiation — in progress (codex/story/E13.4-jsonrpc-negotiation)**
 `Depends:` E13.3 · `Area:` `internal/rpc/jsonrpc/`, `client.go`
 - [ ] Probe `system.client_version` with JSON; use JSON-RPC when available unless config forces XML. `load.raw*` always goes over XML-RPC (S1 F4)
 - [ ] One conformance suite runs against both codecs, using every shared fixture

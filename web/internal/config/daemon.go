@@ -11,6 +11,7 @@ import (
 // Daemon describes how to reach the RPC endpoint and where its password is stored.
 type Daemon struct {
 	URL          string `toml:"url"`
+	Protocol     string `toml:"protocol"`
 	Username     string `toml:"username"`
 	PasswordFile string `toml:"password_file"`
 	PasswordEnv  string `toml:"password_env"`
@@ -26,6 +27,9 @@ func (d *Daemon) configure(directory string) error {
 		if _, err := rpc.ParseEndpoint(d.URL); err != nil {
 			return err
 		}
+	}
+	if _, err := rpc.ParseProtocol(d.Protocol); err != nil {
+		return err
 	}
 	for _, key := range []*string{&d.PasswordFile, &d.CAFile} {
 		if *key != "" && !filepath.IsAbs(*key) {
