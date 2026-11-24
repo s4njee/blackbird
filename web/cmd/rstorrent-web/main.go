@@ -32,6 +32,7 @@ func main() {
 const usage = `Usage:
   rstorrent-web serve [--config PATH] [--dev]
   rstorrent-web config check [--config PATH]
+  rstorrent-web rpc [--url ENDPOINT] call|list|stats|bench [options]
   rstorrent-web version
 `
 
@@ -87,6 +88,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		}
 
 		return serve(ctx, cfg.Listen, newLogger(stderr, *dev))
+	case "rpc":
+		return runRPC(ctx, args[1:], stdout, stderr)
 	default:
 		return fmt.Errorf("unknown command %q (see --help)", args[0])
 	}

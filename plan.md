@@ -479,7 +479,7 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 *The catalogue test matched all 87 columns to the Rust declarations and shared documentation. The recordings exercised row widths and types in both protocols. The mock supplied nonempty peer rows. Docker validated all download columns across 10,000 torrents and round-tripped a label. The bulk test observed batches of 500, 500, and 1.*
 
-**E13.6 — Debug CLI**
+**E13.6 — Debug CLI — in progress (codex/story/E13.6-rpc-cli)**
 `Depends:` E13.5 · `Area:` `cmd/rstorrent-web/rpc.go`
 - [ ] `rstorrent-web rpc call <method> [args…]`, `rpc list [--json]`, `rpc stats`, `rpc bench --fields N`, with `--url`
 - [ ] Exit demo: `rpc list` over 10k Docker torrents in < 1 s (JSON-RPC)
