@@ -309,7 +309,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 |---|---|---|---|---|---|
 | **M10 v2 foundations** | all | Scaffolds, shared spec and tokens, protocol v0, spikes | E12 | `make -C web build` produces one binary serving the Solid shell; ADR-0006…0009 written | done (2026-11-24) |
 | **M11 Go RPC client** | W-back | Talk to rtorrent from Go, fast | E13 | `rstorrent-web rpc list` prints 10k torrents in < 1 s (JSON) | done (2026-11-24) |
-| **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | not started |
+| **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | in progress |
 | **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | not started |
 | **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | not started |
 | **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | not started |
@@ -497,7 +497,7 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). Follow ADR-0003 and its amendment for polling.
 
-**E14.1 — Store**
+**E14.1 — Store — in progress (codex/story/E14.1-torrent-store)**
 `Depends:` E13.5 · `Area:` `engine/store.go`
 - [ ] Dense `uint32` ids with a hash → id map; ids freed on removal and stable for a row's life; the store has an `epoch`
 - [ ] Hot numeric fields in struct-of-arrays; strings interned (labels, hosts, directories, messages)
