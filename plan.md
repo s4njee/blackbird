@@ -507,7 +507,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *At 10,000 rows, the T2 apply benchmark took 0.239 ms unchanged and 0.403 ms with every row changed on an AMD Ryzen 9 7900X. The unchanged case allocated zero bytes per operation.*
 
-**E14.2 — Poll scheduler**
+**E14.2 — Poll scheduler — in progress (codex/story/E14.2-poll-scheduler)**
 `Depends:` E14.1 · `Area:` `engine/scheduler.go`
 *As an operator, I want live data without overloading rtorrent, whatever the number of open browsers.*
 - [ ] Tiers T1 (custom view `rstorrent_active`, recreated on reconnect), T2, T3, T4 (flattened tracker columns), Global, Detail, with the desktop's default intervals and scaling by torrent count

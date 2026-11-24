@@ -25,12 +25,17 @@ func (r RowRequest) Call() Call {
 
 // ReadRows checks the row width and scalar kinds against the requested columns.
 func (c *Client) ReadRows(ctx context.Context, request RowRequest, yield RowFunc) (int, error) {
-	return c.CallRows(ctx, request.call, func(row []Cell) error {
-		if err := request.validate(row); err != nil {
+	return c.CallRows(ctx, request.call, request.RowSink(yield))
+}
+
+// RowSink checks a batch result against the requested columns before yielding it.
+func (r RowRequest) RowSink(yield RowFunc) RowFunc {
+	return func(row []Cell) error {
+		if err := r.validate(row); err != nil {
 			return err
 		}
 		return yield(row)
-	})
+	}
 }
 
 func (r RowRequest) validate(row []Cell) error {

@@ -116,14 +116,15 @@ type Torrent struct {
 // Store uses stable dense slots and columnar hot data. Its owner serializes
 // reads and writes. A new store starts a new epoch.
 type Store struct {
-	epoch      string
-	index      map[string]ID
-	free       []ID
-	seen       []uint64
-	generation uint64
-	lastActive []ID
-	nextActive []ID
-	strings    internPool
+	epoch         string
+	index         map[string]ID
+	free          []ID
+	seen          []uint64
+	generation    uint64
+	lastActive    []ID
+	nextActive    []ID
+	strings       internPool
+	pendingStatic int
 
 	static    []StaticRow
 	flags     []Flags
@@ -219,6 +220,7 @@ func (s *Store) add(hash string) ID {
 	}
 	s.static[id] = StaticRow{Hash: hash, Name: hash, Priority: 2}
 	s.index[hash] = id
+	s.pendingStatic++
 	return id
 }
 
@@ -228,6 +230,9 @@ func (s *Store) remove(id ID) {
 		s.strings.release(text)
 	}
 	delete(s.index, row.Hash)
+	if !s.flags[id].Has(HasStatic) {
+		s.pendingStatic--
+	}
 	s.static[id] = StaticRow{}
 	s.flags[id] = 0
 	s.seen[id] = 0
@@ -335,6 +340,9 @@ func (s *Store) ApplyStatic(rows []StaticRow) Delta {
 			continue
 		}
 		old := &s.static[id]
+		if !s.flags[id].Has(HasStatic) {
+			s.pendingStatic--
+		}
 		mask := s.applyStatic(id, old, row)
 		if mask != 0 {
 			delta.Changed = append(delta.Changed, IDMask{id, row.Hash, mask})
