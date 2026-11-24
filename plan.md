@@ -430,14 +430,16 @@ Story format: **ID — title** · `Depends` · `Area`, then the user story, acce
 
 A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tests and fixtures are the reference.
 
-**E13.1 — SCGI transport — in progress (codex/story/E13.1-scgi-transport)**
+**E13.1 — SCGI transport**
 `Depends:` E12.2 · `Area:` `internal/rpc/scgi.go`, `transport.go`
 *As the server, I want to reach rtorrent over a Unix socket or TCP, so that it works with local and LAN daemons.*
-- [ ] URLs `unix:///path/rpc.socket` and `scgi://host:port`, parsed by the same rules as the desktop (`endpoint.rs`)
-- [ ] Correct netstring headers (`CONTENT_LENGTH`, `SCGI 1`, `CONTENT_TYPE`); handles responses with and without a `Status:` line
-- [ ] Concurrency limit (default 2) shared by every caller of a daemon; per-request timeouts (10 s, multicall and `view.filter_all` 30 s) via `context.Context`; body cap 1 GiB
-- [ ] Typed errors with the desktop's user-facing messages: socket not found, permission denied, connection refused, not rtorrent, stopped mid-response, timeout
+- [x] URLs `unix:///path/rpc.socket` and `scgi://host:port`, parsed by the same rules as the desktop (`endpoint.rs`)
+- [x] Correct netstring headers (`CONTENT_LENGTH`, `SCGI 1`, `CONTENT_TYPE`); handles responses with and without a `Status:` line
+- [x] Concurrency limit (default 2) shared by every caller of a daemon; per-request timeouts (10 s, multicall and `view.filter_all` 30 s) via `context.Context`; body cap 1 GiB
+- [x] Typed errors with the desktop's user-facing messages: socket not found, permission denied, connection refused, not rtorrent, stopped mid-response, timeout
 - Verify: `go test -race ./internal/rpc -run SCGI` (against `testkit mock`, started by `TestMain` when `RSTORRENT_MOCK` is unset)
+
+*The race suite passed in 1.72 s. It exercised XML and JSON round trips over the Rust mock's Unix and TCP listeners. Scripted peers verified the two-request limit across transports, parent deadlines, size bounds, and transport error messages.*
 
 **E13.2 — HTTP(S) transport**
 `Depends:` E13.1 · `Area:` `internal/rpc/http.go`

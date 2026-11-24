@@ -41,6 +41,13 @@ jobs:
         with:
           go-version-file: web/go.mod
           cache-dependency-path: web/go.sum
+      - uses: dtolnay/rust-toolchain@1.98.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: go-rpc-mock
+      - name: Build the RPC mock daemon
+        working-directory: .
+        run: cargo build --locked --bin rstorrent-testkit
       - name: Install Go checks
         run: |
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
