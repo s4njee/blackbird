@@ -98,6 +98,10 @@ func (p pollStub) Batch(_ context.Context, calls []rpc.Call, sinks map[int]rpc.R
 	return p.batch(calls, sinks)
 }
 
+func (p pollStub) SystemBatch(ctx context.Context, calls []rpc.Call) ([]rpc.Result, error) {
+	return p.Batch(ctx, calls, nil)
+}
+
 func (p pollStub) ReadRows(_ context.Context, request rpc.RowRequest, sink rpc.RowFunc) (int, error) {
 	return p.read(request, request.RowSink(sink))
 }

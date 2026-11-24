@@ -73,6 +73,7 @@ const (
 	MultiFile
 	Private
 	HasStatic
+	Optimistic
 )
 
 const slimFlags = Started | Open | Transferring | Complete | Hashing | Queued | PausedByUs | Forced
@@ -351,7 +352,7 @@ func (s *Store) applySlimAt(rows []SlimRow, scope Scope, now time.Time) Delta {
 }
 
 func (s *Store) applySlim(id ID, row SlimRow) Mask {
-	flags := s.flags[id]&^slimFlags | row.Flags&slimFlags
+	flags := s.flags[id]&^(slimFlags|Optimistic) | row.Flags&slimFlags
 	var mask Mask
 	if flags.Has(Open) {
 		mask |= change(&s.completed[id], row.Completed, Progress)

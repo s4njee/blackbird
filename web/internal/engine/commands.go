@@ -1,0 +1,362 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"rstorrent/web/internal/rpc"
+	"rstorrent/web/internal/rpc/wire"
+)
+
+type Action string
+
+const (
+	Start         Action = "start"
+	Pause         Action = "pause"
+	Stop          Action = "stop"
+	Recheck       Action = "recheck"
+	Reannounce    Action = "reannounce"
+	Remove        Action = "remove"
+	SetLabel      Action = "set-label"
+	SetPriority   Action = "set-priority"
+	ForceStart    Action = "force-start"
+	ReturnToQueue Action = "return-to-queue"
+)
+
+const (
+	queuedKey = "rstorrent.queued"
+	pausedKey = "rstorrent.paused"
+	forcedKey = "rstorrent.forced"
+)
+
+var ErrDisconnected = errors.New("rtorrent is disconnected. Changes are unavailable")
+var ErrCommandQueueFull = errors.New("rtorrent command queue is full")
+
+type Command struct {
+	UserID   string
+	Action   Action
+	Hashes   []string
+	Label    string
+	Priority uint8
+}
+
+type CommandResult struct {
+	Hash  string
+	Error string
+}
+
+type CommandReport struct {
+	ID       uint64
+	UserID   string
+	Action   Action
+	QueuedAt time.Time
+	Results  []CommandResult
+}
+
+type CommandFault struct {
+	CommandID uint64
+	UserID    string
+	Hash      string
+	Message   string
+}
+
+type queuedCommand struct {
+	Command
+	id    uint64
+	at    time.Time
+	reply chan CommandReport
+}
+
+const maxQueuedCommands = 128
+
+// QueueCommand schedules an audited command on the daemon's polling loop.
+// The returned channel receives one report even if the engine disconnects.
+func (e *Engine) QueueCommand(command Command) (<-chan CommandReport, error) {
+	if strings.TrimSpace(command.UserID) == "" {
+		return nil, errors.New("a user id is required for torrent commands")
+	}
+	switch command.Action {
+	case Start, Pause, Stop, Recheck, Reannounce, Remove, SetLabel, ForceStart, ReturnToQueue:
+	case SetPriority:
+		if command.Priority > 3 {
+			return nil, errors.New("torrent priority must be between 0 and 3")
+		}
+	default:
+		return nil, fmt.Errorf("unknown torrent action %q", command.Action)
+	}
+	targets := make([]string, 0, len(command.Hashes))
+	seen := make(map[string]struct{}, len(command.Hashes))
+	for _, hash := range command.Hashes {
+		hash = rowHash(strings.TrimSpace(hash))
+		if hash == "" {
+			return nil, errors.New("torrent hash is required")
+		}
+		if _, duplicate := seen[hash]; !duplicate {
+			seen[hash] = struct{}{}
+			targets = append(targets, hash)
+		}
+	}
+	if len(targets) == 0 {
+		return nil, errors.New("a torrent command requires at least one target")
+	}
+	command.Hashes = targets
+	e.mu.Lock()
+	if !e.connected {
+		e.mu.Unlock()
+		return nil, ErrDisconnected
+	}
+	if len(e.commands) >= maxQueuedCommands {
+		e.mu.Unlock()
+		return nil, ErrCommandQueueFull
+	}
+	e.nextCommand++
+	request := queuedCommand{Command: command, id: e.nextCommand, at: time.Now(), reply: make(chan CommandReport, 1)}
+	e.commands = append(e.commands, request)
+	e.mu.Unlock()
+	e.signal()
+	return request.reply, nil
+}
+
+func (e *Engine) takeCommands() []queuedCommand {
+	e.mu.Lock()
+	pending := e.commands
+	e.commands = nil
+	e.mu.Unlock()
+	return pending
+}
+
+func (e *Engine) rejectCommands(commands []queuedCommand, err error) {
+	for _, command := range commands {
+		results := make([]CommandResult, len(command.Hashes))
+		for i, hash := range command.Hashes {
+			results[i] = CommandResult{Hash: hash, Error: err.Error()}
+		}
+		e.finishCommand(command, results)
+	}
+}
+
+func (e *Engine) finishCommand(command queuedCommand, results []CommandResult) {
+	report := CommandReport{ID: command.id, UserID: command.UserID, Action: command.Action, QueuedAt: command.at, Results: results}
+	// The audit report and individual fault events precede the reply.
+	for _, result := range results {
+		if result.Error != "" {
+			e.emit(Update{Fault: &CommandFault{command.id, command.UserID, result.Hash, result.Error}})
+		}
+	}
+	audit := report
+	audit.Results = slices.Clone(report.Results)
+	e.emit(Update{Command: &audit})
+	command.reply <- report
+	close(command.reply)
+}
+
+func (s *scheduler) drainCommands(ctx context.Context) error {
+	for {
+		pending := s.engine.takeCommands()
+		if len(pending) == 0 {
+			return nil
+		}
+		for i, command := range pending {
+			if err := ctx.Err(); err != nil {
+				s.engine.rejectCommands(pending[i:], ErrDisconnected)
+				return err
+			}
+			if err := s.soft("Command", s.execute(ctx, command)); err != nil {
+				s.engine.rejectCommands(pending[i+1:], ErrDisconnected)
+				return err
+			}
+		}
+	}
+}
+
+type optimisticRow struct {
+	id            ID
+	flags         Flags
+	down, up      uint64
+	derived       derivedRow
+	stallDeadline time.Time
+}
+
+func (s *Store) showCommand(hash string, action Action, now time.Time) (optimisticRow, IDMask, bool) {
+	id, known := s.ID(hash)
+	if !known {
+		return optimisticRow{}, IDMask{}, false
+	}
+	flags := s.flags[id]
+	knownFlags := flags
+	switch action {
+	case Start:
+		flags = flags&^PausedByUs | Started | Open | Transferring
+	case ForceStart:
+		flags = flags&^(PausedByUs|Queued) | Started | Open | Transferring | Forced
+	case ReturnToQueue:
+		flags &^= Forced
+	case Pause:
+		flags = flags&^(Transferring|Queued) | PausedByUs
+	case Stop:
+		flags &^= Started | Transferring | Open | Queued | PausedByUs
+	case Recheck:
+		flags |= Hashing
+	default:
+		return optimisticRow{}, IDMask{}, false
+	}
+	before := s.aggregateRow(id)
+	previous := optimisticRow{
+		id: id, flags: knownFlags, down: s.downRates[id], up: s.upRates[id],
+		derived: s.derived[id], stallDeadline: s.stallPending[id],
+	}
+	mask := change(&s.flags[id], flags|Optimistic, FlagsChanged)
+	if action == Pause || action == Stop {
+		mask |= change(&s.downRates[id], 0, Rates) | change(&s.upRates[id], 0, Rates)
+		if !downloading(flags) {
+			mask |= s.sampleDerived(id, 0, now)
+		}
+	}
+	mask |= s.deriveStatus(id, now)
+	s.aggregate.update(before, s.aggregateRow(id))
+	return previous, IDMask{id, hash, mask}, true
+}
+
+func (s *Store) undoCommand(hash string, previous optimisticRow) IDMask {
+	id := previous.id
+	before := s.aggregateRow(id)
+	mask := change(&s.flags[id], previous.flags, FlagsChanged) |
+		change(&s.downRates[id], previous.down, Rates) |
+		change(&s.upRates[id], previous.up, Rates) |
+		change(&s.derived[id].Status, previous.derived.Status, StatusChanged) |
+		change(&s.derived[id].ETA, previous.derived.ETA, ETAChanged) |
+		change(&s.derived[id].ExternalPause, previous.derived.ExternalPause, FlagsChanged)
+	s.derived[id] = previous.derived
+	if previous.stallDeadline.IsZero() {
+		delete(s.stallPending, id)
+	} else {
+		s.stallPending[id] = previous.stallDeadline
+	}
+	s.aggregate.update(before, s.aggregateRow(id))
+	return IDMask{id, hash, mask}
+}
+
+func (s *scheduler) execute(ctx context.Context, request queuedCommand) error {
+	e := s.engine
+	results := make([]CommandResult, len(request.Hashes))
+	saved := make(map[int]optimisticRow)
+	var optimistic Delta
+	calls := make([]rpc.Call, 0, len(request.Hashes))
+	caller := make([]int, 0, len(request.Hashes))
+	now := time.Now()
+	e.mu.Lock()
+	for index, hash := range request.Hashes {
+		results[index].Hash = hash
+		id, known := e.store.ID(hash)
+		paused := known && e.store.flags[id].Has(Started) && !e.store.flags[id].Has(Transferring)
+		if previous, changed, ok := e.store.showCommand(hash, request.Action, now); ok {
+			saved[index] = previous
+			if changed.Mask != 0 {
+				optimistic.Changed = append(optimistic.Changed, changed)
+			}
+		}
+		for _, call := range commandCalls(request.Command, hash, paused) {
+			calls = append(calls, call)
+			caller = append(caller, index)
+		}
+	}
+	e.mu.Unlock()
+	e.publishDelta(optimistic)
+
+	rpcErr := s.sendCommandCalls(ctx, calls, caller, results)
+	var reverted Delta
+	e.mu.Lock()
+	for i, result := range results {
+		if previous, ok := saved[i]; ok && result.Error != "" {
+			if changed := e.store.undoCommand(result.Hash, previous); changed.Mask != 0 {
+				reverted.Changed = append(reverted.Changed, changed)
+			}
+		}
+	}
+	e.mu.Unlock()
+	e.publishDelta(reverted)
+
+	switch request.Action {
+	case Remove:
+		s.refreshFull = true
+	case SetLabel, SetPriority:
+		s.refreshStatic = true
+	default:
+		if s.reconcile == nil {
+			s.reconcile = make(map[string]struct{})
+		}
+		for _, hash := range request.Hashes {
+			s.reconcile[hash] = struct{}{}
+		}
+	}
+	e.finishCommand(request, results)
+	return rpcErr
+}
+
+func (s *scheduler) sendCommandCalls(ctx context.Context, calls []rpc.Call, caller []int, results []CommandResult) error {
+	for offset := 0; offset < len(calls); {
+		end := min(offset+rpc.MaxBulkBatch, len(calls))
+		start := time.Now()
+		replies, err := s.client.SystemBatch(ctx, calls[offset:end])
+		s.addBusy(start)
+		if err == nil && len(replies) != end-offset {
+			err = &wire.DecodeError{Detail: "system.multicall returned the wrong command count"}
+		}
+		if err != nil {
+			for _, owner := range caller[offset:] {
+				if results[owner].Error == "" {
+					results[owner].Error = err.Error()
+				}
+			}
+			return err
+		}
+		for i, reply := range replies {
+			owner := caller[offset+i]
+			if reply.Fault != nil && results[owner].Error == "" {
+				results[owner].Error = reply.Fault.Message
+				if results[owner].Error == "" {
+					results[owner].Error = reply.Fault.Error()
+				}
+			}
+		}
+		offset = end
+	}
+	return nil
+}
+
+func commandCalls(command Command, hash string, paused bool) []rpc.Call {
+	call := func(method string) rpc.Call { return rpc.Call{Method: method, Params: []any{hash}} }
+	custom := func(key, value string) rpc.Call { return rpc.DownloadCustomSet(hash, key, value) }
+	start := "d.start"
+	if paused {
+		start = "d.resume"
+	}
+	switch command.Action {
+	case Start:
+		return []rpc.Call{call(start), custom(pausedKey, "")}
+	case Pause:
+		return []rpc.Call{call("d.pause"), custom(pausedKey, "1"), custom(queuedKey, "")}
+	case Stop:
+		return []rpc.Call{call("d.stop"), call("d.close"), custom(queuedKey, "")}
+	case Recheck:
+		return []rpc.Call{call("d.check_hash")}
+	case Reannounce:
+		return []rpc.Call{call("d.tracker_announce")}
+	case Remove:
+		return []rpc.Call{call("d.erase")}
+	case SetLabel:
+		return []rpc.Call{rpc.DownloadLabelSet(hash, command.Label)}
+	case SetPriority:
+		return []rpc.Call{rpc.DownloadPrioritySet(hash, int64(command.Priority))}
+	case ForceStart:
+		return []rpc.Call{custom(forcedKey, "1"), custom(queuedKey, ""), call(start), custom(pausedKey, "")}
+	case ReturnToQueue:
+		return []rpc.Call{custom(forcedKey, "")}
+	default:
+		return nil
+	}
+}

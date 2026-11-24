@@ -511,12 +511,14 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 `Depends:` E14.1 · `Area:` `engine/scheduler.go`
 *As an operator, I want live data without overloading rtorrent, whatever the number of open browsers.*
 - [ ] Tiers T1 (custom view `rstorrent_active`, recreated on reconnect), T2, T3, T4 (flattened tracker columns), Global, Detail, with the desktop's default intervals and scaling by torrent count
-- [ ] T0 = union of `visible` ids from all browsers, capped at 200, every 1 s
-- [ ] Detail polling only for focused (hash, tab) pairs, deduplicated across browsers
-- [ ] Adaptive back-off: RPC busy > 10% for 10 s doubles T2/T4 intervals up to a cap; recovers when load drops
-- [ ] Idle mode with no browsers: Global + T1 at 5 s, T2 at 30 s
-- [ ] WNFR-8 verified at 10k against Docker with 1 and 20 simulated browsers
+- [x] T0 = union of `visible` ids from all browsers, capped at 200, every 1 s
+- [x] Detail polling only for focused (hash, tab) pairs, deduplicated across browsers
+- [x] Adaptive back-off: RPC busy > 10% for 10 s doubles T2/T4 intervals up to a cap; recovers when load drops
+- [x] Idle mode with no browsers: Global + T1 at 5 s, T2 at 30 s
+- [x] WNFR-8 verified at 10k against Docker with 1 and 20 simulated browsers
 - Verify: `go test ./internal/engine -run Scheduler -tags integration`; record busy % here
+
+*On Docker rtorrent 0.15.7 with 10,000 torrents and two 120-second windows, single-browser RPC busy was 3.421% and 20-browser busy was 3.388%. Both polled 200 visible rows and one shared detail focus. CPU was 0.806% and 0.835% of one core, respectively, with peak RSS of 36.52 MB and 36.87 MB.*
 
 **E14.3 — Status and derived state**
 `Depends:` E14.1, E12.5 · `Area:` `engine/status.go`, `engine/derive.go`
@@ -527,7 +529,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *All 78 shared cases passed. The randomized aggregate test matched a full recount after each of 1,000 rounds. With derived fields and aggregates enabled, the 10,000-row store benchmark was 0.357 ms unchanged with zero allocations, and 0.683 ms all changed.*
 
-**E14.4 — Commands and optimistic state**
+**E14.4 — Commands and optimistic state — in progress (codex/story/E14.4-optimistic-commands)**
 `Depends:` E14.2 · `Area:` `engine/commands.go`
 - [ ] Commands drain before each poll round and wake the loop
 - [ ] An optimistic overlay is applied at once and broadcast as a normal delta; reconciled on the next poll; on fault it reverts and emits an `event` with the rtorrent fault message

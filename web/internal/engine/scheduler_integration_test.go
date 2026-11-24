@@ -161,3 +161,67 @@ func residentBytes(t *testing.T) uint64 {
 	t.Fatalf("could not read VmRSS: %v", lines.Err())
 	return 0
 }
+
+func TestCommandDockerSystemMulticall(t *testing.T) {
+	address := os.Getenv("RSTORRENT_ENGINE_TEST_URL")
+	if address == "" {
+		t.Skip("set RSTORRENT_ENGINE_TEST_URL to the Docker fixture daemon")
+	}
+	endpoint, err := rpc.ParseEndpoint(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, err := rpc.NewTransport(endpoint, rpc.TransportOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(transport.CloseIdleConnections)
+	ready := make(chan struct{}, 1)
+	e := New(transport, rpc.Auto, Config{OnUpdate: func(update Update) {
+		if update.Global != nil {
+			select {
+			case ready <- struct{}{}:
+			default:
+			}
+		}
+	}})
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- e.Run(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != context.Canceled {
+			t.Errorf("engine stopped: %v", err)
+		}
+	}()
+	select {
+	case <-ready:
+	case <-time.After(15 * time.Second):
+		t.Fatal("fixture daemon did not finish its initial poll")
+	}
+	rows := e.Snapshot().Rows
+	if len(rows) != 10_000 || !rows[0].Flags.Has(HasStatic) {
+		t.Fatal("expected 10,000 fixture torrents with static fields")
+	}
+	row := rows[0]
+	absent := strings.Repeat("F", 40)
+	for _, row := range rows {
+		if row.Hash == absent {
+			t.Fatal("fixture includes the synthetic missing hash")
+		}
+	}
+	reply, err := e.QueueCommand(Command{UserID: "integration", Action: SetLabel, Label: row.Label, Hashes: []string{row.Hash, absent}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case result := <-reply:
+		if len(result.Results) != 2 || result.Results[0].Hash != row.Hash || result.Results[0].Error != "" ||
+			result.Results[1].Hash != absent || result.Results[1].Error == "" {
+			t.Fatalf("result: %+v", result)
+		}
+		t.Logf("successful fixture command and missing-target fault in one system.multicall: %s", result.Results[1].Error)
+	case <-time.After(15 * time.Second):
+		t.Fatal("command did not return a report")
+	}
+}

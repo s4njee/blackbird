@@ -183,6 +183,19 @@ func (c *Client) Batch(ctx context.Context, calls []Call, rowSinks map[int]RowFu
 		}
 	}
 
+	return c.systemBatch(ctx, calls, rowSinks)
+}
+
+// SystemBatch sends one XML system.multicall, retaining each member's result.
+// rtorrent's JSON protocol has no system.multicall method.
+func (c *Client) SystemBatch(ctx context.Context, calls []Call) ([]Result, error) {
+	if len(calls) == 0 {
+		return []Result{}, nil
+	}
+	return c.systemBatch(ctx, calls, nil)
+}
+
+func (c *Client) systemBatch(ctx context.Context, calls []Call, rowSinks map[int]RowFunc) ([]Result, error) {
 	batch := SystemMulticall(calls)
 	request, err := xmlrpc.EncodeCall(batch.Method, batch.Params)
 	if err != nil {

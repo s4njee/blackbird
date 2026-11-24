@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -80,9 +81,11 @@ type PollStats struct {
 }
 
 type Update struct {
-	Delta  Delta
-	Global *GlobalStats
-	Detail *Detail
+	Delta   Delta
+	Global  *GlobalStats
+	Detail  *Detail
+	Command *CommandReport
+	Fault   *CommandFault
 }
 
 type Snapshot struct {
@@ -95,6 +98,7 @@ type Snapshot struct {
 type sessionRPC interface {
 	Info() rpc.DaemonInfo
 	Batch(context.Context, []rpc.Call, map[int]rpc.RowFunc) ([]rpc.Result, error)
+	SystemBatch(context.Context, []rpc.Call) ([]rpc.Result, error)
 	ReadRows(context.Context, rpc.RowRequest, rpc.RowFunc) (int, error)
 }
 
@@ -105,12 +109,15 @@ type Engine struct {
 	dial   func(context.Context) (sessionRPC, error)
 	wake   chan struct{}
 
-	mu       sync.RWMutex
-	running  bool
-	store    *Store
-	browsers map[string]Interest
-	globals  GlobalStats
-	stats    PollStats
+	mu          sync.RWMutex
+	running     bool
+	connected   bool
+	commands    []queuedCommand
+	nextCommand uint64
+	store       *Store
+	browsers    map[string]Interest
+	globals     GlobalStats
+	stats       PollStats
 }
 
 func New(transport *rpc.Transport, protocol rpc.Protocol, config Config) *Engine {
@@ -130,7 +137,7 @@ func newEngine(dial func(context.Context) (sessionRPC, error), config Config) *E
 }
 
 func (e *Engine) SetInterest(browser string, interest Interest) {
-	interest.Visible = slices.Clone(interest.Visible[:min(len(interest.Visible), visibleLimit)])
+	interest.Visible = slices.Clone(interest.Visible)
 	interest.Focus.Hash = rowHash(interest.Focus.Hash)
 	e.mu.Lock()
 	e.browsers[browser] = interest
@@ -203,12 +210,19 @@ func (e *Engine) Run(ctx context.Context) error {
 	defer func() {
 		e.mu.Lock()
 		e.running = false
+		e.connected = false
+		pending := e.commands
+		e.commands = nil
 		e.mu.Unlock()
+		e.rejectCommands(pending, ErrDisconnected)
 	}()
 	client, err := e.dial(ctx)
 	if err != nil {
 		return err
 	}
+	e.mu.Lock()
+	e.connected = true
+	e.mu.Unlock()
 	s := scheduler{engine: e, client: client, logFaults: make(map[string]string)}
 	return s.run(ctx)
 }
@@ -222,6 +236,9 @@ type scheduler struct {
 	busy, windowBusy time.Duration
 	windowStart      time.Time
 	backoff          uint8
+	reconcile        map[string]struct{}
+	refreshFull      bool
+	refreshStatic    bool
 }
 
 func (s *scheduler) run(ctx context.Context) error {
@@ -231,32 +248,43 @@ func (s *scheduler) run(ctx context.Context) error {
 		return err
 	}
 	var full, static, active, global, visible, detail, swarm, tick time.Time
+	var lastFull, lastSwarm time.Time
 	var count int
 	idle := s.engine.idle()
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for ctx.Err() == nil {
+		if err := s.drainCommands(ctx); err != nil {
+			return err
+		}
 		now := time.Now()
 		if changed := s.engine.idle(); changed != idle {
 			idle = changed
 			full, active, global, visible, detail = now, now, now, now, now
 		}
 		config := s.engine.config.Intervals
-		pollFull := !now.Before(full)
+		pollFull := s.refreshFull || len(s.reconcile) > visibleLimit || !now.Before(full)
 		if pollFull {
-			if err := s.soft("T2", s.pollFull(ctx)); err != nil {
+			pollErr := s.pollFull(ctx)
+			if err := s.soft("T2", pollErr); err != nil {
 				return err
 			}
+			if pollErr == nil || len(s.reconcile) > visibleLimit {
+				clear(s.reconcile)
+			}
 			count = s.engine.count()
+			lastFull = now
 			full = now.Add(config.full(count, idle) << s.backoff)
+			s.refreshFull = false
 		}
-		refreshStatic := !now.Before(static)
+		refreshStatic := s.refreshStatic || !now.Before(static)
 		if refreshStatic || pollFull && s.engine.needsStatic() {
 			if err := s.soft("T3", s.pollStatic(ctx, refreshStatic)); err != nil {
 				return err
 			}
 			if refreshStatic {
 				static = now.Add(interval(config.Static, 10*time.Minute))
+				s.refreshStatic = false
 			}
 		}
 		if !now.Before(global) {
@@ -288,18 +316,26 @@ func (s *scheduler) run(ctx context.Context) error {
 				detail = now.Add(interval(config.Detail, time.Second))
 			}
 		}
+		if len(s.reconcile) != 0 {
+			hashes := slices.Sorted(maps.Keys(s.reconcile))
+			if err := s.soft("command reconciliation", s.pollVisible(ctx, hashes)); err != nil {
+				return err
+			}
+			clear(s.reconcile)
+		}
 		if !now.Before(swarm) {
 			if err := s.soft("T4", s.pollSwarm(ctx)); err != nil {
 				return err
 			}
+			lastSwarm = now
 			swarm = now.Add(interval(config.Swarm, time.Minute) << s.backoff)
 		}
 		if !now.Before(tick) {
 			updated := time.Now()
 			s.engine.tick(updated)
 			if s.adapt(updated) {
-				full = now.Add(config.full(count, idle) << s.backoff)
-				swarm = now.Add(interval(config.Swarm, time.Minute) << s.backoff)
+				full = lastFull.Add(config.full(count, idle) << s.backoff)
+				swarm = lastSwarm.Add(interval(config.Swarm, time.Minute) << s.backoff)
 			}
 			s.engine.setPollStats(PollStats{
 				Since: start, MeasuredAt: updated, Torrents: count, RPCBusy: s.busy, BackoffLevel: s.backoff,
