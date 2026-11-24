@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"iter"
 	"math"
+	"strconv"
 	"strings"
+	"time"
 )
 
 type ID uint32
@@ -27,10 +29,13 @@ const (
 	Dates
 	Queue
 	Priority
+	StatusChanged
+	ETAChanged
+	SwarmChanged
 )
 
 const AllFields = Rates | Progress | FlagsChanged | Peers | Uploaded | Message |
-	Name | Size | Label | Tracker | Directory | Dates | Queue | Priority
+	Name | Size | Label | Tracker | Directory | Dates | Queue | Priority | StatusChanged | ETAChanged | SwarmChanged
 
 type IDMask struct {
 	ID   ID
@@ -79,6 +84,13 @@ type OptionalUint32 struct {
 	Valid bool
 }
 
+func (n OptionalUint32) MarshalJSON() ([]byte, error) {
+	if !n.Valid {
+		return []byte("null"), nil
+	}
+	return strconv.AppendUint(nil, uint64(n.Value), 10), nil
+}
+
 // SlimRow carries one row from T0, T1, or T2. Peers and seeds use signed
 // values on the wire and are clamped to the store's unsigned range.
 type SlimRow struct {
@@ -108,6 +120,7 @@ type StaticRow struct {
 type Torrent struct {
 	ID ID
 	StaticRow
+	Derived
 	DownRate, UpRate, Completed, UpTotal uint64
 	Peers, Seeds                         uint32
 	Message                              string
@@ -125,6 +138,8 @@ type Store struct {
 	nextActive    []ID
 	strings       internPool
 	pendingStatic int
+	stallPending  map[ID]time.Time
+	aggregate     Aggregates
 
 	static    []StaticRow
 	flags     []Flags
@@ -136,25 +151,29 @@ type Store struct {
 	peers     []uint32
 	seeds     []uint32
 	messages  []string
+	derived   []derivedRow
 }
 
 func NewStore(capacity int) *Store {
 	capacity = max(0, capacity)
 	return &Store{
-		epoch:     rand.Text(),
-		index:     make(map[string]ID, capacity),
-		seen:      make([]uint64, 0, capacity),
-		strings:   make(internPool),
-		static:    make([]StaticRow, 0, capacity),
-		flags:     make([]Flags, 0, capacity),
-		downRates: make([]uint64, 0, capacity),
-		upRates:   make([]uint64, 0, capacity),
-		completed: make([]uint64, 0, capacity),
-		upTotals:  make([]uint64, 0, capacity),
-		sizes:     make([]uint64, 0, capacity),
-		peers:     make([]uint32, 0, capacity),
-		seeds:     make([]uint32, 0, capacity),
-		messages:  make([]string, 0, capacity),
+		epoch:        rand.Text(),
+		index:        make(map[string]ID, capacity),
+		seen:         make([]uint64, 0, capacity),
+		strings:      make(internPool),
+		stallPending: make(map[ID]time.Time),
+		aggregate:    Aggregates{ByLabel: make(map[string]LabelTotals), ByTracker: make(map[string]uint32)},
+		static:       make([]StaticRow, 0, capacity),
+		flags:        make([]Flags, 0, capacity),
+		downRates:    make([]uint64, 0, capacity),
+		upRates:      make([]uint64, 0, capacity),
+		completed:    make([]uint64, 0, capacity),
+		upTotals:     make([]uint64, 0, capacity),
+		sizes:        make([]uint64, 0, capacity),
+		peers:        make([]uint32, 0, capacity),
+		seeds:        make([]uint32, 0, capacity),
+		messages:     make([]string, 0, capacity),
+		derived:      make([]derivedRow, 0, capacity),
 	}
 }
 
@@ -174,7 +193,7 @@ func (s *Store) Get(id ID) (Torrent, bool) {
 	static.Flags = s.flags[id]
 	static.Size = s.sizes[id]
 	return Torrent{
-		ID: id, StaticRow: static, DownRate: s.downRates[id], UpRate: s.upRates[id],
+		ID: id, StaticRow: static, Derived: s.derived[id].Derived, DownRate: s.downRates[id], UpRate: s.upRates[id],
 		Completed: s.completed[id], UpTotal: s.upTotals[id], Peers: s.peers[id],
 		Seeds: s.seeds[id], Message: s.messages[id],
 	}, true
@@ -217,6 +236,7 @@ func (s *Store) add(hash string) ID {
 		s.peers = append(s.peers, 0)
 		s.seeds = append(s.seeds, 0)
 		s.messages = append(s.messages, "")
+		s.derived = append(s.derived, derivedRow{})
 	}
 	s.static[id] = StaticRow{Hash: hash, Name: hash, Priority: 2}
 	s.index[hash] = id
@@ -225,6 +245,8 @@ func (s *Store) add(hash string) ID {
 }
 
 func (s *Store) remove(id ID) {
+	s.aggregate.update(s.aggregateRow(id), aggregateRow{})
+	delete(s.stallPending, id)
 	row := s.static[id]
 	for _, text := range []string{row.Label, row.Directory, row.TrackerHost, row.TrackerURLs, row.Throttle, s.messages[id]} {
 		s.strings.release(text)
@@ -239,11 +261,16 @@ func (s *Store) remove(id ID) {
 	s.downRates[id], s.upRates[id] = 0, 0
 	s.completed[id], s.upTotals[id], s.sizes[id] = 0, 0, 0
 	s.peers[id], s.seeds[id], s.messages[id] = 0, 0, ""
+	s.derived[id] = derivedRow{}
 	s.free = append(s.free, id)
 }
 
 // ApplySlim applies only complete, successfully decoded RPC results.
 func (s *Store) ApplySlim(rows []SlimRow, scope Scope) Delta {
+	return s.applySlimAt(rows, scope, time.Now())
+}
+
+func (s *Store) applySlimAt(rows []SlimRow, scope Scope, now time.Time) Delta {
 	var delta Delta
 	s.generation++
 	generation := s.generation
@@ -268,10 +295,19 @@ func (s *Store) ApplySlim(rows []SlimRow, scope Scope) Delta {
 		if scope == Active {
 			s.nextActive = append(s.nextActive, id)
 		}
-		mask := s.applySlim(id, row)
+		var before aggregateRow
+		if known {
+			before = s.aggregateRow(id)
+		}
+		mask := s.applySlim(id, row) | s.sampleDerived(id, row.DownRate, now)
+		if mask&(FlagsChanged|Message|Peers|Rates) != 0 {
+			mask |= s.deriveStatus(id, now)
+		}
 		if !known {
+			s.aggregate.update(before, s.aggregateRow(id))
 			delta.Added = append(delta.Added, IDMask{id, row.Hash, AllFields})
 		} else if mask != 0 {
+			s.aggregate.update(before, s.aggregateRow(id))
 			delta.Changed = append(delta.Changed, IDMask{id, row.Hash, mask})
 		}
 	}
@@ -296,6 +332,7 @@ func (s *Store) ApplySlim(rows []SlimRow, scope Scope) Delta {
 			if s.seen[id] == generation || s.static[id].Hash == "" {
 				continue
 			}
+			before := s.aggregateRow(id)
 			var mask Mask
 			if s.downRates[id] != 0 || s.upRates[id] != 0 {
 				s.downRates[id], s.upRates[id] = 0, 0
@@ -303,6 +340,8 @@ func (s *Store) ApplySlim(rows []SlimRow, scope Scope) Delta {
 			}
 			mask |= change(&s.flags[id], s.flags[id]&^Hashing, FlagsChanged)
 			if mask != 0 {
+				mask |= s.deriveStatus(id, now)
+				s.aggregate.update(before, s.aggregateRow(id))
 				delta.Changed = append(delta.Changed, IDMask{id, s.static[id].Hash, mask})
 			}
 		}
@@ -333,6 +372,10 @@ func (s *Store) applySlim(id ID, row SlimRow) Mask {
 }
 
 func (s *Store) ApplyStatic(rows []StaticRow) Delta {
+	return s.applyStaticAt(rows, time.Now())
+}
+
+func (s *Store) applyStaticAt(rows []StaticRow, now time.Time) Delta {
 	var delta Delta
 	for _, row := range rows {
 		id, ok := s.index[row.Hash]
@@ -340,11 +383,14 @@ func (s *Store) ApplyStatic(rows []StaticRow) Delta {
 			continue
 		}
 		old := &s.static[id]
+		before := s.aggregateRow(id)
 		if !s.flags[id].Has(HasStatic) {
 			s.pendingStatic--
 		}
 		mask := s.applyStatic(id, old, row)
 		if mask != 0 {
+			mask |= s.deriveStatus(id, now)
+			s.aggregate.update(before, s.aggregateRow(id))
 			delta.Changed = append(delta.Changed, IDMask{id, row.Hash, mask})
 		}
 	}
@@ -355,7 +401,7 @@ func (s *Store) applyStatic(id ID, old *StaticRow, row StaticRow) Mask {
 	mask := change(&old.Name, row.Name, Name)
 	mask |= change(&s.sizes[id], row.Size, Size)
 	mask |= s.setText(&old.Label, row.Label, Label)
-	mask |= s.setText(&old.TrackerHost, row.TrackerHost, Tracker)
+	mask |= s.setText(&old.TrackerHost, trackerDomain(row.TrackerHost), Tracker)
 	mask |= s.setText(&old.TrackerURLs, row.TrackerURLs, Tracker)
 	mask |= s.setText(&old.Directory, row.Directory, Directory)
 	mask |= s.setText(&old.Throttle, row.Throttle, FlagsChanged)

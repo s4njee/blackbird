@@ -65,7 +65,7 @@ func TestStoreScopesAndStatic(t *testing.T) {
 	if d := s.ApplySlim([]SlimRow{{Hash: "unknown"}}, Subset); !d.Empty() || s.Len() != 2 {
 		t.Fatalf("subset changed omitted rows or added a row: %+v", d)
 	}
-	if d := s.ApplySlim(nil, Active); !slices.Equal(d.Changed, []IDMask{{0, "a", Rates | FlagsChanged}}) {
+	if d := s.ApplySlim(nil, Active); !slices.Equal(d.Changed, []IDMask{{0, "a", Rates | FlagsChanged | StatusChanged}}) {
 		t.Fatalf("active expiry delta: %+v", d)
 	}
 	a.Flags, a.Completed, a.UpRate = 0, 0, 0

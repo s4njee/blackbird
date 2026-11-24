@@ -518,7 +518,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [ ] WNFR-8 verified at 10k against Docker with 1 and 20 simulated browsers
 - Verify: `go test ./internal/engine -run Scheduler -tags integration`; record busy % here
 
-**E14.3 — Status and derived state**
+**E14.3 — Status and derived state — in progress (codex/story/E14.3-derived-state)**
 `Depends:` E14.1, E12.5 · `Area:` `engine/status.go`, `engine/derive.go`
 - [ ] Passes every case in `docs/spec/status-cases.json`
 - [ ] ETA from an exponentially smoothed down rate; swarm seeds/peers from the max scrape across enabled trackers (`nil` until scraped); tracker host collapsed to the registrable domain

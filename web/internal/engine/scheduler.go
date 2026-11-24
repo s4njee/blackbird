@@ -86,9 +86,10 @@ type Update struct {
 }
 
 type Snapshot struct {
-	Epoch  string
-	Rows   []Torrent
-	Global GlobalStats
+	Epoch      string
+	Rows       []Torrent
+	Global     GlobalStats
+	Aggregates Aggregates
 }
 
 type sessionRPC interface {
@@ -110,7 +111,6 @@ type Engine struct {
 	browsers map[string]Interest
 	globals  GlobalStats
 	stats    PollStats
-	scrapes  map[string]string
 }
 
 func New(transport *rpc.Transport, protocol rpc.Protocol, config Config) *Engine {
@@ -125,7 +125,7 @@ func newEngine(dial func(context.Context) (sessionRPC, error), config Config) *E
 	}
 	return &Engine{
 		config: config, dial: dial, wake: make(chan struct{}, 1), store: NewStore(0),
-		browsers: make(map[string]Interest), scrapes: make(map[string]string),
+		browsers: make(map[string]Interest),
 	}
 }
 
@@ -156,7 +156,10 @@ func (e *Engine) Snapshot() Snapshot {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	rows := make([]Torrent, 0, e.store.Len())
-	return Snapshot{Epoch: e.store.Epoch(), Rows: slices.AppendSeq(rows, e.store.Rows()), Global: copyGlobal(e.globals)}
+	return Snapshot{
+		Epoch: e.store.Epoch(), Rows: slices.AppendSeq(rows, e.store.Rows()),
+		Global: copyGlobal(e.globals), Aggregates: e.store.Aggregates(),
+	}
 }
 
 func (e *Engine) PollStats() PollStats {
@@ -293,6 +296,7 @@ func (s *scheduler) run(ctx context.Context) error {
 		}
 		if !now.Before(tick) {
 			updated := time.Now()
+			s.engine.tick(updated)
 			if s.adapt(updated) {
 				full = now.Add(config.full(count, idle) << s.backoff)
 				swarm = now.Add(interval(config.Swarm, time.Minute) << s.backoff)
@@ -572,26 +576,31 @@ func (s *scheduler) pollStatic(ctx context.Context, all bool) error {
 }
 
 func (s *scheduler) pollSwarm(ctx context.Context) error {
-	rows := make(map[string]string, s.engine.count())
+	rows := make([]SwarmRow, 0, s.engine.count())
 	err := s.readRows(ctx, swarmRequest, func(cells []rpc.Cell) error {
-		rows[rowHash(textAt(cells, 0))] = textAt(cells, 1)
+		rows = append(rows, SwarmRow{Hash: rowHash(textAt(cells, 0)), Scrape: textAt(cells, 1)})
 		return nil
 	})
 	if err != nil {
 		return err
 	}
 	s.engine.mu.Lock()
-	s.engine.scrapes = rows
+	delta := s.engine.store.ApplySwarm(rows)
 	s.engine.mu.Unlock()
+	s.engine.publishDelta(delta)
 	return nil
 }
 
 func (e *Engine) applySlim(rows []SlimRow, scope Scope) {
 	e.mu.Lock()
 	delta := e.store.ApplySlim(rows, scope)
-	for _, row := range delta.Removed {
-		delete(e.scrapes, row.Hash)
-	}
+	e.mu.Unlock()
+	e.publishDelta(delta)
+}
+
+func (e *Engine) tick(now time.Time) {
+	e.mu.Lock()
+	delta := e.store.Tick(now)
 	e.mu.Unlock()
 	e.publishDelta(delta)
 }
