@@ -565,7 +565,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *The HTTP mock stopped mid-response and missed the first retry. After it restarted, the engine cleared the stale flag, retained the surviving torrent's ID and store epoch, and published one combined inventory and metadata delta. Both sessions installed the active view.*
 
-**E14.8 — Queue enforcement**
+**E14.8 — Queue enforcement — in progress (codex/story/E14.8-queue-enforcement)**
 `Depends:` E14.4 · `Area:` `engine/queue.go`
 *As a user, I want the always-on server to enforce the download queue, so that it works while no client is open.*
 - [ ] Same model and daemon keys as desktop E10 (`rstorrent.qpos`, `rstorrent.queued`): max active downloads, max active seeds, slow-torrent rule, force start, dense positions repaired on connect

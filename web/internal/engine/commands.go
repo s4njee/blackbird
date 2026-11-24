@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"rstorrent/web/internal/rpc"
-	"rstorrent/web/internal/rpc/wire"
 )
 
 type Action string
@@ -281,26 +280,25 @@ func (s *scheduler) execute(ctx context.Context, request queuedCommand) error {
 	case SetLabel, SetPriority:
 		s.refreshStatic = true
 	default:
-		if s.reconcile == nil {
-			s.reconcile = make(map[string]struct{})
-		}
-		for _, hash := range request.Hashes {
-			s.reconcile[hash] = struct{}{}
-		}
+		s.markReconcile(request.Hashes)
 	}
 	e.finishCommand(request, results)
 	return rpcErr
 }
 
+func (s *scheduler) markReconcile(hashes []string) {
+	if s.reconcile == nil {
+		s.reconcile = make(map[string]struct{}, len(hashes))
+	}
+	for _, hash := range hashes {
+		s.reconcile[hash] = struct{}{}
+	}
+}
+
 func (s *scheduler) sendCommandCalls(ctx context.Context, calls []rpc.Call, caller []int, results []CommandResult) error {
 	for offset := 0; offset < len(calls); {
 		end := min(offset+rpc.MaxBulkBatch, len(calls))
-		start := time.Now()
-		replies, err := s.client.SystemBatch(ctx, calls[offset:end])
-		s.addBusy(start)
-		if err == nil && len(replies) != end-offset {
-			err = &wire.DecodeError{Detail: "system.multicall returned the wrong command count"}
-		}
+		replies, err := s.systemBatch(ctx, calls[offset:end])
 		if err != nil {
 			for _, owner := range caller[offset:] {
 				if results[owner].Error == "" {

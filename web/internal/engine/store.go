@@ -143,6 +143,7 @@ type Store struct {
 	stallPending  map[ID]time.Time
 	aggregate     Aggregates
 	unconfirmed   map[ID]eventBefore
+	queueRevision uint64
 
 	static    []StaticRow
 	flags     []Flags
@@ -245,6 +246,7 @@ func (s *Store) add(hash string) ID {
 	s.static[id] = StaticRow{Hash: hash, Name: hash, Priority: 2}
 	s.index[hash] = id
 	s.pendingStatic++
+	s.queueRevision++
 	return id
 }
 
@@ -252,6 +254,7 @@ func (s *Store) remove(id ID) {
 	s.aggregate.update(s.aggregateRow(id), aggregateRow{})
 	delete(s.stallPending, id)
 	delete(s.unconfirmed, id)
+	s.queueRevision++
 	row := s.static[id]
 	for _, text := range []string{row.Label, row.Directory, row.TrackerHost, row.TrackerURLs, row.Throttle, s.messages[id]} {
 		s.strings.release(text)
@@ -407,6 +410,9 @@ func (s *Store) applyStaticAt(rows []StaticRow, now time.Time) Delta {
 		}
 		mask := s.applyStatic(id, old, row)
 		if mask != 0 {
+			if mask&Queue != 0 {
+				s.queueRevision++
+			}
 			mask |= s.deriveStatus(id, now)
 			s.aggregate.update(before, s.aggregateRow(id))
 			if !prior.flags.Has(Optimistic) {

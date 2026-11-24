@@ -35,6 +35,7 @@ type Config struct {
 	Logger        *slog.Logger
 	OnUpdate      func(Update) // Called serially outside engine locks. Return promptly.
 	PersistEvents bool
+	QueueOwner    string // Local instance identity supplied by the lease coordinator.
 }
 
 type DetailTab uint8
@@ -88,6 +89,7 @@ type Update struct {
 	Command    *CommandReport
 	Event      *Event
 	Connection *ConnectionState
+	Queue      *QueueState
 }
 
 type Snapshot struct {
@@ -96,6 +98,7 @@ type Snapshot struct {
 	Global     GlobalStats
 	Aggregates Aggregates
 	Connection ConnectionState
+	Queue      QueueState
 }
 
 type sessionRPC interface {
@@ -124,6 +127,8 @@ type Engine struct {
 	history     rateHistory
 	events      *eventLog
 	modelLoaded bool
+	queueConfig QueueConfig
+	queueLease  QueueLease
 }
 
 func New(transport *rpc.Transport, protocol rpc.Protocol, config Config) *Engine {
@@ -139,7 +144,8 @@ func newEngine(dial func(context.Context) (sessionRPC, error), config Config) *E
 	return &Engine{
 		config: config, dial: dial, wake: make(chan struct{}, 1), store: NewStore(0),
 		browsers: make(map[string]Interest), history: newRateHistory(), events: newEventLog(),
-		connection: ConnectionState{Phase: Disconnected},
+		connection:  ConnectionState{Phase: Disconnected},
+		queueConfig: DefaultQueueConfig(),
 	}
 }
 
@@ -174,6 +180,7 @@ func (e *Engine) Snapshot() Snapshot {
 		Epoch: e.store.Epoch(), Rows: slices.AppendSeq(rows, e.store.Rows()),
 		Global: copyGlobal(e.globals), Aggregates: e.store.Aggregates(),
 		Connection: e.connection,
+		Queue:      e.queueState(time.Now()),
 	}
 }
 
@@ -228,6 +235,7 @@ type scheduler struct {
 	reconcile                 map[string]struct{}
 	refreshFull               bool
 	refreshStatic             bool
+	queue                     queueRunner
 }
 
 func (s *scheduler) run(ctx context.Context) error {
@@ -319,6 +327,9 @@ func (s *scheduler) run(ctx context.Context) error {
 		}
 		if !now.Before(tick) {
 			updated := time.Now()
+			if err := s.soft("Queue", s.runQueue(ctx, updated)); err != nil {
+				return err
+			}
 			s.engine.tick(now)
 			if s.adapt(updated) {
 				full = lastFull.Add(config.full(count, idle) << s.backoff)
@@ -495,6 +506,15 @@ func (s *scheduler) batch(ctx context.Context, calls []rpc.Call, sinks map[int]r
 	results, err := s.client.Batch(ctx, calls, sinks)
 	if err == nil && len(results) != len(calls) {
 		err = &wire.DecodeError{Detail: fmt.Sprintf("batch returned %d results for %d calls", len(results), len(calls))}
+	}
+	return results, err
+}
+
+func (s *scheduler) systemBatch(ctx context.Context, calls []rpc.Call) ([]rpc.Result, error) {
+	defer s.addBusy(time.Now())
+	results, err := s.client.SystemBatch(ctx, calls)
+	if err == nil && len(results) != len(calls) {
+		err = &wire.DecodeError{Detail: fmt.Sprintf("system.multicall returned %d results for %d calls", len(results), len(calls))}
 	}
 	return results, err
 }
