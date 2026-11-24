@@ -1,0 +1,1 @@
+[{"id":0,"jsonrpc":"2.0","result":"0.15.7"},{"error":{"code":-32602,"message":"invalid parameters: info-hash not found"},"id":1,"jsonrpc":"2.0"},{"error":{"code":-32601,"message":"method not found: no.such.method"},"id":2,"jsonrpc":"2.0"}]

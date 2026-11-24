@@ -1,0 +1,1176 @@
+# rstorrent v2 — Plan
+
+Two clients for **rtorrent 0.15.x**, one design language, built to stay fast with **thousands of torrents** (target 10,000; still works at 50,000):
+
+- **Desktop** — Rust + GPUI (`crates/`). Milestones M0–M9 are done; the record is in [docs/plans/desktop-v1.md](docs/plans/desktop-v1.md). v2 restyles it to the new design and adds multi-server and SSH (track **D**).
+- **Web console** — a Go server (`web/`) that talks to rtorrent, plus a SolidJS 2.0 single-page app (`web/ui/`) embedded in the Go binary. New (track **W**).
+
+Design reference: [rtorrent frontend design](https://claude.ai/artifact/QtAHr56UoSBEi8VUzU4jKW#artboard-0425274f52bf). It has two pages:
+
+| Page | What it is | In-repo copy |
+|---|---|---|
+| [rTorrent Console](https://claude.ai/artifact/QtAHr56UoSBEi8VUzU4jKW#page-rTorrent-Console) | Web console, frames 1a–1e: main window, detail Peers & Trackers, Add torrent modal, Settings, Disk & global stats | [docs/design/web-console.dc.html](docs/design/web-console.dc.html) + the full spec [docs/design/web-console-handoff.md](docs/design/web-console-handoff.md) |
+| [rTorrent Desktop](https://claude.ai/artifact/QtAHr56UoSBEi8VUzU4jKW#page-rTorrent-Desktop) | Desktop client, frames 2a–2d: main window, menu bar extra & notification, Connect to server, Preferences | [docs/design/desktop.dc.html](docs/design/desktop.dc.html) (spec summarized in §3.3) |
+
+Open the `.dc.html` files in a browser to view them (they load `support.js` from the same folder). All sample data sits in each file's `renderVals()`; that block is the quickest way to see every field a screen expects.
+
+> References like "plan §3.4", "E4.5" or "S1 F6" in existing code and docs point to [docs/plans/desktop-v1.md](docs/plans/desktop-v1.md). Story IDs in this plan continue from there (milestones M10+, epics E12+), so every ID in the repo stays unique.
+
+---
+
+## 0. How to work on this plan (read first)
+
+This plan is written so any agent or person can pick up a story cold.
+
+**Picking work**
+1. Read §1–§5 once. Before starting a story, read its epic's intro and the ADRs it names.
+2. Choose a lane (§6.2) and take the **lowest-numbered story** in that lane whose `Depends` are all done. Don't start a story in a later milestone of a lane while an earlier one has unblocked work, unless the story says it can run early.
+3. Claim it: append `— in progress (<branch or session>)` to the story's heading in the same commit as your first change. One story per branch: `story/E13.3-xmlrpc-codec`. Small stories in the same epic may share a branch if the epic says so.
+
+**Doing work**
+4. Work only in the story's `Area`. If you must touch another lane's files, keep it minimal and say so in the PR.
+5. Meet every acceptance criterion. If one is impossible (rtorrent has no data for it, a GPUI/Solid limitation), don't drop it silently: tick it with an *italic note* saying what was done instead and why, as desktop-v1 does.
+6. Decisions that later stories depend on go in an ADR: `docs/adr/NNNN-title.md`, next free number **0010**. Keep the house format (Status, Date, Context, Decision, Consequences).
+7. When this plan and the code disagree about rtorrent behaviour, the **shared spec** (`docs/spec/`, `docs/field-mapping.md`) wins. Fix the spec first, then both clients.
+
+**Finishing work**
+8. Run the story's `Verify` commands plus the Definition of Done (§8). Record measured numbers (latency, frame times, sizes) in the italic note.
+9. Tick the boxes, remove the "in progress" marker, and when the last story of an epic lands, add a `**Status: done (YYYY-MM-DD).**` line under the epic heading, with a sentence on anything left open and which milestone owns it.
+10. Update the milestone table (§6.1) status column.
+
+**Markers:** `[ ]` to do · `[x]` done · `[-]` dropped (with an italic reason). Never delete a story; drop it.
+
+### 0.1 Commands
+
+| What | Command |
+|---|---|
+| Rust checks | `cargo fmt --all --check && cargo clippy --workspace --all-targets --locked && cargo test --workspace --locked` |
+| Go checks | `cd web && go vet ./... && staticcheck ./... && go test -race ./...` |
+| UI checks | `pnpm -C web/ui install --frozen-lockfile && pnpm -C web/ui check && pnpm -C web/ui test && pnpm -C web/ui build` |
+| Web end-to-end | `pnpm -C web/ui e2e` (Playwright; starts `rstorrent-web` against the mock daemon) |
+| Run the web console in dev | `make -C web dev` (Vite with hot reload, proxied to `go run ./cmd/rstorrent-web --dev`) |
+| Mock rtorrent (no Docker) | `cargo run --release -p rstorrent-testkit --bin testkit -- mock --torrents 10000 --tcp 127.0.0.1:5000` (also `--unix PATH`, `--latency-ms N`, `--fault-rate 0.01`) |
+| Real rtorrent 0.15.7 | `docker compose -f docker/rtorrent-0.15/compose.yaml up -d --wait` → socket `docker/rtorrent-0.15/run/socket/rpc.socket`, SCGI `127.0.0.1:15000`, HTTP `127.0.0.1:18080/RPC2` (basic auth, see `htpasswd`) |
+| Synthetic torrents | `cargo run -p rstorrent-testkit --bin testkit -- gen --help` and `… load --help` |
+| Regenerate design tokens | `python3 scripts/gen_tokens.py` (E12.4) |
+| Regenerate protocol types | `pnpm -C web/ui gen:protocol` (E12.6) |
+
+The Go toolchain is pinned in `web/go.mod`. See [the web server quickstart](web/README.md) for local setup.
+
+---
+
+## 1. Scope
+
+### In scope (v2.0)
+- **Web console** matching frames 1a–1e: login, main window (sidebar, 12-column virtualized table, toolbar, context menu, detail panel with Files / Peers / Trackers / Transfer / Pieces, status bar), Add torrent, Settings mapped to rtorrent keys, Disk & global stats.
+- A Go server that holds **one** connection and **one** poller per rtorrent daemon, however many browsers are open, and fans live updates out to every browser.
+- Authentication, CSRF protection and guarded file operations, so the console can be reached over a network safely.
+- **Desktop v2**: restyle to frames 2a–2d, several servers at once in the source list, SCGI over SSH, the new Connect sheet and Preferences window, a tray / menu bar popover, richer notifications.
+- Shared, daemon-side behaviour both clients rely on: queue ownership, move-on-complete, seed-ratio stop.
+
+### Out of scope (v2.0)
+- A mobile layout (none is designed). The web console targets ≥ 1280px and degrades to ~900px (§3.2).
+- Several daemons behind one web server. The data model is keyed by daemon id so it can come later (Q3).
+- The desktop talking to the web server instead of to rtorrent (Q7). The desktop design says it talks to rtorrent directly.
+- Torrent creation, RSS, search, plugins, arbitrary `execute` from the UI.
+- Bundling rtorrent. Users run the daemon; `docker/rtorrent-daemon` and `docs/rtorrent.service` show how.
+
+---
+
+## 2. Current state (2026-11-23)
+
+- `crates/rtorrent-rpc`, `crates/rstorrent-core`, `crates/rstorrent-app`, `crates/rstorrent-cli`, `crates/rstorrent-testkit`: the desktop client, done through M9. Open leftovers from v1 (24 h soak, string catalog, AppImage build, macOS bundle, licence) are listed at the end of desktop-v1 and are folded into E27 here.
+- Mock daemon (`testkit mock`), Docker rtorrent 0.15.7 harness, recorded RPC fixtures (`crates/rtorrent-rpc/tests/fixtures`), verified field mapping (`docs/field-mapping.md`), ADR-0001…0005. Track W reuses all of these.
+- The desktop currently implements the *old* navy design (Geist, 26px rows, five-tab bottom detail pane). The new design changes look and layout, not the engine.
+- No `web/` directory yet. The repository has no commits and no remote.
+
+---
+
+## 3. Design summary
+
+### 3.1 Shared language (both clients)
+
+Dark, dense "pro tool" look with **one accent**. Full token tables are in [web-console-handoff.md §Design Tokens](docs/design/web-console-handoff.md); E12.4 turns them into `design/tokens.json`, the single source for both clients.
+
+| Role | Value |
+|---|---|
+| Accent (primary action, active filter, download rate, active status, focus) | `#f59e0b`; tint `rgba(245,158,11,0.09–0.16)`; accent text `#f8c777`. Alternates offered: `#e5484d`, `#2f9dff`, `#3fb950` |
+| Upload rate, peer "have", DHT/PEX | `#22d3ee` (text on tint `#8ae4ef`) |
+| Progress | `#2f9dff` below 100%, `#3fb950` at 100%, `#4b5158` stopped and incomplete. **The accent is never used for progress** |
+| Status | error `#e0705a`, warn `#c9a86a`, checking `#c4b5fd` (desktop), stopped `#5d6369`–`#7c828a` |
+| Surfaces | canvas `#0b0c0d`, app `#101214`, row-alt `#121417`, panel `#0e1012`, chrome `#15181b`, elevated `#1a1e22` |
+| Type | IBM Plex Sans 400/500/600 (web, one family); desktop: system UI font with IBM Plex Sans fallback, IBM Plex Mono for hashes/paths. **Tabular numerals everywhere values change** |
+| Label colors | iso = accent, archive `#c9a86a`, kernel `#22d3ee`, apps `#a78bfa`, media `#e0705a`, unlabeled `#4b5158`; other labels get a stable color from a fixed palette by name hash |
+
+**Contrast fix (required):** `text/fainter #6b7178` (~3.9:1) and `text/ghost #5d6369` (~3.2:1) fail WCAG 4.5:1 on the dark panels, and they're used for counts, hints, timestamps and placeholders. E12.4 bumps them to the nearest passing shades and records the deviation in `tokens.json`. Disabled text (`#4b5158`) is exempt.
+
+### 3.2 Web console (frames 1a–1e)
+
+Pixel values, every column width and the interaction rules are in the [handoff spec](docs/design/web-console-handoff.md). In short:
+
+| Region | Contents |
+|---|---|
+| Top bar 44px | Logo + "rTorrent" wordmark · ▼/▲ global rates · 170×26 sparkline · spacer · filter field 240px · **+ Add torrent** (primary) · ⚙ settings |
+| Action toolbar 36px | ▶ Start · ❙❙ Pause · ■ Stop │ Force recheck · Set label · Move data · Priority ↑ · Priority ↓ · Remove · right: `3 selected · 14 of 412 shown` |
+| Sidebar 196px | Status (All, Downloading, Seeding, Stopped, Checking, Errored) · Labels (color square + count) · Trackers (host + count) · footer: default volume used/total bar |
+| Torrent table | 30px rows, 28px header, checkbox + 12 columns: Name (fluid), Size 74, Done 112, Status 96, Seeds/Peers 66, Down 78, Up 78, ETA 64, Ratio 54, Label 88, Added 86, Tracker 120 |
+| Context menu | Start · Pause · Stop — Force recheck · Set label ▸ · Move data… · Copy magnet link — Remove (Del) · Remove + data (⇧Del, danger) |
+| Detail panel 288px | Tabs Files · Peers · Trackers · Transfer · Pieces, focused torrent name on the right; body = tab table + 300px facts column |
+| Status bar 26px | connection dot · versions · counts · DHT nodes · port · session ratio · uptime |
+| Add torrent modal 660px | Magnet/URL ⇄ .torrent file · one link per line · dropzone · Destination · Label · Start immediately / Skip hash check / Sequential |
+| Settings route | 180px nav (General, Connection, Bandwidth, Queue, Directories, Labels, Interface, Advanced) · rows show label + the real rtorrent key · Revert / Save |
+| Stats route | 5 stat cards · 60-min throughput graph · Volumes · Space by label |
+
+Responsive: below ~1100px the sidebar becomes a dropdown; below ~900px drop Tracker, Added, Ratio in that order.
+
+Not in the design, to be built with the same tokens: login page, toasts, confirm dialogs, the Move data dialog, the global-rates popover (limits and alt limits).
+
+### 3.3 Desktop v2 (frames 2a–2d)
+
+| Frame | Contents |
+|---|---|
+| **2a Main window** (1440×880, radius 11) | **Source list** 228px full height (`#16191c`), under the window controls: *Servers* (status dot, name, torrent count or "offline"), *Library* (All torrents ◎, Downloading ▼, Seeding ▲, Paused ❙❙, Checking ↻, Errors !, with counts), *Labels* (dot + count), footer `/mnt/data 4.9 TB free` bar. **Toolbar** 52px (`#131619`): title = current filter + subtitle `seedbox.local · 412 torrents`; 34×30 radius-7 buttons ＋ ▶ ❙❙ ⌫; "Limits off/on" alt-limits toggle (turtle); ▼/▲ rates; search; ⓘ inspector toggle. **Table**: 24px header, 26px rows, 7px state-dot column, Name, Size 58, Done 96 (4px bar + %), Down 70, Up 70, ETA 58, Ratio 44, Label 60 (pill, radius 8). Selected row: accent 13% fill + 3px inset accent bar. Error rows tint the name `#e9907d`; stopped/queued names dim to `#9aa0a7`. **Inspector** 340px (`#121417`): 40×40 file-kind badge, name, `size · status`; segmented tabs General · Files · Peers · Trackers. General: progress + ETA, 192-cell piece map (48×4; have = blue, in-flight = accent), facts (Status, Downloaded, Down rate, Up rate, Ratio, Label, Hash, Location, Added, Private). Files: checkbox tree. Peers and Trackers: two-line rows. **Status bar**: `Connected · SCGI over SSH · 18 ms` · `30 of 412 shown` · DHT · Port · Ratio |
+| **2b Menu bar extra & notification** | Tray popover: server + connection, Download/Upload rates with a sparkline, "Active · 4" list with progress and ETA, Alternative speed limits switch, Pause all, Open rTorrent. Completion notification: name, `2.41 GB · moved to …`, actions *Show in Finder* / *Copy path* |
+| **2c Connect to server** (sheet, 600px) | Name; Transport segmented: **SCGI over SSH** (SSH host, port 22, remote socket, key from agent) · SCGI/TCP (host, port 5000) · Unix socket (path) · HTTP XML-RPC (URL, username, password). Toggles: Connect at launch, Save credentials in keychain, Map remote paths to local mount. Test result line, e.g. `Connected via ssh tunnel · rtorrent 0.15.4 / libtorrent 0.14.4 · 18 ms`. Test connection · Cancel · Connect |
+| **2d Preferences** (toolbar tabs) | General (default server, reconnect at launch, rate badge, rates in tray, keep running when window closes, appearance) · Transfers (download to, move completed to `{label}`, start immediately, trash .torrent after adding, handle magnet links, stop seeding at ratio, watch folder) · Network (port, limits, alt limits + schedule, encryption, DHT/PEX) · Servers (list, refresh interval, keep polling all servers for notifications) · Notifications (complete, sound, tracker errors, disk > 90%, connection drop) · Advanced (RPC timeout, max batch size, RPC log, custom commands, diff updates) |
+
+The 2a/2b frames are drawn as macOS. Linux is still the primary platform: draw the window controls with the platform's decorations and map "Finder"/"Keychain" to file manager / Secret Service.
+
+---
+
+## 4. Architecture
+
+### 4.1 Repository layout
+
+```
+.
+├── crates/                    # desktop (Rust): rtorrent-rpc, rstorrent-core, rstorrent-app, rstorrent-cli, rstorrent-testkit
+├── web/
+│   ├── go.mod                 # Go module; `go` and `toolchain` directives pinned (E12.2)
+│   ├── Makefile               # dev, build, test, e2e, release
+│   ├── cmd/rstorrent-web/     # binary: serve, user add/passwd, config check, rpc call|list|bench, version
+│   ├── internal/
+│   │   ├── rpc/               # transports (SCGI unix/tcp, HTTP(S)), XML-RPC + JSON-RPC codecs, fields, multicall, errors
+│   │   ├── engine/            # store, scheduler (tiers), status, derived state, history, event log, commands, queue, reconnect
+│   │   ├── hub/               # per-browser fan-out: snapshot, delta coalescing, backpressure
+│   │   ├── api/               # REST handlers, WebSocket endpoint, DTOs, static file serving
+│   │   ├── auth/              # users, argon2id, sessions, CSRF, rate limiting
+│   │   ├── fsops/             # guarded move/delete, statfs volumes, directory autocomplete
+│   │   ├── settings/          # rtorrent key catalogue: get/set/validate, .rtorrent.rc snippet
+│   │   └── config/            # config.toml load, defaults, validation
+│   ├── protocol/              # protocol.md + JSON Schema: the source of truth for the live protocol and REST DTOs
+│   └── ui/                    # SolidJS 2.0 + Vite + TypeScript (strict)
+│       ├── embed.go           # package ui: //go:embed all:dist
+│       └── src/
+│           ├── app/           # routes: /, /settings/:section, /stats, /login
+│           ├── lib/live/      # WebSocket client, columnar store, delta apply
+│           ├── lib/table/     # virtualizer, sort, filter, selection, formatting
+│           ├── components/    # Button, Input, Select, Checkbox, Segmented, Menu, Modal, Tabs, Chip, ProgressBar, Toast, Tooltip, Splitter, Sparkline
+│           ├── features/      # topbar, toolbar, sidebar, torrents, detail, add, settings, stats
+│           └── styles/tokens.css   # generated from design/tokens.json
+├── design/tokens.json         # shared design tokens (E12.4)
+├── docs/
+│   ├── spec/                  # shared behaviour spec: status rules + golden cases (E12.5)
+│   ├── design/                # design reference copies
+│   ├── plans/desktop-v1.md    # the finished M0–M9 plan
+│   └── adr/                   # ADRs (next: 0010)
+└── docker/, packaging/, scripts/, benches/
+```
+
+### 4.2 Web data flow
+
+```
+                        one poller per daemon, whatever the number of browsers
+ rtorrent ──SCGI/HTTP──▶ rpc ──▶ engine.Scheduler ──▶ engine.Store (columnar, dense u32 ids)
+                                    ▲                       │ StoreDelta (ids + field masks)
+             engine.Commands ◀──────┤                       ▼
+                    ▲               │                 hub (per browser: coalesce ≤ 1 frame/s,
+                    │               │                      backpressure → resnapshot)
+   REST /api/v1 ────┘   focus/visible ids                    │ WebSocket /api/live
+                                                             ▼
+                        browser: live store (columnar typed arrays + per-row version signals)
+                                 → filter → sort → index Int32Array → virtualizer → ~40 DOM rows
+```
+
+- **The browser holds the whole slim model** (hot columns for every torrent) and filters, sorts and counts locally, the way the desktop does. Scrolling and sorting never wait for the network. At 50k torrents the snapshot is a few MB compressed and is sent once per connection; after that only deltas flow. Spikes W-S2/W-S3 confirm this; if they fail, the fallback is server-side views with viewport windows (record in ADR-0007).
+- **The server does the polling** with the desktop's tier scheme (ADR-0003 and its amendment): T1 active view, T2 slim all, T3 static, T4 swarm, Global, Detail. T0 becomes the union of visible rows sent by browsers (capped at 200). With no browser connected the server idles (Global + T1 at 5 s, T2 at 30 s) but keeps history, the queue and notifications running.
+- **Detail data** (files, peers, trackers, pieces) is polled only for torrents some browser has focused, for the tab that is open, and is pushed on the same WebSocket.
+- **Mutations go over REST** (`POST /api/v1/...`): easy to authorize, CSRF-protect, audit and test with curl. The WebSocket carries state only.
+- **Optimistic updates** are applied in the engine and broadcast to every browser, so two open tabs agree. A fault reverts and emits an `event` (toast).
+
+### 4.3 Live protocol (v1 summary; E12.6 writes the full spec in `web/protocol/`)
+
+All frames are JSON text with permessage-deflate: `{"t": "<type>", ...}`.
+
+| Direction | Type | Contents |
+|---|---|---|
+| S→C | `hello` | protocol version, server version, `epoch` (changes when the server restarts or the store is rebuilt), daemon version / libtorrent / RPC protocol, column list, current user |
+| S→C | `snapshot` | `epoch`, `seq`, `ids` (u32), `cols` (one array per column, in `hello` order), `dict` (interned strings: labels, tracker hosts, directories, messages) |
+| S→C | `delta` | `seq`, `added` (ids + cols), `removed` (ids), `changed` (`[id, col, value, col, value, …]` runs), `dict` additions. At most one per second per browser, coalesced |
+| S→C | `global` | rates, caps, alt-limits state, session totals, DHT nodes, port, uptime, connection to daemon, queue lease. 1 Hz |
+| S→C | `history` | 60-min global series at 1 s on subscribe; new points ride on `global` |
+| S→C | `detail` | `{hash, tab, data}` for the focused torrent's open tab |
+| S→C | `event` | `{ts, level, hash?, message}` → toasts and the log |
+| S→C | `resync` | seq gap or epoch change: the client discards its store and waits for a fresh `snapshot` |
+| C→S | `sub` | what to receive: `torrents`, `global`, `history` |
+| C→S | `focus` | `{hash \| null, tab}` |
+| C→S | `visible` | ids currently on screen (drives T0) |
+| C→S | `visibility` | `{hidden: bool}`. A hidden tab gets no deltas; on return it gets a fresh snapshot or the missed deltas, whichever is smaller |
+
+REST under `/api/v1` (session cookie + `X-CSRF-Token` + Origin check): `session` (login/logout/me), `torrents` (add: multipart `.torrent` or JSON URIs), `torrents/actions` (start, pause, stop, recheck, reannounce, set_label, set_priority, queue_move, force_start), `torrents/remove`, `torrents/move`, `torrents/{hash}/files|peers|trackers|pieces|magnet`, `torrents/{hash}/files/priority`, `torrents/{hash}/trackers` (add/enable/disable), `settings` (GET/PATCH), `settings/rc-snippet`, `stats` (volumes, label usage), `fs/complete?path=` (directory autocomplete inside download roots), `prefs` (per-user UI preferences). Plus `/healthz` and `/metrics`.
+
+Actions take either `hashes: [...]` or `selector: {filter, except: [...]}` so "select all 10,000 matching" doesn't send 10,000 hashes. Results are per hash: `{ok: [...], failed: [{hash, fault}]}`.
+
+### 4.4 Browser state and rendering (SolidJS 2.0)
+
+- **Live store** (`lib/live`): columns as typed arrays (`Float64Array` for bytes and rates, `Uint8Array`/`Uint16Array` for enums and dictionary indices, `Uint32Array` for timestamps) indexed by a dense slot; a `Map<hash, slot>`; one version signal per row and one per column. A row component reads only its own version signal, so a delta re-renders only the visible rows that changed.
+- **View** (`lib/table`): filter predicate + sort comparator → `Int32Array` of slots. On a delta, only changed rows are re-tested; a full re-sort happens only when the sort column changed, otherwise changed rows are moved by binary search (same algorithm as the desktop view model). Facet counts are updated incrementally.
+- **Virtualizer**: in-house, fixed row height (30px web), absolute-positioned row pool sized to the viewport plus overscan, `transform: translateY` scrolling. No third-party grid; Solid 2.0's ecosystem is young (risk R1).
+- **Work off the main thread** only if spikes show the need: name search over 50k rows and snapshot decode are the candidates (Web Worker + transferable arrays).
+- Solid 2.0 changed parts of the 1.x API. **Read ADR-0006 (from spike W-S1) before writing components**, and don't copy 1.x examples blindly.
+
+### 4.5 Shared spec between the clients
+
+The two clients implement rtorrent semantics twice (Rust and Go). These keep them in step:
+
+| Artifact | Owner | Used by |
+|---|---|---|
+| `docs/field-mapping.md` | existing | both: which rtorrent method backs each field, units, quirks |
+| `docs/spec/status.md` + `docs/spec/status-cases.json` | E12.5 | Rust core tests and Go engine tests run the same golden cases |
+| `crates/rtorrent-rpc/tests/fixtures/*.xml|json` | existing | Go codec tests decode the same recorded 0.15.7 responses |
+| `testkit mock` | existing | Go integration tests and Playwright run against it |
+| `design/tokens.json` | E12.4 | generates web CSS variables and the desktop "Console" theme |
+| Custom keys on the daemon | existing + E26 | `d.custom1` (label, ruTorrent-compatible), `d.custom=rstorrent.qpos`, `rstorrent.queued`, `rstorrent.paused`, `addtime`; the queue lease (E26.3) |
+
+**Canonical statuses** (from desktop-v1 §3.4): Checking, Errored, Queued, Paused (with "external" flag), Downloading, Stalled, Seeding, Completed, plus Fetching metadata. Each UI groups them:
+
+| Web sidebar | Desktop Library | Canonical statuses |
+|---|---|---|
+| Downloading | Downloading | Downloading, Stalled, Fetching metadata |
+| Seeding | Seeding | Seeding |
+| Stopped | Paused | Paused, Completed (stopped), Queued |
+| Checking | Checking | Checking |
+| Errored | Errors | Errored |
+
+Row status text in the web table: `Downloading`, `Stalled`, `Seeding`, `Stopped`, `Completed`, `Queued`, `Checking 42%`, `Tracker error` / the error class, `Fetching metadata`.
+
+### 4.6 Security model (web)
+
+rtorrent's RPC can run shell commands (`execute.*`). Anyone who can send arbitrary RPC owns the machine. So:
+
+- The server **never forwards raw RPC**. Every endpoint maps to a fixed, typed set of methods. There is no "call method" endpoint outside the CLI.
+- Bind `127.0.0.1:8080` by default. Binding elsewhere without TLS or a trusted reverse proxy prints a warning.
+- Auth is always on, except an explicit `--no-auth` that only works on loopback.
+- File operations (remove with data, move) only act inside configured `download_roots`, refuse root, home and paths shared with another torrent, and never use rtorrent's `execute` (the server does them itself, so it must see the same filesystem; otherwise those actions are disabled and the UI says why).
+- Server-side fetching of `.torrent` URLs blocks private/loopback/link-local addresses unless allowed in config, with size and time caps.
+- Strict CSP (no inline script), `SameSite=Strict` HttpOnly cookies, Origin checks on WebSocket upgrade and mutations, login rate limiting, audit log of mutations.
+
+### 4.7 Decisions to record (ADRs)
+
+| ADR | Decision | From |
+|---|---|---|
+| 0006 | SolidJS 2.0 version pin, which 2.0 primitives we use, router and test tooling | W-S1 |
+| 0007 | Browser holds the full slim model (vs server-side views); store layout | W-S2 |
+| 0008 | Wire encoding (JSON columnar vs MessagePack) and compression | W-S3 |
+| 0009 | Go XML decoding approach and performance | W-S4 |
+| 0010 | Web security model (auth, sessions, CSRF, fs ops, SSRF) | E15.2 |
+| 0011 | SSH transport for the desktop (system OpenSSH tunnel vs a Rust SSH library) | E25.2 |
+| 0012 | Queue ownership lease between clients | E26.3 |
+
+---
+
+## 5. Non-functional requirements
+
+Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still apply and must not regress in track D. Web targets below; "reference laptop" = a 4-core 2022 laptop running current Chrome; numbers at 10k torrents unless stated.
+
+| ID | Requirement | Target |
+|---|---|---|
+| WNFR-1 | Server start to first complete snapshot, local socket | ≤ 1.5 s (JSON-RPC), ≤ 2.5 s (XML-RPC) |
+| WNFR-2 | Login to a fully populated table, LAN | ≤ 2.0 s; 50k ≤ 5 s |
+| WNFR-3 | Scroll frame time with 1 Hz updates, Chrome and Firefox, reference laptop | p95 ≤ 16 ms; no long task > 50 ms in steady state |
+| WNFR-4 | Change sort or sidebar filter | ≤ 50 ms to repaint (50k: ≤ 150 ms) |
+| WNFR-5 | Name filter, per keystroke compute (input is debounced 150 ms per design) | ≤ 16 ms |
+| WNFR-6 | Browser JS heap | ≤ 150 MB (50k: ≤ 400 MB) |
+| WNFR-7 | Server memory / CPU, steady state | RSS ≤ 150 MB; ≤ 5% of one core + ≤ 0.5% per connected browser |
+| WNFR-8 | Load on rtorrent | RPC busy ≤ 10% of wall time, and the same (±10%) with 1 or 20 browsers open |
+| WNFR-9 | Steady-state traffic per browser, ~500 active torrents | ≤ 50 KB/s compressed |
+| WNFR-10 | Action reflected in the UI | ≤ 300 ms on a LAN (optimistic) |
+| WNFR-11 | Resilience | daemon restart, server restart or network drop: auto-reconnect, banner, no page reload needed, no lost selection or filter |
+| WNFR-12 | Accessibility | full keyboard operation, visible focus, text contrast ≥ 4.5:1, zero serious axe violations |
+| WNFR-13 | Browsers | the last two versions of Chrome, Firefox and Safari |
+
+---
+
+## 6. Milestones
+
+### 6.1 Overview
+
+| Milestone | Lane | Goal | Epics | Exit demo | Status |
+|---|---|---|---|---|---|
+| **M10 v2 foundations** | all | Scaffolds, shared spec and tokens, protocol v0, spikes | E12 | `make -C web build` produces one binary serving the Solid shell; ADR-0006…0009 written | done (2026-11-24) |
+| **M11 Go RPC client** | W-back | Talk to rtorrent from Go, fast | E13 | `rstorrent-web rpc list` prints 10k torrents in < 1 s (JSON) | not started |
+| **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | not started |
+| **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | not started |
+| **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | not started |
+| **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | not started |
+| **M16 Web detail panel** | W-front | Files, Peers, Trackers, Transfer, Pieces | E20 | All five tabs live for the focused torrent | not started |
+| **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | not started |
+| **M18 Web hardening & release** | W | Perf, load, security, a11y, packaging | E23 | `rstorrent-web` 2.0.0-rc: static binary, Docker image, AUR | not started |
+| **M19 Desktop v2 look** | D | Restyle to frames 2a | E24 | Desktop matches 2a side by side; desktop NFRs unchanged | not started |
+| **M20 Desktop v2 features** | D | Servers, SSH, Connect sheet, Preferences, tray, notifications | E25 | Two servers connected at once, one over SSH | not started |
+| **M21 Shared behaviour & 2.0 release** | all | Daemon-side automation, interop, release | E26, E27 | Desktop and web on one daemon for 24 h without fighting; 2.0 tagged | not started |
+
+### 6.2 Lanes and dependencies
+
+```
+M10 ──┬──▶ M11 ──▶ M12 ──▶ M13 ─────────────┐                 (W-back: Go)
+      │                                     ▼
+      ├──▶ M14 ──▶ M15 ──▶ M16 ──▶ M17 ──▶ M18 ──┐            (W-front: SolidJS)
+      │    (runs against the fake live server     │
+      │     from E12.6 until M13 lands)           ▼
+      └──▶ M19 ──▶ M20 ─────────────────────────▶ M21          (D: desktop)
+```
+
+- **W-back** (Go) and **W-front** (SolidJS) run in parallel after M10. W-front develops against `fakelive` (E12.6), a tiny server that speaks the protocol with synthetic data; it switches to the real server once E15.3 lands. M15's actions need E15.4–E15.6, M16 needs E15.7, M17 needs E15.8.
+- **D** depends only on E12.4 (tokens) and can start as soon as that story is done.
+- E26 (shared automation) needs M12 and M20; E27 needs everything else.
+
+---
+
+## 7. Epics, user stories and acceptance criteria
+
+Story format: **ID — title** · `Depends` · `Area`, then the user story, acceptance criteria, and `Verify`. "⌘" means Cmd on macOS and Ctrl elsewhere.
+
+---
+
+### M10 — v2 foundations
+
+#### Epic E12: Foundations for v2
+
+**Status: done (2026-11-24).** The standalone binary served the Solid shell at localhost:8080. E13 implements the production Go RPC codec. M14 builds the full console against the fake live server.
+
+**E12.1 — Archive v1 and import the design**
+`Depends:` — · `Area:` `docs/`
+*As an agent, I want the old plan and the design in the repo, so that I can work without access to claude.ai.*
+- [x] The finished M0–M9 plan lives at `docs/plans/desktop-v1.md`, unchanged
+- [x] Design pages and the handoff spec are copied to `docs/design/` and open in a browser
+- [x] `README.md` points to this plan and to desktop-v1 for the M0–M9 record
+*Both README links resolve. The web and desktop design pages rendered with sample torrent rows in Firefox.*
+
+**E12.2 — Go module and server skeleton**
+`Depends:` — · `Area:` `web/`, `.github/workflows/ci.yml`
+*As a developer, I want a Go module with CI, so that every change to the server is built, linted and tested.*
+- [x] `web/go.mod` with pinned `go` and `toolchain` directives (current stable). Module path: the repo's import path once a remote exists; `rstorrent/web` until then
+- [x] `cmd/rstorrent-web` has `serve` (serves `/healthz` and an embedded startup page), `version`, and `config check`. Config from `--config` or `$XDG_CONFIG_HOME/rstorrent-web/config.toml`, env overrides `RSTORRENT_WEB_*`
+- [x] Logging with `log/slog` (text in a terminal, JSON otherwise). Graceful shutdown on SIGINT/SIGTERM
+- [x] Dependencies kept small and listed in the [ADR log](docs/adr/README.md): stdlib `net/http`, one WebSocket library (`github.com/coder/websocket`), one TOML parser, `golang.org/x/crypto/argon2`. Anything else needs a line in the PR on why
+- [x] CI job `web-go`: `go vet`, `staticcheck`, `govulncheck`, `go test -race ./...`
+- Verify: `cd web && go test -race ./... && go run ./cmd/rstorrent-web serve --dev` then `curl localhost:8080/healthz`
+
+*Go 1.27.4 passed vet, staticcheck, govulncheck and race tests locally. A built binary returned HTTP 200 for the liveness probe and embedded startup page and exited cleanly on both signals. E12.3 embeds the Solid app. The scaffold binds to loopback, and E15.1–E15.2 add network configuration and authentication. WebSocket and Argon2id dependencies enter the module when their stories use them.*
+
+**E12.3 — SolidJS 2.0 app skeleton**
+`Depends:` E12.2, W-S1 · `Area:` `web/ui/`, `web/Makefile`, CI
+*As a developer, I want the SPA scaffold wired into the Go binary, so that one artifact ships both.*
+- [x] Vite + TypeScript strict + SolidJS 2.0 at the exact version from ADR-0006; pnpm with a committed lockfile
+- [x] Scripts: `dev`, `build`, `check` (tsc + lint), `test` (Vitest), `e2e` (Playwright), `gen:protocol`
+- [x] `web/ui/embed.go` embeds `dist/`; `rstorrent-web serve` serves it with hashed assets `immutable` and `index.html` `no-cache`, precompressed `.br`/`.gz` when present, SPA fallback for client routes
+- [x] `make -C web dev` runs Vite (HMR) proxied to the Go server; `make -C web build` builds the UI then the binary
+- [x] CI job `web-ui`: install, check, test, build; Playwright smoke in Chromium
+- Verify: `make -C web build && ./web/bin/rstorrent-web serve --dev`, open `http://localhost:8080`
+
+*Chromium loaded the embedded shell on port 8080. Both compression encodings and cache headers passed live checks. Vite connected HMR and proxied the health probe. A frozen install verified the lockfile. The repository started without Git history, so its initial local commit includes the project baseline and M10. Hosted CI is pending a remote.*
+
+**E12.4 — Shared design tokens**
+`Depends:` — · `Area:` `design/tokens.json`, `scripts/gen_tokens.py`, `web/ui/src/styles/tokens.css`, `crates/rstorrent-app/src/theme.rs`
+*As a designer-minded developer, I want one token file, so that the web console and desktop can't drift apart visually.*
+- [x] `design/tokens.json` holds every color, type size, spacing, radius, shadow and fixed height from the handoff spec and §3.3, with the names used there (`bg/app`, `text/muted`, `accent`, …)
+- [x] `scripts/gen_tokens.py` writes `tokens.css` (CSS custom properties; the accent is one variable) and a Rust module the desktop "Console" theme reads. CI fails if generated files are stale
+- [x] A contrast check (Python, run in CI) walks each text token against the surfaces it's used on and requires 4.5:1 (3:1 for ≥ 24px or bold ≥ 18.66px). `text/fainter` and `text/ghost` are adjusted to pass, and the file notes the original design values
+- Verify: `python3 scripts/gen_tokens.py --check`
+
+*All 189 contrast pairs and the Rust theme contrast test passed. Console is selectable. E24.1 makes it the default as part of the desktop restyle.*
+
+**E12.5 — Shared behaviour spec**
+`Depends:` — · `Area:` `docs/spec/`, `crates/rstorrent-core/tests/`
+*As a developer of either client, I want golden test cases for status and derived values, so that both clients show the same thing for the same torrent.*
+- [x] `docs/spec/status.md` states the canonical status rules (moved from desktop-v1 §3.4 plus refinements in `rstorrent-core/src/status.rs`) and the UI groupings in §4.5
+- [x] `docs/spec/status-cases.json`: ≥ 60 cases (inputs = raw rtorrent fields, outputs = status, external-pause flag, ETA, swarm counts), written by a Rust test from core's table tests (`cargo test -p rstorrent-core spec_export -- --ignored` regenerates; the normal test asserts the file is current)
+- [x] The recorded fixtures under `crates/rtorrent-rpc/tests/fixtures` are documented as shared; a README there lists what each one covers
+- Verify: `cargo test -p rstorrent-core`
+
+*The Rust store exported 78 cases and verified the checked-in JSON during the workspace suite.*
+
+**E12.6 — Live protocol v0 and fake live server**
+`Depends:` E12.2 · `Area:` `web/protocol/`, `web/cmd/fakelive/`, `web/ui/src/lib/live/protocol.ts`
+*As a frontend developer, I want the protocol written down and a fake server that speaks it, so that the UI can be built before the real engine exists.*
+- [x] `web/protocol/protocol.md` specifies every message and REST DTO in §4.3 with examples; JSON Schema files beside it
+- [x] `pnpm gen:protocol` generates TypeScript types from the schema; Go DTOs are checked against the same schema in a test
+- [x] `go run ./cmd/fakelive --torrents 10000 --churn 2500` serves `/api/live` and stubbed REST endpoints with synthetic data (names and labels like the design's sample rows, statuses in realistic proportions, rates changing every second)
+- Verify: `go run ./cmd/fakelive --torrents 50000` and `websocat -B 16777216 ws://localhost:8090/api/live` shows `hello`, `snapshot`, then `delta` frames
+
+*Observed hello, a 50,000-row snapshot, and a 2,500-row delta on the live socket. Go race tests cover the socket, schema and canned REST endpoints. Regeneration reproduced the TypeScript output byte for byte.*
+
+**E12.7 — Spikes** (time-boxed to 2 days each, each ends in an ADR or a field-mapping update)
+`Depends:` E12.2 (W-S1 needs nothing) · `Area:` `docs/spikes/`, throwaway code under `web/spikes/` (deleted after)
+- [x] **W-S1 Solid 2.0 readiness → ADR-0006.** Is 2.0 stable or pre-release today; pin the exact version. List the primitives we will use (signals, stores, derived/memo, effects, async boundaries, context, `untrack`, batching) with their 2.0 names and semantics. Check `vite-plugin-solid`, the router (use `@solidjs/router` only if it supports 2.0; otherwise a ~100-line in-house router for four routes), and testing (`@solidjs/testing-library` or render helpers). Note 1.x patterns that no longer apply
+- [x] **W-S2 Browser table at scale → ADR-0007.** Prototype: 50k rows, 13 columns, 30px rows, 2.5k row changes per second. Compare (a) a Solid store object per row against (b) columnar typed arrays + per-row version signals. Measure scroll p95/p99 frame time, delta apply time, heap, in Chrome and Firefox via Playwright tracing. Confirm the full-model approach meets WNFR-3/4/6, or switch to server-side views
+- [x] **W-S3 Wire encoding → ADR-0008.** For 10k and 50k snapshots and a typical delta: JSON columnar vs MessagePack, raw and deflated; browser decode time; Go encode time. Default JSON unless MessagePack is ≥ 2× better on decode at 50k
+- [x] **W-S4 Go decode → ADR-0009.** `encoding/xml` token streaming vs a hand-written tokenizer for `d.multicall2` 10k × 25 fields; `encoding/json` vs a streaming decoder for JSON-RPC. Targets: ≤ 50 ms XML, ≤ 15 ms JSON on the reference machine (the Rust decoder does 24 / 3 ms)
+- [x] **W-S5 rtorrent capabilities for the new design → `docs/field-mapping.md`.** Confirm on 0.15.7: uptime (`system.startup_time` or similar), torrent priority (`d.priority` 0–3), whether sequential download exists (expected: no), creating a global variable over RPC (`method.insert … value|string`) for the queue lease, `method.set_key event.download.finished` over RPC for move-on-complete, seeding ratio groups (`group.seeding.ratio.*`), and `d.is_private`
+- Verify: each ADR has measured numbers and the commands to reproduce them
+
+*The [Solid](docs/adr/0006-solid-2-toolchain.md), [browser](docs/adr/0007-browser-slim-model.md), [wire](docs/adr/0008-live-wire-encoding.md), and [Go decoder](docs/adr/0009-go-rpc-decoding.md) ADRs contain commands and results. The 50k typed-column frame-work p95 was 2.9 ms in Chromium and 5.0 ms in Firefox on the workstation. JSON decoded 2.1–2.6× faster than MessagePack. The 10k RPC decoder candidates measured 3.64 ms XML and 4.35 ms JSON. The [Docker capability audit](docs/field-mapping.md#web-and-desktop-v2-capability-audit) found no daemon uptime or sequential method in 0.15.7.*
+
+---
+
+### M11 — Go RPC client
+
+#### Epic E13: rtorrent RPC client in Go (`web/internal/rpc`)
+
+A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tests and fixtures are the reference.
+
+**E13.1 — SCGI transport**
+`Depends:` E12.2 · `Area:` `internal/rpc/scgi.go`, `transport.go`
+*As the server, I want to reach rtorrent over a Unix socket or TCP, so that it works with local and LAN daemons.*
+- [ ] URLs `unix:///path/rpc.socket` and `scgi://host:port`, parsed by the same rules as the desktop (`endpoint.rs`)
+- [ ] Correct netstring headers (`CONTENT_LENGTH`, `SCGI 1`, `CONTENT_TYPE`); handles responses with and without a `Status:` line
+- [ ] Concurrency limit (default 2) shared by every caller of a daemon; per-request timeouts (10 s, multicall and `view.filter_all` 30 s) via `context.Context`; body cap 1 GiB
+- [ ] Typed errors with the desktop's user-facing messages: socket not found, permission denied, connection refused, not rtorrent, stopped mid-response, timeout
+- Verify: `go test -race ./internal/rpc -run SCGI` (against `testkit mock`, started by `TestMain` when `RSTORRENT_MOCK` is unset)
+
+**E13.2 — HTTP(S) transport**
+`Depends:` E13.1 · `Area:` `internal/rpc/http.go`
+*As a user whose daemon sits behind nginx, I want HTTPS with basic auth, so that the server can manage a remote daemon.*
+- [ ] `http(s)://host/RPC2`, basic auth, keep-alive reuse, system roots, optional custom CA file, optional pinned SHA-256 certificate fingerprint
+- [ ] The password comes from config via a file reference or env var, never inline in logs
+- Verify: `go test ./internal/rpc -run HTTP -tags integration` against the Docker nginx sidecar
+
+**E13.3 — XML-RPC codec**
+`Depends:` E13.1, W-S4 · `Area:` `internal/rpc/xmlrpc/`
+- [ ] Encodes string, i4/i8, boolean, double, base64, array, struct
+- [ ] Streams `d.multicall2` / `system.multicall` responses into typed rows without building a generic tree
+- [ ] Decodes the shared 10k × 25-field fixture in ≤ 50 ms (benchmark in `go test -bench`)
+- [ ] Faults map to `*rpc.Fault{Code, Message}`
+- [ ] `go test -fuzz` targets for the decoder and the SCGI response parser; 10 minutes each without a panic; CI runs 60 s each
+- Verify: `go test ./internal/rpc/xmlrpc -bench . -run Fixture`
+
+**E13.4 — JSON-RPC codec and negotiation**
+`Depends:` E13.3 · `Area:` `internal/rpc/jsonrpc/`, `client.go`
+- [ ] Probe `system.client_version` with JSON; use JSON-RPC when available unless config forces XML. `load.raw*` always goes over XML-RPC (S1 F4)
+- [ ] One conformance suite runs against both codecs, using every shared fixture
+- [ ] The negotiated protocol and daemon version are logged and exposed to the hub
+- Verify: `go test ./internal/rpc/... -run Conformance`
+
+**E13.5 — Typed fields and multicall builders**
+`Depends:` E13.4 · `Area:` `internal/rpc/fields.go`, `cmd.go`
+*As an engine developer, I want typed fields, so that field lists and decoding can't drift apart.*
+- [ ] A `Field` table (method string, kind, unit) mirroring `rtorrent-rpc/src/rows.rs`; a test checks every field against `docs/field-mapping.md` and the recorded fixtures
+- [ ] Builders for `system.multicall`, `d.multicall2`, `t/p/f.multicall`, `load.*`, `d.*.set`, `throttle.*`, `view.*`, bulk calls chunked by 500
+- Verify: `go test ./internal/rpc/...`
+
+**E13.6 — Debug CLI**
+`Depends:` E13.5 · `Area:` `cmd/rstorrent-web/rpc.go`
+- [ ] `rstorrent-web rpc call <method> [args…]`, `rpc list [--json]`, `rpc stats`, `rpc bench --fields N`, with `--url`
+- [ ] Exit demo: `rpc list` over 10k Docker torrents in < 1 s (JSON-RPC)
+- Verify: run against `docker/rtorrent-0.15` loaded with 10k fixtures; note timings here
+
+---
+
+### M12 — Go engine
+
+#### Epic E14: Live torrent model in Go (`web/internal/engine`)
+
+A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). Follow ADR-0003 and its amendment for polling.
+
+**E14.1 — Store**
+`Depends:` E13.5 · `Area:` `engine/store.go`
+- [ ] Dense `uint32` ids with a hash → id map; ids freed on removal and stable for a row's life; the store has an `epoch`
+- [ ] Hot numeric fields in struct-of-arrays; strings interned (labels, hosts, directories, messages)
+- [ ] Applying a poll result yields `Delta{Added, Removed, Changed []IDMask}`
+- [ ] Applying a 10k-row T2 result: ≤ 5 ms unchanged, ≤ 15 ms all changed (benchmark)
+- Verify: `go test ./internal/engine -bench Store`
+
+**E14.2 — Poll scheduler**
+`Depends:` E14.1 · `Area:` `engine/scheduler.go`
+*As an operator, I want live data without overloading rtorrent, whatever the number of open browsers.*
+- [ ] Tiers T1 (custom view `rstorrent_active`, recreated on reconnect), T2, T3, T4 (flattened tracker columns), Global, Detail, with the desktop's default intervals and scaling by torrent count
+- [ ] T0 = union of `visible` ids from all browsers, capped at 200, every 1 s
+- [ ] Detail polling only for focused (hash, tab) pairs, deduplicated across browsers
+- [ ] Adaptive back-off: RPC busy > 10% for 10 s doubles T2/T4 intervals up to a cap; recovers when load drops
+- [ ] Idle mode with no browsers: Global + T1 at 5 s, T2 at 30 s
+- [ ] WNFR-8 verified at 10k against Docker with 1 and 20 simulated browsers
+- Verify: `go test ./internal/engine -run Scheduler -tags integration`; record busy % here
+
+**E14.3 — Status and derived state**
+`Depends:` E14.1, E12.5 · `Area:` `engine/status.go`, `engine/derive.go`
+- [ ] Passes every case in `docs/spec/status-cases.json`
+- [ ] ETA from an exponentially smoothed down rate; swarm seeds/peers from the max scrape across enabled trackers (`nil` until scraped); tracker host collapsed to the registrable domain
+- [ ] Aggregates (count per status, label, tracker; total rates; size per label) update incrementally and match a full recount in a randomized test
+- Verify: `go test ./internal/engine -run 'Status|Derive|Aggregate'`
+
+**E14.4 — Commands and optimistic state**
+`Depends:` E14.2 · `Area:` `engine/commands.go`
+- [ ] Commands drain before each poll round and wake the loop
+- [ ] An optimistic overlay is applied at once and broadcast as a normal delta; reconciled on the next poll; on fault it reverts and emits an `event` with the rtorrent fault message
+- [ ] Bulk commands are one `system.multicall`, chunked by 500; results are per hash
+- [ ] Every command records who sent it (user id) for the audit log
+- Verify: `go test ./internal/engine -run Command`
+
+**E14.5 — History**
+`Depends:` E14.2 · `Area:` `engine/history.go`
+- [ ] Global down/up: 3,600 × 1 s samples (60 min, for the Stats graph and top-bar sparkline)
+- [ ] Per torrent: 300 × 1 s for torrents active in the last 5 minutes; released when inactive
+- [ ] ≤ 10 MB at 10k torrents with 500 active
+- Verify: `go test ./internal/engine -run History -bench History`
+
+**E14.6 — Event log**
+`Depends:` E14.3 · `Area:` `engine/eventlog.go`
+- [ ] Entries on transitions (added, started, paused, completed, errored, check started/finished), `d.message` changes and failed commands; levels info/warn/error
+- [ ] Bounded per torrent (200) and globally (10k); optional JSON-lines persistence under `$XDG_STATE_HOME/rstorrent-web/events.log`
+- Verify: `go test ./internal/engine -run EventLog`
+
+**E14.7 — Reconnection**
+`Depends:` E14.2 · `Area:` `engine/conn.go`
+- [ ] `Connected → Reconnecting(attempt, nextIn) → Connected`, backoff 1 s → 30 s; state broadcast to browsers
+- [ ] Last-known data stays and is marked stale; mutations are refused with a clear error while disconnected
+- [ ] After reconnect a full T2 + T3 resync produces a correct delta (removed torrents go, new ones appear); the custom view is recreated
+- Verify: `go test ./internal/engine -run Reconnect` (mock killed and restarted mid-poll)
+
+**E14.8 — Queue enforcement**
+`Depends:` E14.4 · `Area:` `engine/queue.go`
+*As a user, I want the always-on server to enforce the download queue, so that it works while no client is open.*
+- [ ] Same model and daemon keys as desktop E10 (`rstorrent.qpos`, `rstorrent.queued`): max active downloads, max active seeds, slow-torrent rule, force start, dense positions repaired on connect
+- [ ] Off by default. Only enforces while it holds the queue lease (E26.3); otherwise shows who does
+- Verify: `go test ./internal/engine -run Queue`
+
+---
+
+### M13 — Web API and live hub
+
+#### Epic E15: Server API, live protocol and auth (`web/internal/api`, `hub`, `auth`)
+
+**E15.1 — HTTP server and config**
+`Depends:` E12.3 · `Area:` `internal/api/server.go`, `internal/config/`
+- [ ] `config.toml`: `listen`, `base_path` (for `/rtorrent/` behind a proxy), `tls.cert`/`tls.key`, `[daemon] url`, auth settings, `download_roots`, `[[volumes]]`, `fetch.allow_private`, polling overrides. `config check` validates and explains errors
+- [ ] Security headers: strict CSP (self only, no inline script), `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`
+- [ ] Warns at start if bound to a non-loopback address without TLS or a trusted proxy
+- Verify: `go test ./internal/api -run Server`
+
+**E15.2 — Authentication and sessions → ADR-0010**
+`Depends:` E15.1 · `Area:` `internal/auth/`, `web/ui/src/app/login/`
+*As an operator exposing the console on my network, I want a login, so that nobody else can control my daemon.*
+- [ ] Users stored in `$XDG_DATA_HOME/rstorrent-web/users.toml` with argon2id hashes. `rstorrent-web user add|passwd|remove`. With no users, the first `serve` prints a one-time setup URL to the log
+- [ ] Session cookie: random 256-bit id, HttpOnly, `Secure` under TLS, `SameSite=Strict`, idle and absolute expiry; sessions listed and revocable (E21.6)
+- [ ] CSRF: Origin check plus `X-CSRF-Token` on every mutation; WebSocket upgrade checks Origin
+- [ ] Login rate limit per IP and per user with backoff; failed logins logged
+- [ ] Optional reverse-proxy auth: trust a configured header only from configured proxy CIDRs
+- [ ] `--no-auth` refuses to start unless bound to loopback
+- [ ] Login page in the design's tokens: centered 360px card, wordmark, username, password, accent "Sign in", inline error
+- Verify: `go test ./internal/auth/...`; Playwright `login.spec.ts`
+
+**E15.3 — Live hub**
+`Depends:` E14.3, E12.6 · `Area:` `internal/hub/`, `internal/api/live.go`
+- [ ] `/api/live` implements the protocol spec: `hello`, `snapshot`, coalesced `delta` (≤ 1/s per browser), `global` 1 Hz, `history`, `detail`, `event`, `resync`; consumes `sub`, `focus`, `visible`, `visibility`
+- [ ] Backpressure: if a browser's outgoing queue passes a size limit, pending deltas are dropped and it gets a fresh snapshot
+- [ ] Hidden tabs get nothing until visible again; ping every 30 s; max browsers per user and per server configurable
+- [ ] Messages validate against the JSON Schema in tests
+- [ ] 20 scripted browsers on 10k mock torrents: server CPU and RSS within WNFR-7, per-browser traffic within WNFR-9
+- Verify: `go test ./internal/hub -race -run 'Hub|Backpressure'`; `go run ./cmd/loadgen --clients 20` (written in this story)
+
+**E15.4 — Torrent action endpoints**
+`Depends:` E14.4, E15.2 · `Area:` `internal/api/actions.go`
+- [ ] `POST /api/v1/torrents/actions` for start, pause, stop (`d.stop` + `d.close`), recheck, reannounce, set_label, set_priority, queue_move (top/up/down/bottom), force_start; `hashes` or `selector`; per-hash results
+- [ ] Optional `Idempotency-Key` header de-duplicates retries for 60 s
+- [ ] Each mutation goes to the audit log: time, user, action, count, first 5 hashes
+- Verify: `go test ./internal/api -run Actions`; curl examples in `web/protocol/protocol.md`
+
+**E15.5 — Add endpoint**
+`Depends:` E15.4 · `Area:` `internal/api/add.go`
+- [ ] Multipart `.torrent` upload: ≤ 10 MiB per file and ≤ 100 files per request; bencode validated; info-hash computed; duplicates reported as "already added" (with an option to merge trackers)
+- [ ] JSON `uris`: magnets validated (`magnet:?xt=urn:btih:` hex or base32, or `btmh`); http(s) URLs fetched by the server and sent as raw data, with an SSRF guard (no private, loopback or link-local targets unless `fetch.allow_private`), 10 s timeout, 10 MiB cap
+- [ ] Options: directory, label, start, skip hash check (only when data exists), top of queue. Sent as load commands (`load.raw_start` etc. with `d.directory.set`, `d.custom1.set`, `d.custom.set=addtime`) like the desktop
+- [ ] Per-item results; invalid lines named with their line number
+- Verify: `go test ./internal/api -run Add`; SSRF cases in the table test
+
+**E15.6 — Remove and move with guarded file operations**
+`Depends:` E15.4 · `Area:` `internal/api/remove.go`, `internal/fsops/`
+- [ ] Remove: `d.erase`. With data: the server deletes files itself, only when every path is inside `download_roots`, isn't a root or home directory, and isn't shared with another torrent. Optional `trash_dir` instead of deleting
+- [ ] Move: stop → move files (rename, or copy + verify + delete across filesystems) → `d.directory.set` → optional recheck → restore prior state; progress and failures as `event`s; a failure restores the original directory
+- [ ] If the server can't see the daemon's filesystem (`download_roots` empty), data deletion and moves are disabled and the API says why
+- [ ] `GET /api/v1/fs/complete?path=` lists subdirectories inside the roots for autocomplete; path traversal refused
+- Verify: `go test ./internal/fsops -run 'Guard|Move|Traversal'`
+
+**E15.7 — Detail endpoints**
+`Depends:` E14.2 · `Area:` `internal/api/detail.go`
+- [ ] Files (with tree paths, priorities, progress), peers, trackers (+ DHT/PEX pseudo-rows), pieces (bitfield, chunks_seen) for one hash; also pushed as `detail` frames for focused torrents
+- [ ] File priority (`f.priority.set` + `d.update_priorities`, by index list), tracker add (`d.tracker.insert`), enable/disable (`t.is_enabled.set`)
+- Verify: `go test ./internal/api -run Detail` against shared fixtures
+
+**E15.8 — Settings, stats and preferences endpoints**
+`Depends:` E15.4, W-S5 · `Area:` `internal/settings/`, `internal/api/settings.go`, `stats.go`, `prefs.go`
+- [ ] A key catalogue: label, rtorrent getter and setter, type, unit (KiB/s vs bytes confirmed by S1), range; covers every key in the design's Settings frame plus directory default, max downloads/uploads global, alt limits and schedule (server-enforced)
+- [ ] `PATCH /settings` applies changed keys in order and reports per-key results (partial failure is normal); `GET /settings/rc-snippet` renders `.rtorrent.rc` lines
+- [ ] `GET /stats`: volumes (server `statfs` on configured `[[volumes]]`; marked "unknown" when not visible), space per label, session totals, uptime
+- [ ] `GET/PUT /prefs`: per-user UI preferences (columns, sort, filters, detail tab, accent, panel sizes)
+- Verify: `go test ./internal/settings ./internal/api -run 'Settings|Stats|Prefs'`
+
+**E15.9 — Observability**
+`Depends:` E15.3 · `Area:` `internal/api/metrics.go`
+- [ ] `/metrics` (Prometheus text): RPC latency per tier, RPC busy %, torrents, browsers, frames and bytes sent, dropped deltas, reconnects. Loopback-only unless authenticated
+- [ ] `/healthz` (process) and `/readyz` (daemon connected)
+- Verify: `curl -s localhost:8080/metrics | grep rstorrent_`
+
+---
+
+### M14 — Web main window
+
+#### Epic E16: App shell and theming (`web/ui`)
+
+**E16.1 — Tokens, fonts, base styles**
+`Depends:` E12.3, E12.4 · `Area:` `src/styles/`
+- [ ] `tokens.css` is the only place colors and sizes are defined; components use `var(--…)`; a lint rule forbids hex colors in component CSS
+- [ ] IBM Plex Sans 400/500/600 self-hosted as woff2 (OFL licence file included); `font-variant-numeric: tabular-nums` utility used on every numeric cell
+- [ ] The accent is one variable with the four design alternates; changing it recolors everything accent-derived (tints computed with `color-mix`)
+- Verify: `pnpm check` (lint), visual check against frame 1a
+
+**E16.2 — Layout**
+`Depends:` E16.1 · `Area:` `src/app/Main.tsx`, `features/layout/`
+- [ ] Top bar 44 · toolbar 36 · sidebar 196 (full content height) · table (flex) · detail 288 · status bar 26, as frame 1a
+- [ ] Detail panel resizable by a splitter (min 160, max 60% of height) and collapsible (⌘J); sidebar collapsible (⌘B); sizes saved to prefs
+- [ ] Below 1100px the sidebar collapses to a filter dropdown in the toolbar; below 900px the Tracker, Added and Ratio columns hide in that order
+- Verify: Playwright `layout.spec.ts` at 1600, 1280, 1000 and 880px widths
+
+**E16.3 — Top bar**
+`Depends:` E16.2, E17.1 · `Area:` `features/topbar/`
+- [ ] Logo mark, wordmark, ▼/▲ global rates (accent / cyan glyphs, muted units), 170×26 sparkline of the last 5 minutes from `history` (two 2px polylines, no axes)
+- [ ] Filter field (⌕ placeholder "Filter torrents…", `/` focuses it), **+ Add torrent** primary button, ⚙ to Settings
+- [ ] Clicking the rates opens a popover: global down/up caps, alt-limits switch and its values, link to Bandwidth settings
+- Verify: Vitest for the sparkline path builder; Playwright screenshot diff vs a stored baseline
+
+**E16.4 — Action toolbar**
+`Depends:` E16.2, E17.5 · `Area:` `features/toolbar/`
+- [ ] ▶ Start, ❙❙ Pause, ■ Stop (accent glyphs, from an SVG icon set rather than Unicode), divider, Force recheck, Set label, Move data, Priority ↑, Priority ↓, Remove
+- [ ] Disabled (muted text and border) when the selection is empty or the action can't apply; tooltips with label + shortcut
+- [ ] Right side: `N selected · M of T shown`, tabular
+- Verify: Vitest component tests for enabled/disabled rules
+
+**E16.5 — Status bar and connection states**
+`Depends:` E16.2, E17.1 · `Area:` `features/statusbar/`, `features/connection/`
+- [ ] Left: connection dot (accent connected, error color disconnected) + `rtorrent X / libtorrent Y` · `T torrents · S seeding · D downloading` · `DHT N nodes` · `Port P open|unknown`. Right: `Session ratio R` · `Uptime …`
+- [ ] Two failure modes, told apart: **server unreachable** (WebSocket down: "Lost connection to the server — retrying…") and **daemon unreachable** (server says so: "Lost connection to rTorrent — retrying…"). Either shows a persistent bar above the toolbar and disables actions; data stays visible and dimmed
+- [ ] Reconnects without a page reload; selection, filters and scroll position survive (WNFR-11)
+- Verify: Playwright `reconnect.spec.ts` (kill and restart the mock, then the server)
+
+**E16.6 — Component kit**
+`Depends:` E16.1 · `Area:` `src/components/`
+- [ ] Button (primary, secondary, icon, danger), Input, Select, Checkbox, SegmentedControl, Menu with submenus (viewport clamping, typeahead, arrow keys), Modal (focus trap, Esc, return focus), Tabs, Chip, ProgressBar (centered label, blue/green/grey rule), Toast stack, Tooltip, Splitter, Sparkline
+- [ ] Sizes from the handoff spec (buttons 24–28, inputs 26–28, menu items 26, radii 2/3/4/6)
+- [ ] Each has a Vitest test; Playwright runs axe on a component gallery page (`/dev/gallery`, dev builds only)
+- Verify: `pnpm test`; `pnpm e2e --grep gallery`
+
+**E16.7 — Shortcuts**
+`Depends:` E16.4 · `Area:` `src/lib/keys.ts`
+- [ ] `/` filter · Space start/pause selection · Del remove · ⇧Del remove + data · ↑/↓ (⇧ extends) · PgUp/PgDn/Home/End · ⌘A select all shown · Esc closes popovers/modals, then clears selection · ⌘O add .torrent · ⌘U add magnet · ⌘J detail · ⌘B sidebar · `?` shortcut help overlay
+- [ ] Shortcuts don't fire while typing in an input
+- Verify: Playwright `keys.spec.ts`
+
+**E16.8 — Routing**
+`Depends:` E12.3, W-S1 · `Area:` `src/app/router.ts`
+- [ ] Routes `/`, `/settings/:section`, `/stats`, `/login`, honouring `base_path`; filter and search reflected in the query string (shareable URLs)
+- [ ] The live connection and store survive route changes
+- Verify: Playwright `routing.spec.ts`
+
+#### Epic E17: Torrent table
+
+**E17.1 — Live store**
+`Depends:` E12.6, W-S2, W-S3 · `Area:` `src/lib/live/`
+- [ ] WebSocket client with reconnect backoff (1 s → 15 s), `hello` / `snapshot` / `delta` / `resync` handling, epoch and seq checks
+- [ ] Columnar store per ADR-0007: typed arrays, slot map, per-row and per-column version signals, dictionary-decoded strings
+- [ ] Applying a 2.5k-change delta at 10k torrents ≤ 4 ms; a 50k snapshot decode + load ≤ 400 ms (reference laptop)
+- [ ] Sends `visible` (debounced 250 ms) and `focus`; sends `visibility` on `visibilitychange`
+- Verify: Vitest with recorded frames from `fakelive`; benchmark in `pnpm bench`
+
+**E17.2 — Virtualized table**
+`Depends:` E17.1, E16.6 · `Area:` `src/lib/table/virtualizer.ts`, `features/torrents/Table.tsx`
+- [ ] 30px rows, 28px sticky header, `table-layout: fixed` widths from §3.2, only visible rows + overscan in the DOM (row pool reused while scrolling)
+- [ ] Zebra rows, selected row accent tint, hover state
+- [ ] `role="grid"` with `aria-rowcount`/`aria-rowindex` so screen readers know the true size
+- [ ] WNFR-3 at 10k and 50k with 1 Hz updates (Playwright trace in Chrome and Firefox)
+- Verify: `pnpm e2e --grep perf-scroll` (prints p95/p99)
+
+**E17.3 — Cells and formatting**
+`Depends:` E17.2 · `Area:` `src/lib/table/format.ts`, `features/torrents/cells/`
+- [ ] Every column per the handoff spec: progress bar (12px trough, label centered over the bar, `100%` or one decimal), status colors and texts (§4.5), `38 / 112` and `— / 44` seeds/peers, accent/cyan rates and `—` when idle, ETA (`4m 12s`, `2d 04h`, `∞`, `—`), ratio two decimals (dimmer below 2.00), label chips, Added (`12:04 today` / `Aug 30`, local time), tracker host
+- [ ] Binary units (KiB/MiB/GiB; rates `MB/s` style as in the design, decided once in `format.ts` and used everywhere, including the desktop if it differs)
+- [ ] Progress width transitions 300ms linear; rate text swaps without animation; inserted/removed rows fade over 120ms
+- Verify: Vitest table tests for every formatter against the design's sample rows
+
+**E17.4 — Sorting**
+`Depends:` E17.2 · `Area:` `src/lib/table/sort.ts`
+- [ ] Header click: ascending, then descending, accent caret beside the label; default Added descending; ties broken by name; status sorts by a fixed order (Errored, Downloading, Stalled, Checking, Seeding, Queued, Paused, Completed)
+- [ ] Live updates keep the order incrementally; a full sort only when the sort key changed for many rows
+- [ ] WNFR-4; sort saved to prefs
+- Verify: Vitest property test (incremental result equals a full sort after random deltas)
+
+**E17.5 — Selection**
+`Depends:` E17.2 · `Area:` `src/lib/table/selection.ts`
+- [ ] Click selects one and focuses it in the detail panel; ⌘-click toggles; ⇧-click selects a range from the anchor; checkbox column toggles; ⌘A selects all shown; keyboard moves and extends
+- [ ] Selection held by hash; survives sort, filter and refresh. "All shown" with > 1,000 rows is stored as a selector (filter + exclusions), so actions send a `selector`
+- [ ] With several selected, the detail panel shows the most recently clicked row
+- Verify: Vitest; Playwright `selection.spec.ts`
+
+**E17.6 — Columns**
+`Depends:` E17.2 · `Area:` `features/torrents/columns.ts`
+- [ ] Resize by dragging (minimum widths), reorder by dragging headers, show/hide from a header context menu; optional extra columns: Downloaded, Uploaded, Remaining, Save path, Completed on, Info hash, Queue #, Priority
+- [ ] Layout saved to prefs; "Reset columns" restores the design defaults
+- Verify: Playwright `columns.spec.ts`
+
+**E17.7 — Context menu**
+`Depends:` E16.6, E17.5 · `Area:` `features/torrents/ContextMenu.tsx`
+- [ ] Items and order per frame 1a, plus `Queue ▸` (top/up/down/bottom) and `Force start` when the queue is on; destructive items in the error color
+- [ ] Opens at the cursor, clamped to the viewport; right-click outside the selection replaces it, inside keeps it; Esc, outside click or scroll dismiss
+- [ ] `Set label ▸` lists existing labels plus "New label…"
+- Verify: Playwright `context-menu.spec.ts`
+
+**E17.8 — Empty and loading states**
+`Depends:` E17.2 · `Area:` `features/torrents/`
+- [ ] First load: table chrome with 8 shimmer rows
+- [ ] No torrents at all: "No torrents yet" with Add torrent / Add magnet buttons
+- [ ] Filter matches nothing: "No torrents match this filter" + accent "Clear filters"
+- Verify: Playwright screenshots
+
+---
+
+### M15 — Web filters and actions
+
+#### Epic E18: Sidebar filters and search
+
+**E18.1 — Status group**
+`Depends:` E17.1 · `Area:` `features/sidebar/`
+- [ ] All, Downloading, Seeding, Stopped, Checking, Errored with tabular counts, grouping per §4.5; active item = accent tint + 2px accent left border (inactive items keep a transparent border so text doesn't shift)
+- [ ] Counts update incrementally and match a full recount (Vitest property test)
+- Verify: `pnpm test sidebar`
+
+**E18.2 — Labels group**
+`Depends:` E18.1 · `Area:` `features/sidebar/`
+- [ ] Labels from `d.custom1` with a 7×7 color square and count; "unlabeled" when any torrent has none; colors per §3.1 (custom colors from Settings › Labels)
+- [ ] Dragging selected rows onto a label assigns it
+- Verify: Playwright `labels.spec.ts`
+
+**E18.3 — Trackers group**
+`Depends:` E18.1 · `Area:` `features/sidebar/`
+- [ ] Hosts collapsed to the registrable domain, sorted by count, ellipsized with a full-name tooltip; "All trackers failing" pseudo-entry
+- Verify: Vitest
+
+**E18.4 — Combining filters**
+`Depends:` E18.1–E18.3, E18.5 · `Area:` `src/lib/table/filter.ts`
+- [ ] One selection per group; groups AND together and with the text filter; clicking the active item clears it
+- [ ] Faceted counts (each group's counts reflect the other groups' filters), switchable off above 20k torrents
+- [ ] Filters saved to prefs and mirrored in the URL
+- Verify: Vitest property test vs a brute-force filter
+
+**E18.5 — Name search**
+`Depends:` E17.1 · `Area:` `src/lib/table/search.ts`
+- [ ] Debounced 150 ms; case-insensitive substring on precomputed lowercase names; space-separated terms AND; prefixes `label:`, `tracker:`, `path:`, `hash:`, `status:`
+- [ ] WNFR-5 at 10k; at 50k move matching to a worker if it exceeds 16 ms
+- [ ] Esc clears and returns focus to the table
+- Verify: `pnpm bench search`
+
+**E18.6 — Sidebar footer**
+`Depends:` E15.8 · `Area:` `features/sidebar/DiskFooter.tsx`
+- [ ] Default download volume: path, `used / total`, 4px bar (accent; warn ≥ 75%, error ≥ 90%); hidden when unknown
+- Verify: Vitest
+
+#### Epic E19: Adding and controlling torrents
+
+**E19.1 — Transport actions**
+`Depends:` E15.4, E16.4 · `Area:` `features/actions/`
+- [ ] Start, Pause, Stop, Force reannounce on the whole selection (or selector); optimistic; a fault shows a toast with the rtorrent message and the row reverts
+- [ ] Space toggles: start if any selected is stopped or paused, else pause
+- [ ] WNFR-10
+- Verify: Playwright `actions.spec.ts` against the mock
+
+**E19.2 — Force recheck**
+`Depends:` E19.1 · `Area:` `features/actions/`
+- [ ] Confirms when the selection includes anything downloading ("Rechecking N downloading torrents pauses them while they're checked")
+- Verify: Playwright
+
+**E19.3 — Set label**
+`Depends:` E19.1, E17.7 · `Area:` `features/actions/LabelMenu.tsx`
+- [ ] From the toolbar, the context submenu or drag onto the sidebar; "New label…" inline; option to move data to the label's default path
+- Verify: Playwright
+
+**E19.4 — Move data**
+`Depends:` E15.6 · `Area:` `features/actions/MoveDialog.tsx`
+- [ ] Dialog with a path field (autocomplete from `/fs/complete`, restricted to download roots), "Move existing data" checkbox, the count and total size
+- [ ] Progress and failures show as toasts and in the torrent's log; disabled with an explanation when the server can't see the files
+- Verify: Playwright `move.spec.ts`
+
+**E19.5 — Priority ↑ / ↓**
+`Depends:` E19.1, W-S5 · `Area:` `features/actions/`
+- [ ] Raises or lowers torrent priority (`d.priority`: off, low, normal, high) for the selection; current priority visible in the optional Priority column (default per Q2)
+- Verify: Playwright
+
+**E19.6 — Remove**
+`Depends:` E15.6 · `Area:` `features/actions/RemoveDialog.tsx`
+- [ ] Remove (Del) confirms with a "Don't ask again" option; Remove + data (⇧Del) always confirms, names the count, total size and first five paths, and needs the danger button
+- [ ] After removal the selection moves to the next row
+- Verify: Playwright `remove.spec.ts`
+
+**E19.7 — Add torrent modal**
+`Depends:` E15.5, E16.6 · `Area:` `features/add/`
+- [ ] Frame 1c: 660px modal; segmented Magnet / URL ⇄ .torrent file; textarea "Magnet links — one per line" with bad lines marked inline in the error color; dropzone (multi-file, dragover turns border and text accent, chosen files listed, click to browse)
+- [ ] Destination (autocomplete; pre-filled from the label's default path), Label (select + new), Start immediately, Skip hash check, Sequential download (shown disabled with a tooltip unless W-S5 finds support)
+- [ ] Add disabled until at least one valid input; per-item results after submit ("added", "already added — merge trackers?", error)
+- Verify: Playwright `add.spec.ts`
+
+**E19.8 — Drop and paste anywhere**
+`Depends:` E19.7 · `Area:` `features/add/`
+- [ ] Dropping `.torrent` files anywhere opens the modal with them queued (with a full-window drop overlay); pasting text containing magnet links on the main view opens it pre-filled
+- Verify: Playwright
+
+**E19.9 — Magnet handler and copy magnet**
+`Depends:` E19.7 · `Area:` `features/add/`, `features/actions/`
+- [ ] Settings › Interface offers `navigator.registerProtocolHandler('magnet', '<base>/add?uri=%s')`; `/add?uri=` opens the modal pre-filled after login
+- [ ] "Copy magnet link" builds the magnet from hash, name and trackers
+- Verify: Playwright
+
+---
+
+### M16 — Web detail panel
+
+#### Epic E20: Torrent details
+
+**E20.1 — Panel shell**
+`Depends:` E15.7, E16.2 · `Area:` `features/detail/`
+- [ ] 32px tab strip: Files, Peers, Trackers, Transfer, Pieces (active = bright text, panel background, 2px accent underline); focused torrent's name on the right, ellipsized at 420px
+- [ ] Body = tab content + 300px facts column (Hash with copy, Downloaded, Uploaded, Ratio, Pieces, Peers, Down rate, Up rate, Path with copy, Added, Private)
+- [ ] Only the open tab is polled (`focus` message); switching tabs shows cached data at once, then refreshes; last tab saved to prefs; "Select a torrent" when nothing is focused
+- Verify: Playwright `detail.spec.ts`
+
+**E20.2 — Files tab**
+`Depends:` E20.1 · `Area:` `features/detail/files/`
+- [ ] Tree for multi-file torrents (indent 0/14/28…, ▾/▸ folders with aggregated size and progress, `·` files), flat for single-file; columns File, Size 80, Progress 110, Done 70, Priority 120
+- [ ] Priority chips High / Normal / Skip; change for one row, a multi-selection or a folder (context menu and keyboard); Skip rows dimmed
+- [ ] Virtualized: a 10k-file torrent stays smooth
+- Verify: Playwright with a 10k-file mock torrent
+
+**E20.3 — Peers tab**
+`Depends:` E20.1 · `Area:` `features/detail/peers/`
+- [ ] Frame 1b: header `Peers — N connected`; IP 130, Port 66, Client, Have 110 (cyan bar), Down 78, Up 78, Flags 70 with a legend tooltip (rtorrent reports E, O, I, S, P, U)
+- [ ] Sortable, virtualized for 500+ peers; context menu: Copy address, Disconnect, Ban (where rtorrent supports it)
+- Verify: Playwright
+
+**E20.4 — Trackers tab**
+`Depends:` E20.1 · `Area:` `features/detail/trackers/`
+- [ ] Frame 1b: status dot (accent working, warn timed out, cyan for DHT/PEX pseudo-rows), URL, status, seeds/leechers, next announce
+- [ ] Footer: Add tracker (multi-line dialog), Force reannounce, Remove (disables it: rtorrent can't delete or edit trackers, and the tooltip says so); enable/disable from the context menu
+- Verify: Playwright
+
+**E20.5 — Transfer tab**
+`Depends:` E20.1, E14.5 · `Area:` `features/detail/transfer/`
+- [ ] 5-minute down/up chart for the torrent (2px lines, download area fill, gridlines, peak label, hover readout)
+- [ ] Transfer facts: downloaded, uploaded, wasted, ratio, average speeds, connections (max), seeds/peers (swarm), time active, ETA, reannounce in
+- Verify: Vitest for chart geometry; Playwright screenshot
+
+**E20.6 — Pieces tab**
+`Depends:` E20.1 · `Area:` `features/detail/pieces/`
+- [ ] Piece map drawn on a canvas from `d.bitfield`, scaled to the panel width (have = progress blue, partial = faded, missing = track color); `count × size, have N` caption
+- [ ] Availability bar and value from `d.chunks_seen`
+- Verify: Vitest for the downsampling; Playwright screenshot
+
+---
+
+### M17 — Web settings and stats
+
+#### Epic E21: Settings route
+
+**E21.1 — Settings shell**
+`Depends:` E15.8, E16.8 · `Area:` `features/settings/`
+- [ ] Frame 1d: 180px nav (General, Connection, Bandwidth, Queue, Directories, Labels, Interface, Advanced), content with rows on a 230px / 1fr grid; each row shows the label and, under it, the real rtorrent key
+- [ ] Dirty tracking: Save and Revert disabled until something changes; leaving with unsaved changes asks first
+- [ ] Inline validation (port 1–65535, rates ≥ 0, …); Save writes changed keys in order and shows per-key results
+- Verify: Playwright `settings.spec.ts`
+
+**E21.2 — Connection and Bandwidth**
+`Depends:` E21.1 · `Area:` `features/settings/sections/`
+- [ ] The design's rows: listening port, global down/up limits (KB/s, 0 = unlimited), max peers, max uploads, encryption, DHT, peer exchange
+- [ ] Alt limits (down/up) and an optional weekly schedule, enforced by the server; the top-bar popover reflects them
+- Verify: Playwright against Docker rtorrent (values read back)
+
+**E21.3 — Queue**
+`Depends:` E21.1, E14.8 · `Area:` `features/settings/sections/Queue.tsx`
+- [ ] Enable, max active downloads, max active seeds, slow-torrent rule; shows which client holds the queue lease (E26.3)
+- Verify: Playwright
+
+**E21.4 — Directories and Labels**
+`Depends:` E21.1 · `Area:` `features/settings/sections/`
+- [ ] Default download directory (`directory.default.set`), move-completed rule (E26.1), download roots (read-only; set in `config.toml`)
+- [ ] Labels: rename (bulk relabel), delete (clears), color, default save path
+- Verify: Playwright
+
+**E21.5 — Interface**
+`Depends:` E21.1 · `Area:` `features/settings/sections/Interface.tsx`
+- [ ] Accent choice (4 swatches), reset columns, magnet handler registration, browser notifications on completion/errors (Notification API, permission requested on toggle)
+- Verify: Playwright
+
+**E21.6 — Advanced and account**
+`Depends:` E21.1, E15.2 · `Area:` `features/settings/sections/`
+- [ ] Generated `.rtorrent.rc` snippet with a copy button; read-only list of every catalogue key and its current value; server and daemon versions; polling overrides
+- [ ] General › Account: change password, list and revoke sessions
+- Verify: Playwright
+
+#### Epic E22: Stats route
+
+**E22.1 — Stat cards**
+`Depends:` E15.8, E16.8 · `Area:` `features/stats/`
+- [ ] Frame 1e: five cards — Download (rate, N active), Upload (rate, N seeding), Session ratio (up/down totals), Torrents (count, stopped · errored), Disk free (free of total across N volumes)
+- Verify: Vitest
+
+**E22.2 — Throughput graph**
+`Depends:` E22.1, E14.5 · `Area:` `features/stats/Throughput.tsx`
+- [ ] "Throughput — last 60 min": three gridlines, download area + line in the accent, upload line in cyan, legend, peak; hover readout of the time and both rates
+- [ ] Appends a point per second without re-rendering the whole path more than once per second
+- Verify: Vitest geometry; Playwright screenshot
+
+**E22.3 — Volumes and space by label**
+`Depends:` E22.1 · `Area:` `features/stats/`
+- [ ] Volumes: path, `used / total · free`, 8px bar colored by pressure (accent < 75%, warn ≥ 75%, error ≥ 90%)
+- [ ] Space by label: color square, name, bar scaled to the largest label, size
+- Verify: Vitest
+
+---
+
+### M18 — Web hardening and release
+
+#### Epic E23: Quality, performance and distribution (web)
+
+**E23.1 — Performance gates**
+`Depends:` M14–M17 · `Area:` `web/bench/`, `scripts/`, CI
+- [ ] Go benchmarks (decode, store apply, hub fan-out, snapshot encode) at 1k/10k/50k compared to a stored baseline; CI fails on > 15% regression (reuse `scripts/bench_check.py` or extend it)
+- [ ] Browser perf suite (Playwright + tracing, mock 10k and 50k): scroll, sort, filter keystroke, delta apply, heap; checks WNFR-2…6; report written to `docs/perf/web-<version>.md`
+- Verify: `make -C web bench && pnpm -C web/ui e2e --grep perf`
+
+**E23.2 — Load and soak**
+`Depends:` E15.3 · `Area:` `web/cmd/loadgen/`, `scripts/soak-web.sh`
+- [ ] 50 browsers (loadgen) on 10k mock torrents for 1 hour: WNFR-7/8/9 hold; numbers in the perf report
+- [ ] 24 h soak against Docker with 10k torrents and 5 browsers: no memory growth > 5% after warm-up
+- Verify: `scripts/soak-web.sh 24h`
+
+**E23.3 — Resilience**
+`Depends:` M14–M17 · `Area:` tests
+- [ ] Fault injection with the mock (latency, faults, dropped connections, malformed XML, daemon restart mid-multicall), server restart, browser offline/online: no panics, no stuck UI, a user-visible message in each case
+- [ ] Go panics in handlers are recovered and logged; the browser shows an error boundary instead of a blank page
+- Verify: `go test ./... -tags faults`; Playwright `faults.spec.ts`
+
+**E23.4 — Security review**
+`Depends:` M13, M15 · `Area:` `docs/security/web-threat-model.md`
+- [ ] Threat model written (assets, attackers, entry points) and every item mitigated or accepted
+- [ ] Tests: CSRF, session fixation, Origin on WebSocket, SSRF guard, path traversal and roots in fs ops, upload limits, no raw-RPC endpoint reachable, auth on every route except `/login`, `/healthz`, static assets
+- [ ] `govulncheck`, `pnpm audit --prod`, and Go fuzzing of request decoders in CI
+- Verify: `go test ./... -run Security`
+
+**E23.5 — Accessibility**
+`Depends:` M14–M17 · `Area:` UI
+- [ ] Zero serious/critical axe violations on every route and modal; full keyboard path through every feature; visible focus ring (accent, 2px)
+- [ ] Icon-only buttons have labels; live regions announce toasts and connection changes
+- Verify: `pnpm e2e --grep a11y`
+
+**E23.6 — Browser matrix**
+`Depends:` E23.1 · `Area:` CI
+- [ ] Playwright runs the e2e suite in Chromium, Firefox and WebKit; perf checks in Chromium and Firefox
+- Verify: CI job `web-e2e`
+
+**E23.7 — Packaging**
+`Depends:` E23.4, Q6 · `Area:` `packaging/web/`, `docker/rstorrent-web/`
+- [ ] Static binaries (`CGO_ENABLED=0`) for linux/amd64 and linux/arm64 with the UI embedded; `rstorrent-web version` prints both versions
+- [ ] Docker image (distroless, non-root, read-only root filesystem) and a compose example with the rtorrent daemon sharing the downloads volume and socket
+- [ ] systemd unit, AUR `rstorrent-web` PKGBUILD, nginx and Caddy reverse-proxy examples (TLS, sub-path, WebSocket timeouts)
+- Verify: `docker compose -f docker/rstorrent-web/compose.yaml up` and log in
+
+**E23.8 — Documentation**
+`Depends:` E23.7 · `Area:` `README.md`, `docs/web/`
+- [ ] README section: install, first-run user setup, connecting to rtorrent, exposing safely; `docs/web/config.md` documents every config key; troubleshooting
+- Verify: a fresh reader can follow the README from nothing to a logged-in console
+
+---
+
+### M19 — Desktop v2 look
+
+#### Epic E24: Desktop restyle to frame 2a (`crates/rstorrent-app`)
+
+Keep the engine and all v1 behaviour; this is a layout and theme change. Every desktop NFR must still pass (`scripts/ui_perf.sh`, `cargo bench`).
+
+**E24.1 — Console theme**
+`Depends:` E12.4 · `Area:` `src/theme.rs`, `assets/fonts/`
+- [ ] A "Console" theme generated from `design/tokens.json` becomes the default; Navy and mkit's themes stay selectable
+- [ ] IBM Plex Sans and IBM Plex Mono bundled (OFL); hashes and paths in Mono; tabular numerals on live values
+- [ ] The existing contrast test passes for Console
+- Verify: `cargo test -p rstorrent-app theme`
+
+**E24.2 — Source list**
+`Depends:` E24.1 · `Area:` `src/shell.rs`, new `src/source_list.rs`
+- [ ] 228px full-height sidebar replacing the filter sidebar: Servers (one entry until E25.1), Library (All torrents, Downloading, Seeding, Paused, Checking, Errors with glyphs and counts, grouped per §4.5), Labels (dot + count), disk footer bar
+- [ ] Tracker filters move to a collapsible "Trackers" section at the bottom (not in the design; keeps v1 functionality)
+- [ ] Active item: accent 16% fill, bright text, accent icon
+- Verify: `cargo test -p rstorrent-app --test filter_ui`; screenshot side by side with frame 2a
+
+**E24.3 — Unified toolbar and status bar**
+`Depends:` E24.1 · `Area:` `src/shell.rs`, `src/ui.rs`
+- [ ] 52px toolbar: title (current filter) + subtitle (`server · N torrents`), 34×30 radius-7 buttons Add, Resume, Pause, Remove, alt-limits toggle ("Limits off"/"Limits on" with a turtle icon, pressed state), ▼/▲ rates, search, inspector toggle (⌘I)
+- [ ] Status bar: `Connected · <transport> · <latency>` · `N of M shown` · DHT · Port · Ratio
+- [ ] Queue up/down and other v1 toolbar actions move to the menu/context menu and keep their shortcuts
+- Verify: `cargo test -p rstorrent-app`
+
+**E24.4 — Table**
+`Depends:` E24.1 · `Area:` `src/table/`
+- [ ] 24px header, 26px rows, 7px state-dot column, default columns Name, Size, Done (4px bar + %), Down, Up, ETA, Ratio, Label (pill); other v1 columns stay available from the header menu
+- [ ] Selected row: accent 13% fill + 3px inset accent bar; error names `#e9907d`, stopped/queued names dimmed; ETA shows `error` or the check percentage where the design does
+- [ ] NFR-2 still met at 10k (`scripts/ui_perf.sh`)
+- Verify: `cargo test -p rstorrent-app --test table_ui && scripts/ui_perf.sh`
+
+**E24.5 — Inspector**
+`Depends:` E24.1 · `Area:` `src/detail/`
+- [ ] 340px right-hand inspector replacing the bottom pane (toggle ⌘I; width saved): 40×40 file-kind badge, name, `size · status`, segmented tabs General · Files · Peers · Trackers · Log (Log kept as a fifth tab, Q5)
+- [ ] General: progress + ETA, 192-cell piece map (48 × 4), facts list per §3.3; Files: checkbox tree (checked = Normal, unchecked = Skip; High via context menu); Peers and Trackers: two-line rows as in 2a; existing speed chart moves under General
+- Verify: `cargo test -p rstorrent-app --test detail_ui`
+
+**E24.6 — Dialogs restyled**
+`Depends:` E24.1 · `Area:` `src/*_dialog.rs`
+- [ ] Add, remove, limits, move and prompt dialogs use the Console tokens (radius, spacing, button styles) without behaviour changes
+- Verify: `cargo test -p rstorrent-app --test add_ui --test remove_ui --test dialog_keys`
+
+---
+
+### M20 — Desktop v2 features
+
+#### Epic E25: Servers, connectivity and desktop integration
+
+**E25.1 — Several servers at once**
+`Depends:` E24.2 · `Area:` `rstorrent-core/src/engine.rs` (one engine per profile), `src/instance.rs`, `src/source_list.rs`
+*As a user with a seedbox and a home server, I want both in one window, so that I don't switch profiles.*
+- [ ] Every profile marked "connect at launch" gets its own engine; Servers list shows a status dot, name and torrent count or "offline"; selecting one switches the table, toolbar subtitle and status bar
+- [ ] Optional background polling of other servers (Global + T1 at 10 s) for notifications only
+- [ ] Memory and CPU scale per server; the idle servers cost ≤ 1% CPU together
+- Verify: `cargo test -p rstorrent-core --test engine`; manual: two mock daemons on different ports
+
+**E25.2 — SCGI over SSH → ADR-0011**
+`Depends:` — · `Area:` `crates/rtorrent-rpc/src/ssh.rs`, `endpoint.rs`
+*As a seedbox user, I want to connect over SSH, so that I don't need a web server or an open SCGI port.*
+- [ ] URL `ssh://user@host[:port]/path/to/rpc.socket`
+- [ ] Default implementation: a managed `ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -L <local socket>:<remote socket>` child process using the user's agent and `~/.ssh/config`; local socket in `$XDG_RUNTIME_DIR` with 0600 permissions; restarted with backoff when it dies; host-key prompts surfaced, never auto-accepted
+- [ ] Errors mapped to clear messages (auth failed, host key unknown/changed, remote socket missing)
+- [ ] Latency shown in the status bar ("SCGI over SSH · 18 ms")
+- Verify: integration test against a Docker sshd sidecar added to `docker/rtorrent-0.15/compose.yaml`
+
+**E25.3 — Connect sheet (frame 2c)**
+`Depends:` E25.2, E24.1 · `Area:` `src/connect_dialog.rs`
+- [ ] Name; transport segmented control (SCGI over SSH, SCGI/TCP, Unix socket, HTTP XML-RPC) with the matching fields; SSH key picker listing agent keys (`ssh-add -L`); username/password for HTTP
+- [ ] Toggles: Connect at launch, Save credentials in keyring, Map remote paths to local mount (prefix pairs, used by Open folder, Show in folder and local delete/trash)
+- [ ] Test connection prints a line like the design's (transport, versions, latency) or the error
+- Verify: `cargo test -p rstorrent-app --test settings_ui`
+
+**E25.4 — Preferences window (frame 2d)**
+`Depends:` E24.1 · `Area:` `src/settings.rs`
+- [ ] Toolbar tabs General, Transfers, Network, Servers, Notifications, Advanced, replacing the v1 Settings sections (everything v1 had stays reachable)
+- [ ] New settings: keep running in tray when the window closes, rates in tray, trash `.torrent` after adding, watch folder (local, client-side, adds with default options), stop seeding at ratio and move completed to `{label}` (daemon-side, E26.1–E26.2), RPC timeout, max batch size, RPC log file
+- Verify: `cargo test -p rstorrent-app --test settings_ui`
+
+**E25.5 — Tray popover (frame 2b)**
+`Depends:` E24.1 · `Area:` `src/tray.rs`
+- [ ] Spike first (≤ 1 day): can GPUI open a small undecorated window anchored near the StatusNotifierItem on Wayland and X11? If yes: popover with server status, rates + sparkline, top 4 active torrents with progress and ETA, alt-limits switch, Pause all, Open. If no: richer tray menu (rates, active list as items, alt limits, pause all, open) and the popover moves to the macOS 2.1 target
+- Verify: manual on GNOME (AppIndicator extension) and KDE; note results here
+
+**E25.6 — Notifications (frame 2b)**
+`Depends:` E25.1 · `Area:` `src/main.rs` notification code
+- [ ] Completion: name, size, final location (after move-on-complete), actions Show in folder / Copy path (where the notification server supports actions)
+- [ ] Tracker errors, disk above 90% on a watched volume, connection drop; each toggleable; optional sound
+- Verify: manual with `notify-send` capabilities check; unit tests for the trigger rules
+
+---
+
+### M21 — Shared behaviour and 2.0 release
+
+#### Epic E26: Daemon-side automation and interop (both clients)
+
+Behaviour that must not depend on which client is running lives on the daemon, configured identically by both clients.
+
+**E26.1 — Move on complete**
+`Depends:` W-S5, E14.4, E25.4 · `Area:` `rtorrent-rpc` + `web/internal/settings`
+- [ ] Rule "move completed to `<dir>/{label}`" installed with `method.set_key = event.download.finished, rstorrent_move, …` over RPC; both clients read and write the same key; the rc snippet includes it so it survives daemon restarts
+- [ ] Spec in `docs/spec/automation.md` with the exact commands
+- Verify: integration test on Docker: a completing torrent ends up in the label folder
+
+**E26.2 — Stop seeding at ratio**
+`Depends:` W-S5 · `Area:` both clients' settings
+- [ ] Global ratio rule via rtorrent's seeding ratio group (min/max ratio, upload threshold), editable in desktop Preferences › Transfers and web Settings › Queue; same keys, same semantics
+- Verify: integration test with the mock's simulated upload
+
+**E26.3 — Queue ownership lease → ADR-0012**
+`Depends:` W-S5, E14.8 · `Area:` `rstorrent-core/src/queue.rs`, `web/internal/engine/queue.go`
+- [ ] A daemon-side variable `rstorrent.queue.lease` = `<client kind>:<instance id>:<unix time>`, refreshed every 10 s; a client enforces the queue only while it holds a fresh lease (≤ 30 s old); the web server is preferred when both want it
+- [ ] Both UIs show the current owner; turning the queue on in one client while another owns it explains what happens
+- Verify: interop test runs both engines against one mock: exactly one enforces at a time, failover within 30 s
+
+**E26.4 — Interop suite**
+`Depends:` E26.1–E26.3 · `Area:` `crates/rstorrent-testkit/tests/interop.rs`, `web/internal/interop_test.go`
+- [ ] Desktop engine and web engine on one Docker daemon: labels, queue positions, custom tags, throttle groups and alt limits don't conflict; status for the same torrent is identical in both
+- Verify: `cargo test -p rstorrent-testkit --features integration --test interop`
+
+#### Epic E27: 2.0 release
+
+**E27.1 — Licence** — `Depends:` Q6
+- [ ] A licence chosen and added; PKGBUILD placeholders replaced; third-party notices for fonts and dependencies (`cargo deny`, `go-licenses`, `pnpm licenses`)
+
+**E27.2 — v1 leftovers**
+- [ ] 24 h desktop soak (`scripts/soak.sh`), string catalog for desktop (E11.3), AppImage built and tested; destructive menu items in the danger color (needs mkit)
+
+**E27.3 — Release**
+`Depends:` M18, M20, E26, E27.1
+- [ ] Version 2.0.0 for desktop and web; changelog; perf reports in `docs/perf/`; AUR packages for both; Docker image published; tag
+
+---
+
+## 8. Definition of Done (every story)
+
+- Acceptance criteria met and shown against the mock, and against Docker rtorrent 0.15 for anything that sends a new RPC method
+- Tests: unit tests for logic; integration tests for new RPC methods; for UI stories, Vitest for logic and a Playwright spec for the user path
+- Checks green: §0.1 Rust, Go and UI commands for the areas touched
+- No work on the UI thread (desktop) or main thread (browser) that scales with torrent count beyond the NFR budgets; reviewed in every PR touching the store, view or table
+- Colors, sizes and spacing come from tokens, never literals
+- Keyboard-reachable with a visible focus state; text contrast ≥ 4.5:1
+- Protocol changes: schema, `protocol.md`, generated TS types and Go DTOs updated together (CI enforces)
+- User-facing changes: README or docs updated; the story's italic note records measured numbers and anything that differs from the criteria
+
+---
+
+## 9. Risks
+
+| ID | Risk | Impact | Mitigation |
+|---|---|---|---|
+| R1 | SolidJS 2.0 is new; APIs or tooling may shift, and libraries may lag | Rework, missing ecosystem pieces | Pin the exact version (ADR-0006); build our own components, virtualizer and router; upgrade only in dedicated PRs |
+| R2 | Two implementations of rtorrent semantics (Rust and Go) drift | The clients disagree about status or values | Shared spec, golden cases, shared fixtures, interop suite (E26.4); spec changes land in both |
+| R3 | The web server exposes a daemon that can run shell commands | Remote code execution if compromised | No raw RPC, auth always on, loopback default, CSP/CSRF, fs ops without `execute`, threat model (E23.4) |
+| R4 | Browser performance at 50k torrents | Janky scrolling, high memory | Columnar store, in-house virtualizer, spike W-S2 before building; server-side views as a fallback |
+| R5 | Desktop and web both act on one daemon (queue, alt limits, schedules) | They fight, e.g. one starts what the other stopped | Queue lease (E26.3); alt-limit schedule enforced by the web server only when it runs, documented; interop tests |
+| R6 | Reverse proxies drop idle WebSockets | Frequent reconnects | 30 s pings, documented proxy timeouts, fast resync |
+| R7 | Remote filesystems: the web server may not see the daemon's files | Move/delete unavailable | Clearly disabled with an explanation; Docker compose example shares the volume |
+| R8 | GPUI can't do tray popovers on Linux | Frame 2b only partly possible | Spike in E25.5; richer menu fallback |
+| R9 | SSH transport depends on the system's OpenSSH | Fails where `ssh` is missing or old | Detect and explain; ADR-0011 records the option of a Rust SSH library |
+| R10 | Design text colors fail contrast | Accessibility failure | Token adjustments in E12.4, recorded as deviations |
+| R11 | Go experience may vary among contributors | Slower start | E12.2 pins the toolchain; the Rust crates are the reference implementation to port from |
+
+---
+
+## 10. Open questions (each has a default so work isn't blocked)
+
+- **Q1 Product name.** The repo folder is `blackbird`, the crates are `rstorrent`, the design says "rTorrent". *Default: keep `rstorrent` / `rstorrent-web` and the "rTorrent" wordmark until decided.*
+- **Q2 Priority ↑/↓ in the web toolbar.** Torrent priority (`d.priority`) or queue position? *Default: torrent priority; queue moves live in the context menu's Queue ▸.*
+- **Q3 Several daemons per web server?** *Default: one in 2.0; data model keyed by daemon id.*
+- **Q4 Sequential download** in the Add modal: rtorrent 0.15 likely has no such option. *Default: hidden unless W-S5 finds one.*
+- **Q5 Log tab** isn't in the desktop inspector design. *Default: keep it as a fifth segment.*
+- **Q6 Licence.** The project has none; packaging needs one. *Blocks E23.7 and E27.1.*
+- **Q7 Desktop via the web server?** Could the desktop talk to `rstorrent-web`'s API instead of rtorrent, to share history and the queue? *Default: no for 2.0; revisit after.*
+- **Q8 Roles.** Read-only users for the web console? *Default: single admin role; user records carry a role field for later.*
+- **Q9 Time active** has no rtorrent field (desktop-v1 Q5). *Default: same approach as the desktop, shared in `docs/spec/`.*

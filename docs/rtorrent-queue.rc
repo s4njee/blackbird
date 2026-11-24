@@ -1,0 +1,31 @@
+# rstorrent's queue, enforced by rtorrent itself while rstorrent isn't running (plan E10.3).
+#
+# rstorrent keeps its queue on the daemon: positions in d.custom=rstorrent.qpos, waiting
+# torrents stopped and marked d.custom=rstorrent.queued=1, force-started ones marked
+# rstorrent.forced=1. With this file imported, rtorrent starts waiting torrents in queue
+# order (lowest position first) whenever fewer than rst.queue.max downloads are running,
+# so downloads keep moving with the app closed. Seeds and forced torrents don't count.
+#
+# Use:  import = /path/to/rtorrent-queue.rc   in ~/.rtorrent.rc
+# and set rst.queue.max to the same limit as Settings → Queue → Active downloads.
+
+method.insert = rst.queue.max, value, 5
+
+# Waiting torrents, in queue order. `value` makes positions compare as numbers ("9" < "10").
+view.add = rst_queued
+view.filter = rst_queued, ((equal, ((d.custom, rstorrent.queued)), ((cat, 1))))
+view.sort_current = rst_queued, "less=value=$d.custom=rstorrent.qpos"
+
+# Downloads that hold a slot: started, active or hashing, incomplete, not forced.
+# (rtorrent can't nest `or` inside `and`, hence the helper.)
+method.insert = rst.busy, simple|private, "or={d.is_active=,d.hashing=}"
+view.add = rst_running
+view.filter = rst_running, "and={d.state=,not=$d.complete=,not=$d.custom=rstorrent.forced,rst.busy=}"
+
+# Start one waiting torrent: take it out of the queue, start it, recount.
+method.insert = rst.queue.start, simple|private, "d.custom.set=rstorrent.queued,; d.start=; view.filter_all=rst_running"
+
+# Every 10 s: refresh both views, then walk the queue in order, starting torrents while a
+# slot is free (the count is re-read after each start).
+method.insert = rst.queue.run, simple|private, "view.filter_all=rst_queued; view.sort=rst_queued; view.filter_all=rst_running; d.multicall2=rst_queued,\"branch=((less,((view.size,rst_running)),((rst.queue.max)))),((rst.queue.start))\""
+schedule2 = rst_queue, 10, 10, ((rst.queue.run))

@@ -1,0 +1,46 @@
+[package]
+name = "rstorrent-app"
+description = "rstorrent desktop client (GPUI + mkit)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "rstorrent"
+path = "src/main.rs"
+
+[dependencies]
+rstorrent-core.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+mkit = { workspace = true, features = ["text-field", "text-area", "context-menu", "tooltip"] }
+serde.workspace = true
+toml.workspace = true
+dirs.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rtorrent-rpc.workspace = true
+async-channel.workspace = true
+trash.workspace = true
+libc.workspace = true
+ksni.workspace = true
+png.workspace = true
+maxminddb.workspace = true
+notify-rust.workspace = true
+jiff.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+fastrand.workspace = true
+tempfile.workspace = true
+rstorrent-testkit.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "table"
+harness = false
+
+[[example]]
+name = "table_spike"
+path = "examples/table_spike.rs"

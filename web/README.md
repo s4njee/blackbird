@@ -1,0 +1,23 @@
+# rstorrent-web
+
+Build the Solid console and Go server into one binary. Use Node 26 with pnpm 12.21.0 and the Go toolchain pinned in `go.mod`.
+
+```sh
+pnpm -C web/ui install --frozen-lockfile
+make -C web build
+web/bin/rstorrent-web version
+web/bin/rstorrent-web config check
+web/bin/rstorrent-web serve
+```
+
+Open [the local console](http://127.0.0.1:8080) after starting the server. Its liveness probe is at `/healthz`. `make -C web dev` starts Go and Vite with hot reload at [localhost:5173](http://127.0.0.1:5173). Direct `go run ./cmd/rstorrent-web serve --dev` from `web` serves a minimal development page and enables debug logging.
+
+On Linux the default config is `${XDG_CONFIG_HOME:-$HOME/.config}/rstorrent-web/config.toml`. Pass `--config PATH` to `serve` or `config check` to select a different file.
+
+```toml
+listen = "127.0.0.1:8080"
+```
+
+`RSTORRENT_WEB_LISTEN` takes precedence over `listen`. The scaffold accepts IPv4 and IPv6 loopback addresses.
+
+From `web`, `go run ./cmd/fakelive --torrents 10000 --churn 2500` serves synthetic live data on port 8090. For client development, run Vite with `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090` to proxy its health and API requests there. See the [wire contract](protocol/protocol.md) for example requests and frames.

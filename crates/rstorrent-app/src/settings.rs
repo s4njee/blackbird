@@ -1,0 +1,1259 @@
+//! The Settings window (plan E9.1): Connection, Downloads, Bandwidth, Queue, Daemon,
+//! Polling, Appearance and Shortcuts. Client settings apply as you type; daemon settings
+//! apply a moment after you stop typing, and their failures show next to the field.
+
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
+use std::time::Duration;
+
+use gpui::{
+    AnyElement, App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    FontWeight, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, prelude::*,
+    px,
+};
+use mkit::text_field::{InputChanged, TextField};
+use rstorrent_core::Action;
+use rstorrent_core::engine::{DaemonSettings, GlobalStats};
+use rtorrent_rpc::Value;
+
+use crate::actions::{FocusNext, FocusPrevious, SHORTCUTS, keys};
+use crate::limits_dialog::parse_kib;
+use crate::prompt::{CONTEXT, Cancel};
+use crate::state::{UiState, parse_hhmm};
+use crate::theme::{Palette, ThemeChoice, palette};
+use crate::ui::{checkbox, mono};
+
+/// An edit to the client's settings; the shell applies it to its state and saves.
+pub type Edit = Rc<dyn Fn(&mut UiState)>;
+
+pub enum SettingsEvent {
+    Close,
+    OpenConnection,
+    Edit(Edit),
+    /// A daemon command for `field` (its result comes back through [`SettingsWindow::done`]).
+    Daemon {
+        field: &'static str,
+        action: Action,
+    },
+    /// Polling changed: restart the engine with the new intervals.
+    RestartEngine,
+    CategoryPaths(BTreeMap<String, String>),
+    ResetColumns,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    Connection,
+    Downloads,
+    Bandwidth,
+    Queue,
+    Daemon,
+    Polling,
+    Appearance,
+    Shortcuts,
+}
+
+impl Section {
+    const ALL: [Section; 8] = [
+        Section::Connection,
+        Section::Downloads,
+        Section::Bandwidth,
+        Section::Queue,
+        Section::Daemon,
+        Section::Polling,
+        Section::Appearance,
+        Section::Shortcuts,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            Section::Connection => "Connection",
+            Section::Downloads => "Downloads",
+            Section::Bandwidth => "Bandwidth",
+            Section::Queue => "Queue",
+            Section::Daemon => "Daemon",
+            Section::Polling => "Polling",
+            Section::Appearance => "Appearance",
+            Section::Shortcuts => "Shortcuts",
+        }
+    }
+}
+
+/// Encryption presets for `protocol.encryption.set` (write-only in rtorrent 0.15).
+const ENCRYPTION: &[(&str, &[&str])] = &[
+    ("Off", &["none"]),
+    ("Allow", &["allow_incoming", "try_outgoing", "enable_retry"]),
+    (
+        "Prefer plaintext",
+        &[
+            "allow_incoming",
+            "try_outgoing",
+            "enable_retry",
+            "prefer_plaintext",
+        ],
+    ),
+    (
+        "Require",
+        &[
+            "allow_incoming",
+            "try_outgoing",
+            "enable_retry",
+            "require",
+            "require_RC4",
+        ],
+    ),
+];
+
+/// Daemon text fields: (key, label, setter).
+const DAEMON_FIELDS: &[(&str, &str, &str)] = &[
+    ("port_range", "Listen port range", "network.port_range.set"),
+    (
+        "max_peers",
+        "Max peers per torrent",
+        "throttle.max_peers.normal.set",
+    ),
+    (
+        "max_peers_seed",
+        "Max peers while seeding (-1: same)",
+        "throttle.max_peers.seed.set",
+    ),
+    (
+        "max_uploads",
+        "Upload slots per torrent",
+        "throttle.max_uploads.set",
+    ),
+    (
+        "max_uploads_global",
+        "Upload slots overall (0: no limit)",
+        "throttle.max_uploads.global.set",
+    ),
+    (
+        "max_downloads_global",
+        "Download slots overall (0: no limit)",
+        "throttle.max_downloads.global.set",
+    ),
+    ("default_dir", "Default save path", "directory.default.set"),
+];
+
+const POLL_FIELDS: &[(&str, &str)] = &[
+    ("active_secs", "Active torrents (0: auto)"),
+    ("full_secs", "Full refresh (0: auto)"),
+    ("visible_secs", "Visible rows"),
+    ("detail_secs", "Detail pane"),
+    ("swarm_secs", "Swarm counts"),
+    ("static_secs", "Names, paths, trackers"),
+    ("busy_percent", "RPC busy budget (%)"),
+];
+
+/// Validate a daemon field and build its setter's argument.
+pub fn daemon_value(key: &str, text: &str) -> Result<Value, String> {
+    let t = text.trim();
+    match key {
+        "port_range" => {
+            let (a, b) = t.split_once('-').unwrap_or((t, t));
+            match (a.trim().parse::<u16>(), b.trim().parse::<u16>()) {
+                (Ok(a), Ok(b)) if a > 0 && a <= b => Ok(Value::from(format!("{a}-{b}"))),
+                _ => Err("Use a port or a range like 51413-51420".into()),
+            }
+        }
+        "default_dir" if t.starts_with('/') => Ok(Value::from(t)),
+        "default_dir" => Err("Use an absolute path".into()),
+        "max_peers_seed" => t
+            .parse::<i64>()
+            .ok()
+            .filter(|v| *v >= -1)
+            .map(Value::Int)
+            .ok_or_else(|| "A whole number, or -1".into()),
+        _ => t
+            .parse::<i64>()
+            .ok()
+            .filter(|v| *v >= 0)
+            .map(Value::Int)
+            .ok_or_else(|| "A whole number".into()),
+    }
+}
+
+/// The daemon settings as `.rtorrent.rc` lines (E9.1).
+pub fn rc_snippet(d: &DaemonSettings, caps: (u64, u64), encryption: Option<&[&str]>) -> String {
+    let yes = |b: bool| if b { "yes" } else { "no" };
+    let mut out = vec![
+        "# Generated by rstorrent from the running daemon.".to_owned(),
+        format!("network.port_range.set = {}", d.port_range),
+        format!("network.port_random.set = {}", yes(d.port_random)),
+        format!("throttle.max_peers.normal.set = {}", d.max_peers),
+        format!("throttle.max_peers.seed.set = {}", d.max_peers_seed),
+        format!("throttle.max_uploads.set = {}", d.max_uploads),
+        format!("throttle.max_uploads.global.set = {}", d.max_uploads_global),
+        format!(
+            "throttle.max_downloads.global.set = {}",
+            d.max_downloads_global
+        ),
+        format!("throttle.global_down.max_rate.set_kb = {}", caps.0 / 1024),
+        format!("throttle.global_up.max_rate.set_kb = {}", caps.1 / 1024),
+        format!("protocol.pex.set = {}", yes(d.pex)),
+    ];
+    if !d.dht.is_empty() {
+        out.push(format!("dht.mode.set = {}", d.dht));
+    }
+    if !d.default_dir.is_empty() {
+        out.push(format!("directory.default.set = {}", d.default_dir));
+    }
+    match encryption {
+        Some(opts) => out.push(format!("protocol.encryption.set = {}", opts.join(","))),
+        None => out.push("# protocol.encryption.set: rtorrent can't report it; pick one in Settings to include it".into()),
+    }
+    out.join("\n") + "\n"
+}
+
+pub struct SettingsWindow {
+    section: Section,
+    state: UiState,
+    daemon: Option<DaemonSettings>,
+    global: GlobalStats,
+    connected: bool,
+    profile: String,
+    category_paths: BTreeMap<String, String>,
+    fields: HashMap<&'static str, Entity<TextField>>,
+    categories: Vec<(String, Entity<TextField>)>,
+    errors: HashMap<&'static str, String>,
+    /// Engine command ids → the field they set.
+    pending: HashMap<u64, &'static str>,
+    /// Debounce generations per field.
+    generation: HashMap<&'static str, u64>,
+    encryption: Option<usize>,
+    snippet: Option<String>,
+    focus: FocusHandle,
+    keys: crate::ui::FocusOrder,
+    _subs: Vec<gpui::Subscription>,
+}
+
+impl EventEmitter<SettingsEvent> for SettingsWindow {}
+
+impl Focusable for SettingsWindow {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+fn kib(bytes: u64) -> String {
+    if bytes == 0 {
+        String::new()
+    } else {
+        (bytes / 1024).to_string()
+    }
+}
+
+impl SettingsWindow {
+    pub fn new(
+        state: UiState,
+        global: GlobalStats,
+        connected: bool,
+        profile: String,
+        category_paths: BTreeMap<String, String>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut this = SettingsWindow {
+            section: Section::Bandwidth,
+            daemon: None,
+            connected,
+            profile,
+            fields: HashMap::new(),
+            categories: Vec::new(),
+            errors: HashMap::new(),
+            pending: HashMap::new(),
+            generation: HashMap::new(),
+            encryption: None,
+            snippet: None,
+            focus: cx.focus_handle(),
+            keys: Default::default(),
+            _subs: Vec::new(),
+            category_paths: category_paths.clone(),
+            global: global.clone(),
+            state: state.clone(),
+        };
+        // Normal caps: the daemon's, or the saved ones while alt limits are on.
+        let (down, up) = state
+            .alt
+            .saved
+            .unwrap_or((global.down_limit, global.up_limit));
+        let p = &state.polling;
+        let initial: Vec<(&'static str, String)> = vec![
+            ("down", kib(down)),
+            ("up", kib(up)),
+            ("alt_down", state.alt.down_kib.to_string()),
+            ("alt_up", state.alt.up_kib.to_string()),
+            ("from", state.alt.from.clone()),
+            ("to", state.alt.to.clone()),
+            ("active_secs", p.active_secs.to_string()),
+            ("full_secs", p.full_secs.to_string()),
+            ("visible_secs", p.visible_secs.to_string()),
+            ("detail_secs", p.detail_secs.to_string()),
+            ("swarm_secs", p.swarm_secs.to_string()),
+            ("static_secs", p.static_secs.to_string()),
+            ("busy_percent", p.busy_percent.to_string()),
+            ("q_downloads", state.queue.max_downloads.to_string()),
+            ("q_seeds", state.queue.max_seeds.to_string()),
+            ("q_slow_kib", state.queue.slow_kib.to_string()),
+            ("q_slow_minutes", state.queue.slow_minutes.to_string()),
+            ("geoip", state.geoip_db.clone()),
+        ];
+        for (key, value) in initial {
+            this.add_field(key, value, cx);
+        }
+        for (key, _, _) in DAEMON_FIELDS {
+            this.add_field(key, String::new(), cx);
+        }
+        for (cat, path) in category_paths {
+            let f = cx.new(|cx| {
+                let mut f = TextField::new(cx).with_placeholder("rtorrent's default directory");
+                f.set_value(path, cx);
+                f
+            });
+            let name = cat.clone();
+            this._subs.push(
+                cx.subscribe(&f, move |this: &mut Self, _, ev: &InputChanged, cx| {
+                    this.category_paths
+                        .insert(name.clone(), ev.0.trim().to_owned());
+                    cx.emit(SettingsEvent::CategoryPaths(this.category_paths.clone()));
+                }),
+            );
+            this.categories.push((cat, f));
+        }
+        this
+    }
+
+    fn add_field(&mut self, key: &'static str, value: String, cx: &mut Context<Self>) {
+        let f = cx.new(|cx| {
+            let mut f = TextField::new(cx).with_placeholder(if matches!(key, "down" | "up") {
+                "unlimited"
+            } else {
+                ""
+            });
+            f.set_value(value, cx);
+            f
+        });
+        self._subs.push(
+            cx.subscribe(&f, move |this: &mut Self, _, ev: &InputChanged, cx| {
+                this.changed(key, ev.0.clone(), cx)
+            }),
+        );
+        self.fields.insert(key, f);
+    }
+
+    pub fn open_section_named(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(s) = Section::ALL
+            .iter()
+            .find(|s| s.label().eq_ignore_ascii_case(name))
+        {
+            self.open_section(*s, cx);
+        }
+    }
+
+    pub fn open_section(&mut self, section: Section, cx: &mut Context<Self>) {
+        self.section = section;
+        cx.notify();
+    }
+
+    /// The daemon's settings arrived (answer to `Action::ReadDaemon`).
+    pub fn set_daemon(&mut self, d: DaemonSettings, cx: &mut Context<Self>) {
+        let values = [
+            ("port_range", d.port_range.clone()),
+            ("max_peers", d.max_peers.to_string()),
+            ("max_peers_seed", d.max_peers_seed.to_string()),
+            ("max_uploads", d.max_uploads.to_string()),
+            ("max_uploads_global", d.max_uploads_global.to_string()),
+            ("max_downloads_global", d.max_downloads_global.to_string()),
+            ("default_dir", d.default_dir.clone()),
+        ];
+        for (key, v) in values {
+            if let Some(f) = self.fields.get(key) {
+                f.update(cx, |f, cx| f.set_value(v, cx));
+            }
+            // Setting the value fires InputChanged; don't send it back to the daemon.
+            self.generation
+                .entry(key)
+                .and_modify(|g| *g += 1)
+                .or_insert(1);
+            self.errors.remove(key);
+        }
+        self.daemon = Some(d);
+        cx.notify();
+    }
+
+    pub fn set_global(&mut self, g: GlobalStats, cx: &mut Context<Self>) {
+        self.global = g;
+        cx.notify();
+    }
+
+    pub fn tracks(&self, id: u64) -> bool {
+        self.pending.contains_key(&id)
+    }
+
+    pub fn track(&mut self, id: u64, field: &'static str) {
+        self.pending.insert(id, field);
+    }
+
+    /// An engine command finished; show its failure next to its field.
+    pub fn done(&mut self, id: u64, error: Option<String>, cx: &mut Context<Self>) {
+        if let Some(field) = self.pending.remove(&id) {
+            match error {
+                Some(e) => self.errors.insert(field, e),
+                None => self.errors.remove(field),
+            };
+            cx.notify();
+        }
+    }
+
+    fn edit(&mut self, f: impl Fn(&mut UiState) + 'static, cx: &mut Context<Self>) {
+        f(&mut self.state);
+        cx.emit(SettingsEvent::Edit(Rc::new(f)));
+        cx.notify();
+    }
+
+    /// Run `then` 700 ms after the last change to `key`.
+    fn debounce(
+        &mut self,
+        key: &'static str,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
+    ) {
+        let generation = {
+            let g = self.generation.entry(key).or_insert(0);
+            *g += 1;
+            *g
+        };
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(700))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.generation.get(key) == Some(&generation) {
+                    then(this, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn changed(&mut self, key: &'static str, text: String, cx: &mut Context<Self>) {
+        self.errors.remove(key);
+        let num = |t: &str| {
+            t.trim()
+                .parse::<u32>()
+                .map_err(|_| "A whole number".to_owned())
+        };
+        let result: Result<(), String> = (|| {
+            match key {
+                "down" | "up" => {
+                    let down = parse_kib(self.text("down", cx).as_str())?;
+                    let up = parse_kib(self.text("up", cx).as_str())?;
+                    let (down, up) = (down * 1024, up * 1024);
+                    if self.state.alt.on {
+                        // The daemon has the alt caps; these are what turning them off restores.
+                        self.edit(move |s| s.alt.saved = Some((down, up)), cx);
+                    } else {
+                        self.debounce(key, cx, move |_, cx| {
+                            cx.emit(SettingsEvent::Daemon {
+                                field: "down",
+                                action: Action::SetGlobalLimits { down, up },
+                            })
+                        });
+                    }
+                }
+                "alt_down" => {
+                    let v = parse_kib(&text)?;
+                    self.edit(move |s| s.alt.down_kib = v, cx);
+                }
+                "alt_up" => {
+                    let v = parse_kib(&text)?;
+                    self.edit(move |s| s.alt.up_kib = v, cx);
+                }
+                "from" | "to" => {
+                    parse_hhmm(&text).ok_or("Use HH:MM, 24-hour")?;
+                    let t = text.trim().to_owned();
+                    if key == "from" {
+                        self.edit(move |s| s.alt.from = t.clone(), cx);
+                    } else {
+                        self.edit(move |s| s.alt.to = t.clone(), cx);
+                    }
+                }
+                "geoip" => {
+                    let path = text.trim().to_owned();
+                    if !path.is_empty() {
+                        crate::geoip::GeoIp::open(std::path::Path::new(&path))?;
+                    }
+                    self.edit(move |s| s.geoip_db = path.clone(), cx);
+                }
+                "q_downloads" | "q_seeds" | "q_slow_kib" | "q_slow_minutes" => {
+                    let v = num(&text)?;
+                    if key == "q_downloads" && v == 0 {
+                        return Err("At least 1".into());
+                    }
+                    self.edit(
+                        move |s| match key {
+                            "q_downloads" => s.queue.max_downloads = v,
+                            "q_seeds" => s.queue.max_seeds = v,
+                            "q_slow_kib" => s.queue.slow_kib = v,
+                            _ => s.queue.slow_minutes = v,
+                        },
+                        cx,
+                    );
+                }
+                k if POLL_FIELDS.iter().any(|(p, _)| *p == k) => {
+                    let v = num(&text)?;
+                    if !matches!(k, "active_secs" | "full_secs") && v == 0 {
+                        return Err("At least 1".into());
+                    }
+                    self.edit(
+                        move |s| {
+                            let p = &mut s.polling;
+                            match k {
+                                "active_secs" => p.active_secs = v,
+                                "full_secs" => p.full_secs = v,
+                                "visible_secs" => p.visible_secs = v,
+                                "detail_secs" => p.detail_secs = v,
+                                "swarm_secs" => p.swarm_secs = v,
+                                "static_secs" => p.static_secs = v,
+                                _ => p.busy_percent = v,
+                            }
+                        },
+                        cx,
+                    );
+                    self.debounce("polling", cx, |_, cx| cx.emit(SettingsEvent::RestartEngine));
+                }
+                k => {
+                    let Some(&(_, _, setter)) = DAEMON_FIELDS.iter().find(|(f, _, _)| *f == k)
+                    else {
+                        return Ok(());
+                    };
+                    let value = daemon_value(k, &text)?;
+                    let field: &'static str = DAEMON_FIELDS
+                        .iter()
+                        .find(|(f, _, _)| *f == k)
+                        .map(|(f, _, _)| *f)
+                        .unwrap_or("daemon");
+                    self.debounce(field, cx, move |_, cx| {
+                        cx.emit(SettingsEvent::Daemon {
+                            field,
+                            action: Action::SetDaemon(setter.to_owned(), vec![value]),
+                        })
+                    });
+                }
+            }
+            Ok(())
+        })();
+        if let Err(e) = result {
+            self.errors.insert(key, e);
+        }
+        cx.notify();
+    }
+
+    fn text(&self, key: &str, cx: &App) -> String {
+        self.fields
+            .get(key)
+            .map(|f| f.read(cx).text().to_owned())
+            .unwrap_or_default()
+    }
+
+    fn daemon_toggle(
+        &mut self,
+        field: &'static str,
+        setter: &str,
+        value: Value,
+        cx: &mut Context<Self>,
+    ) {
+        cx.emit(SettingsEvent::Daemon {
+            field,
+            action: Action::SetDaemon(setter.to_owned(), vec![value]),
+        });
+        cx.emit(SettingsEvent::Daemon {
+            field: "read",
+            action: Action::ReadDaemon,
+        });
+    }
+}
+
+// ----------------------------------------------------------------------------- rendering
+
+fn section_title(text: &'static str) -> gpui::Div {
+    div()
+        .text_size(px(15.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(text)
+}
+
+fn hint(text: impl Into<SharedString>, p: &Palette) -> gpui::Div {
+    div()
+        .text_size(px(12.))
+        .text_color(p.text_muted)
+        .child(text.into())
+}
+
+impl SettingsWindow {
+    fn row(&self, label: &'static str, key: &'static str, p: &Palette, cx: &mut App) -> gpui::Div {
+        let field = self.fields.get(key).cloned();
+        if let Some(f) = &field {
+            self.keys.push(f.focus_handle(cx));
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .w(px(250.))
+                            .flex_none()
+                            .text_color(p.text_muted)
+                            .child(label),
+                    )
+                    .child(div().w(px(240.)).children(field)),
+            )
+            .children(self.errors.get(key).map(|e| {
+                div()
+                    .pl(px(262.))
+                    .text_size(px(12.))
+                    .text_color(p.danger)
+                    .child(e.clone())
+            }))
+    }
+
+    fn check(
+        &self,
+        id: &'static str,
+        label: &'static str,
+        on: bool,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        self.ring(div().id(id), id, p, cx)
+            .debug_selector(move || id.into())
+            .flex()
+            .gap(px(8.))
+            .items_center()
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| this.state_toggle(id, cx)))
+            .child(checkbox((id, 0usize), on, p))
+            .child(label)
+    }
+
+    /// Make `el` a Tab stop in the window's order (E11.3).
+    fn ring(
+        &self,
+        el: gpui::Stateful<gpui::Div>,
+        key: impl Into<String>,
+        p: &Palette,
+        cx: &mut App,
+    ) -> gpui::Stateful<gpui::Div> {
+        crate::ui::focus_ring(el, &self.keys.handle(key, cx), p)
+    }
+
+    /// Checkbox toggles by id.
+    fn state_toggle(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        let f: fn(&mut UiState) = match id {
+            "set-start" => |s| s.start_on_add = !s.start_on_add,
+            "set-confirm" => |s| s.confirm_remove = !s.confirm_remove,
+            "set-trash" => |s| s.trash_on_delete = !s.trash_on_delete,
+            "set-notify-done" => |s| s.notify_complete = !s.notify_complete,
+            "set-notify-err" => |s| s.notify_errors = !s.notify_errors,
+            "set-schedule" => |s| s.alt.schedule = !s.alt.schedule,
+            "set-queue" => |s| s.queue.enabled = !s.queue.enabled,
+            "set-faceted" => |s| s.faceted_counts = !s.faceted_counts,
+            "set-collapse" => |s| s.collapse_trackers = !s.collapse_trackers,
+            "set-remember" => |s| s.remember_filter = !s.remember_filter,
+            "set-freeze" => |s| s.freeze_order_on_hover = !s.freeze_order_on_hover,
+            "set-compact" => |s| s.compact = !s.compact,
+            "set-tray" => |s| s.tray = !s.tray,
+            _ => return,
+        };
+        self.edit(f, cx);
+    }
+
+    fn connection(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(section_title("Connection"))
+            .child(hint(
+                format!(
+                    "Profile: {}  ·  {}",
+                    if self.profile.is_empty() {
+                        "none"
+                    } else {
+                        &self.profile
+                    },
+                    if self.connected {
+                        "connected"
+                    } else {
+                        "not connected"
+                    }
+                ),
+                p,
+            ))
+            .child(
+                self.ring(
+                    small(p, "set-open-connection", "Edit profiles and connection…"),
+                    "set-open-connection",
+                    p,
+                    cx,
+                )
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::OpenConnection))),
+            )
+            .into_any_element()
+    }
+
+    fn downloads(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let s = &self.state;
+        let mut cats = div().flex().flex_col().gap(px(6.));
+        if self.categories.is_empty() {
+            cats = cats.child(hint(
+                "No category save paths yet. Right-click a category in the sidebar to set one.",
+                p,
+            ));
+        }
+        for (_, f) in &self.categories {
+            self.keys.push(f.focus_handle(cx));
+        }
+        for (name, f) in &self.categories {
+            cats = cats.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .w(px(250.))
+                            .text_color(p.text_muted)
+                            .child(name.clone()),
+                    )
+                    .child(div().w(px(240.)).child(f.clone())),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(section_title("Downloads"))
+            .child(self.row("Default save path (daemon)", "default_dir", p, cx))
+            .child(self.check(
+                "set-start",
+                "Start torrents when added",
+                s.start_on_add,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-confirm",
+                "Confirm before removing torrents (data deletion always asks)",
+                s.confirm_remove,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-trash",
+                "Move deleted data to the trash (local profiles)",
+                s.trash_on_delete,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-notify-done",
+                "Notify when a torrent finishes",
+                s.notify_complete,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-notify-err",
+                "Notify when a torrent errors",
+                s.notify_errors,
+                p,
+                cx,
+            ))
+            .child(
+                div()
+                    .pt(px(6.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child("Category save paths"),
+            )
+            .child(cats)
+            .into_any_element()
+    }
+
+    fn bandwidth(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let a = &self.state.alt;
+        let mut days = div().flex().gap(px(4.));
+        for (i, d) in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            .iter()
+            .enumerate()
+        {
+            let on = a.days[i];
+            days = days.child(
+                self.ring(chip(p, ("set-day", i), d, on), format!("day-{i}"), p, cx)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.edit(move |s| s.alt.days[i] = !s.alt.days[i], cx)
+                    })),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(section_title("Bandwidth"))
+            .child(hint(if a.on { "Alternative limits are on: these normal limits come back when they're turned off." } else { "Global limits for the whole daemon. Empty means unlimited." }, p))
+            .child(self.row("Download limit (KiB/s)", "down", p, cx))
+            .child(self.row("Upload limit (KiB/s)", "up", p, cx))
+            .child(div().pt(px(6.)).font_weight(FontWeight::MEDIUM).child("Alternative limits"))
+            .child(self.row("Alt download limit (KiB/s)", "alt_down", p, cx))
+            .child(self.row("Alt upload limit (KiB/s)", "alt_up", p, cx))
+            .child(self.check("set-schedule", "Turn alternative limits on automatically", a.schedule, p, cx))
+            .child(div().pl(px(22.)).flex().flex_col().gap(px(6.)).child(days).child(self.row("From (HH:MM)", "from", p, cx)).child(self.row("To (HH:MM)", "to", p, cx)).child(hint("Only while rstorrent is running.", p)))
+            .into_any_element()
+    }
+
+    fn daemon_section(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let mut col = div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(section_title("Daemon"))
+            .child(hint("These apply to the running daemon only, not to rtorrent.rc. Use the snippet below to keep them.", p));
+        if !self.connected {
+            return col
+                .child(hint("Connect to a daemon to change its settings.", p))
+                .into_any_element();
+        }
+        let Some(d) = self.daemon.clone() else {
+            return col
+                .child(hint("Reading the daemon's settings…", p))
+                .into_any_element();
+        };
+        for (key, label, _) in DAEMON_FIELDS.iter().filter(|(k, _, _)| *k != "default_dir") {
+            col = col.child(self.row(label, key, p, cx));
+        }
+        let random = d.port_random;
+        col = col.child(
+            self.ring(div().id("set-port-random"), "set-port-random", p, cx)
+                .flex()
+                .gap(px(8.))
+                .items_center()
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.daemon_toggle(
+                        "port_random",
+                        "network.port_random.set",
+                        Value::Int(!random as i64),
+                        cx,
+                    )
+                }))
+                .child(checkbox(("set-port-random-box", 0usize), random, p))
+                .child("Pick a random port from the range"),
+        );
+        let pex = d.pex;
+        col = col.child(
+            self.ring(div().id("set-pex"), "set-pex", p, cx)
+                .flex()
+                .gap(px(8.))
+                .items_center()
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.daemon_toggle("pex", "protocol.pex.set", Value::Int(!pex as i64), cx)
+                }))
+                .child(checkbox(("set-pex-box", 0usize), pex, p))
+                .child("Peer exchange (PeX)"),
+        );
+        let mut dht = div()
+            .flex()
+            .gap(px(4.))
+            .items_center()
+            .child(div().w(px(250.)).text_color(p.text_muted).child("DHT"));
+        for mode in ["auto", "on", "off", "disable"] {
+            let on = d.dht == mode;
+            dht = dht.child(
+                self.ring(
+                    chip(p, SharedString::from(format!("set-dht-{mode}")), mode, on),
+                    format!("dht-{mode}"),
+                    p,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.daemon_toggle("dht", "dht.mode.set", Value::from(mode), cx)
+                })),
+            );
+        }
+        let mut enc = div().flex().gap(px(4.)).items_center().child(
+            div()
+                .w(px(250.))
+                .text_color(p.text_muted)
+                .child("Encryption"),
+        );
+        for (i, (label, opts)) in ENCRYPTION.iter().enumerate() {
+            let on = self.encryption == Some(i);
+            enc = enc.child(
+                self.ring(
+                    chip(p, ("set-enc", i), label, on),
+                    format!("enc-{i}"),
+                    p,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.encryption = Some(i);
+                    cx.emit(SettingsEvent::Daemon {
+                        field: "encryption",
+                        action: Action::SetDaemon(
+                            "protocol.encryption.set".into(),
+                            opts.iter().map(|o| Value::from(*o)).collect(),
+                        ),
+                    });
+                    cx.notify();
+                })),
+            );
+        }
+        let caps = (self.global.down_limit, self.global.up_limit);
+        let encryption = self.encryption.map(|i| ENCRYPTION[i].1);
+        col = col
+            .children(["port_random", "pex", "dht", "encryption"].iter().filter_map(|k| self.errors.get(k)).map(|e| div().text_size(px(12.)).text_color(p.danger).child(e.clone())))
+            .child(dht)
+            .child(enc)
+            .child(hint("rtorrent can't report its encryption mode, so none is selected until you pick one.", p))
+            .child(
+                self.ring(small(p, "set-snippet", "Generate rtorrent.rc snippet"), "set-snippet", p, cx).on_click(cx.listener(move |this, _, _, cx| {
+                    let text = rc_snippet(&d, caps, encryption);
+                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                    this.snippet = Some(text);
+                    cx.notify();
+                })),
+            );
+        if let Some(s) = &self.snippet {
+            col = col.child(hint("Copied to the clipboard:", p)).child(
+                mono(div())
+                    .p(px(8.))
+                    .rounded(px(4.))
+                    .bg(p.background)
+                    .text_size(px(11.))
+                    .child(s.clone()),
+            );
+        }
+        col.into_any_element()
+    }
+
+    fn queue_section(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let q = &self.state.queue;
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(section_title("Queue"))
+            .child(hint("rtorrent has no download queue, so rstorrent keeps one. It's enforced only while rstorrent is running and connected; positions are stored on the daemon, so they survive restarts and other rstorrent clients see them.", p))
+            .child(self.check("set-queue", "Limit how many torrents run at once", q.enabled, p, cx))
+            .child(self.row("Active downloads", "q_downloads", p, cx))
+            .child(self.row("Active seeds (0: no limit)", "q_seeds", p, cx))
+            .child(self.row("Slow below (KiB/s, 0: off)", "q_slow_kib", p, cx))
+            .child(self.row("…for at least (minutes)", "q_slow_minutes", p, cx))
+            .child(hint("Slow torrents keep running but don't take a slot. Force start (in the context menu) bypasses the queue.", p))
+            .into_any_element()
+    }
+
+    fn polling(&self, p: &Palette, cx: &mut App) -> AnyElement {
+        let mut col = div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(section_title("Polling"))
+            .child(hint("Intervals in seconds. Changes reconnect to apply.", p));
+        for (key, label) in POLL_FIELDS {
+            col = col.child(self.row(label, key, p, cx));
+        }
+        col.into_any_element()
+    }
+
+    fn appearance(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let s = &self.state;
+        let mut themes = div().flex().flex_wrap().gap(px(4.));
+        for (i, t) in ThemeChoice::ALL.iter().enumerate() {
+            let t = *t;
+            themes = themes.child(
+                self.ring(
+                    chip(p, ("set-theme", i), t.label(), s.theme == t),
+                    format!("theme-{i}"),
+                    p,
+                    cx,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.edit(move |s| s.theme = t, cx))),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(section_title("Appearance"))
+            .child(themes)
+            .child(self.row("Peer countries: database file (.mmdb)", "geoip", p, cx))
+            .child(hint("DB-IP Lite Country (free, CC BY 4.0) or MaxMind GeoLite2 Country (free account). rstorrent doesn't ship one.", p))
+            .child(self.check(
+                "set-compact",
+                "Compact rows (more torrents on screen)",
+                s.compact,
+                p,
+                cx,
+            ))
+            .child(self.check("set-tray", "Tray icon with rates, Pause all / Resume all and alternative limits", s.tray, p, cx))
+            .child(self.check(
+                "set-faceted",
+                "Faceted sidebar counts",
+                s.faceted_counts,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-collapse",
+                "Group trackers by domain",
+                s.collapse_trackers,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-remember",
+                "Remember the filter between launches",
+                s.remember_filter,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-freeze",
+                "Hold row order while hovering the table",
+                s.freeze_order_on_hover,
+                p,
+                cx,
+            ))
+            .child(
+                self.ring(small(p, "set-reset-columns", "Reset columns"), "set-reset-columns", p, cx)
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::ResetColumns))),
+            )
+            .into_any_element()
+    }
+
+    fn shortcuts(&self, p: &Palette) -> AnyElement {
+        let mut col = div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(section_title("Shortcuts"))
+            .child(hint(
+                "Override them in config.toml under [keys], e.g. Resume = \"ctrl-shift-s\".",
+                p,
+            ));
+        for s in SHORTCUTS {
+            col = col.child(
+                div()
+                    .flex()
+                    .gap(px(12.))
+                    .child(div().w(px(250.)).text_color(p.text_muted).child(s.label))
+                    .child(mono(div()).child(keys(s.keys))),
+            );
+        }
+        col.into_any_element()
+    }
+}
+
+fn small(p: &Palette, id: &'static str, text: &'static str) -> gpui::Stateful<gpui::Div> {
+    let hover = p.control_hover;
+    div()
+        .id(id)
+        .debug_selector(move || id.into())
+        .h(px(28.))
+        .px(px(12.))
+        .flex()
+        .flex_none()
+        .self_start()
+        .items_center()
+        .rounded(px(6.))
+        .border_1()
+        .border_color(p.input_border)
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover))
+        .child(text)
+}
+
+fn chip(
+    p: &Palette,
+    id: impl Into<gpui::ElementId>,
+    text: &'static str,
+    on: bool,
+) -> gpui::Stateful<gpui::Div> {
+    let hover = p.control_hover;
+    div()
+        .id(id)
+        .px(px(10.))
+        .py(px(3.))
+        .rounded_full()
+        .border_1()
+        .text_size(px(12.))
+        .cursor_pointer()
+        .border_color(if on { p.accent_bright } else { p.input_border })
+        .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
+        .when(!on, move |d| d.hover(move |s| s.bg(hover)))
+        .child(text)
+}
+
+impl Render for SettingsWindow {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = palette(cx);
+        self.keys.begin();
+        let mut nav = div()
+            .w(px(170.))
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .p(px(8.))
+            .border_r_1()
+            .border_color(p.border);
+        for s in Section::ALL {
+            let on = self.section == s;
+            let hover = p.control_hover;
+            nav = nav.child(
+                self.ring(
+                    div().id(SharedString::from(format!("set-nav-{}", s.label()))),
+                    format!("nav-{}", s.label()),
+                    &p,
+                    cx,
+                )
+                .debug_selector(move || format!("set-nav-{}", s.label()))
+                .px(px(10.))
+                .py(px(5.))
+                .rounded(px(4.))
+                .cursor_pointer()
+                .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
+                .when(!on, move |d| d.hover(move |st| st.bg(hover)))
+                .on_click(cx.listener(move |this, _, _, cx| this.open_section(s, cx)))
+                .child(s.label()),
+            );
+        }
+        let body = match self.section {
+            Section::Connection => self.connection(&p, cx),
+            Section::Downloads => self.downloads(&p, cx),
+            Section::Bandwidth => self.bandwidth(&p, cx),
+            Section::Queue => self.queue_section(&p, cx),
+            Section::Daemon => self.daemon_section(&p, cx),
+            Section::Polling => self.polling(&p, cx),
+            Section::Appearance => self.appearance(&p, cx),
+            Section::Shortcuts => self.shortcuts(&p),
+        };
+        div()
+            .id("settings-backdrop")
+            .key_context(CONTEXT)
+            .on_action(cx.listener(|_, _: &Cancel, _, cx| cx.emit(SettingsEvent::Close)))
+            .on_action(
+                cx.listener(|this, _: &FocusNext, window, cx| this.keys.cycle(false, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &FocusPrevious, window, cx| {
+                    this.keys.cycle(true, window, cx)
+                }),
+            )
+            .track_focus(&self.focus)
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui::hsla(0., 0., 0., 0.45))
+            .occlude()
+            .child(
+                div()
+                    .w(px(820.))
+                    .h(px(600.))
+                    .flex()
+                    .flex_col()
+                    .rounded(px(8.))
+                    .bg(p.surface)
+                    .border_1()
+                    .border_color(p.border)
+                    .text_color(p.text)
+                    .text_size(px(13.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .px(px(16.))
+                            .py(px(10.))
+                            .border_b_1()
+                            .border_color(p.border)
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .text_size(px(16.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child("Settings"),
+                            )
+                            .child(
+                                self.ring(small(&p, "set-close", "Done"), "set-close", &p, cx)
+                                    .on_click(
+                                        cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close)),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div().flex_1().min_h_0().flex().child(nav).child(
+                            div()
+                                .id("settings-body")
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_y_scroll()
+                                .p(px(16.))
+                                .child(body),
+                        ),
+                    ),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_daemon_values() {
+        assert_eq!(
+            daemon_value("port_range", "51413"),
+            Ok(Value::from("51413-51413"))
+        );
+        assert_eq!(
+            daemon_value("port_range", " 6881 - 6889 "),
+            Ok(Value::from("6881-6889"))
+        );
+        assert!(
+            daemon_value("port_range", "abc").is_err(),
+            "rtorrent itself would accept this"
+        );
+        assert!(daemon_value("port_range", "9-1").is_err());
+        assert_eq!(daemon_value("max_peers", "150"), Ok(Value::Int(150)));
+        assert!(daemon_value("max_peers", "-1").is_err());
+        assert_eq!(daemon_value("max_peers_seed", "-1"), Ok(Value::Int(-1)));
+        assert!(daemon_value("default_dir", "relative").is_err());
+    }
+
+    #[test]
+    fn snippet_lines() {
+        let d = DaemonSettings {
+            port_range: "51413-51413".into(),
+            max_peers: 200,
+            max_peers_seed: -1,
+            dht: "disable".into(),
+            default_dir: "/downloads".into(),
+            ..Default::default()
+        };
+        let s = rc_snippet(&d, (1024 * 1024, 0), Some(ENCRYPTION[1].1));
+        assert!(s.contains("network.port_range.set = 51413-51413\n"));
+        assert!(s.contains("throttle.global_down.max_rate.set_kb = 1024\n"));
+        assert!(s.contains("dht.mode.set = disable\n"));
+        assert!(s.contains("protocol.encryption.set = allow_incoming,try_outgoing,enable_retry\n"));
+        assert!(rc_snippet(&d, (0, 0), None).contains("# protocol.encryption.set"));
+    }
+}

@@ -1,0 +1,104 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"golang.org/x/term"
+
+	"rstorrent/web/internal/config"
+)
+
+// Release builds can set version with -ldflags '-X main.version=...'.
+var version = "dev"
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	if err != nil && !errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintf(os.Stderr, "rstorrent-web: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+const usage = `Usage:
+  rstorrent-web serve [--config PATH] [--dev]
+  rstorrent-web config check [--config PATH]
+  rstorrent-web version
+`
+
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return errors.New("a command is required")
+	}
+
+	switch args[0] {
+	case "-h", "--help", "help":
+		fmt.Fprint(stdout, usage)
+		return nil
+	case "version":
+		if len(args) != 1 {
+			return errors.New("version takes no arguments")
+		}
+		_, err := fmt.Fprintf(stdout, "rstorrent-web %s\n", version)
+		return err
+	case "config":
+		if len(args) < 2 || args[1] != "check" {
+			return errors.New("usage: rstorrent-web config check [--config PATH]")
+		}
+
+		flags := flag.NewFlagSet("config check", flag.ContinueOnError)
+		flags.SetOutput(stderr)
+		path := flags.String("config", "", "path to config.toml")
+		if err := flags.Parse(args[2:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 {
+			return errors.New("config check takes no positional arguments")
+		}
+		if _, err := config.Load(*path); err != nil {
+			return err
+		}
+		_, err := fmt.Fprintln(stdout, "Configuration is valid.")
+		return err
+	case "serve":
+		flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+		flags.SetOutput(stderr)
+		path := flags.String("config", "", "path to config.toml")
+		dev := flags.Bool("dev", false, "enable debug logging")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 {
+			return errors.New("serve takes no positional arguments")
+		}
+		cfg, err := config.Load(*path)
+		if err != nil {
+			return err
+		}
+
+		return serve(ctx, cfg.Listen, newLogger(stderr, *dev))
+	default:
+		return fmt.Errorf("unknown command %q (see --help)", args[0])
+	}
+}
+
+func newLogger(output io.Writer, dev bool) *slog.Logger {
+	options := &slog.HandlerOptions{}
+	if dev {
+		options.Level = slog.LevelDebug
+	}
+	if file, ok := output.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
+		return slog.New(slog.NewTextHandler(output, options))
+	}
+	return slog.New(slog.NewJSONHandler(output, options))
+}

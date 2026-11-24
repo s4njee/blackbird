@@ -1,0 +1,29 @@
+[package]
+name = "rtorrent-rpc"
+description = "SCGI transport and XML-RPC / JSON-RPC codecs for rtorrent 0.15"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-net.workspace = true
+async-io.workspace = true
+futures-lite.workspace = true
+quick-xml.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+thiserror.workspace = true
+async-lock.workspace = true
+rustls.workspace = true
+futures-rustls.workspace = true
+rustls-native-certs.workspace = true
+rustls-pki-types.workspace = true
+sha2.workspace = true
+serde = { workspace = true }
+tracing.workspace = true
+
+[dev-dependencies]
+smol.workspace = true
+tempfile.workspace = true
+rcgen.workspace = true

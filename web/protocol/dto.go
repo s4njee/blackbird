@@ -1,0 +1,325 @@
+// Package protocol contains the v0 live and REST wire types.
+package protocol
+
+const Version = 0
+
+// Columns fixes the indices used in deltas and the order of every row batch.
+var Columns = []string{
+	"hash", "name", "size", "completed", "status", "seeds", "peers",
+	"down", "up", "eta", "ratio", "label", "added", "tracker", "directory", "message",
+}
+
+const (
+	ColumnDown = 7
+	ColumnUp   = 8
+	ColumnETA  = 9
+)
+
+type User struct {
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
+type Daemon struct {
+	Version    string `json:"version"`
+	LibTorrent string `json:"libtorrent"`
+	RPC        string `json:"rpc"`
+}
+
+type Hello struct {
+	T             string   `json:"t"`
+	Version       int      `json:"version"`
+	ServerVersion string   `json:"serverVersion"`
+	Epoch         string   `json:"epoch"`
+	Daemon        Daemon   `json:"daemon"`
+	Columns       []string `json:"columns"`
+	User          User     `json:"user"`
+}
+
+type Rows struct {
+	IDs  []uint32 `json:"ids"`
+	Cols [][]any  `json:"cols"`
+}
+
+type Dictionary struct {
+	Labels      []string `json:"labels"`
+	Trackers    []string `json:"trackers"`
+	Directories []string `json:"directories"`
+	Messages    []string `json:"messages"`
+}
+
+type Snapshot struct {
+	T     string `json:"t"`
+	Epoch string `json:"epoch"`
+	Seq   uint64 `json:"seq"`
+	Rows
+	Dict Dictionary `json:"dict"`
+}
+
+type Delta struct {
+	T       string     `json:"t"`
+	Seq     uint64     `json:"seq"`
+	Added   Rows       `json:"added"`
+	Removed []uint32   `json:"removed"`
+	Changed [][]any    `json:"changed"`
+	Dict    Dictionary `json:"dict"`
+}
+
+type HistoryPoint struct {
+	TS   uint64 `json:"ts"`
+	Down uint64 `json:"down"`
+	Up   uint64 `json:"up"`
+}
+
+type History struct {
+	T      string         `json:"t"`
+	Points []HistoryPoint `json:"points"`
+}
+
+type GlobalData struct {
+	Down       uint64  `json:"down"`
+	Up         uint64  `json:"up"`
+	DownLimit  uint64  `json:"downLimit"`
+	UpLimit    uint64  `json:"upLimit"`
+	AltLimits  bool    `json:"altLimits"`
+	Downloaded uint64  `json:"downloaded"`
+	Uploaded   uint64  `json:"uploaded"`
+	DHTNodes   *uint32 `json:"dhtNodes"`
+	Port       *uint16 `json:"port"`
+	Uptime     *uint64 `json:"uptime"`
+	Connected  bool    `json:"connected"`
+	QueueLease *string `json:"queueLease"`
+}
+
+type Global struct {
+	T     string       `json:"t"`
+	Point HistoryPoint `json:"point"`
+	Data  GlobalData   `json:"data"`
+}
+
+type Event struct {
+	T       string `json:"t"`
+	TS      uint64 `json:"ts"`
+	Level   string `json:"level"`
+	Hash    string `json:"hash,omitempty"`
+	Message string `json:"message"`
+}
+
+type Resync struct {
+	T     string `json:"t"`
+	Epoch string `json:"epoch"`
+}
+
+type Detail[T any] struct {
+	T    string `json:"t"`
+	Hash string `json:"hash"`
+	Tab  string `json:"tab"`
+	Data T      `json:"data"`
+}
+
+type Sub struct {
+	T        string `json:"t"`
+	Torrents bool   `json:"torrents"`
+	Global   bool   `json:"global"`
+	History  bool   `json:"history"`
+}
+
+type Focus struct {
+	T    string  `json:"t"`
+	Hash *string `json:"hash"`
+	Tab  string  `json:"tab"`
+}
+
+type Visible struct {
+	T   string   `json:"t"`
+	IDs []uint32 `json:"ids"`
+}
+
+type Visibility struct {
+	T      string `json:"t"`
+	Hidden bool   `json:"hidden"`
+}
+
+type Filter struct {
+	Search  string  `json:"search,omitempty"`
+	Status  string  `json:"status,omitempty"`
+	Label   *string `json:"label,omitempty"`
+	Tracker *string `json:"tracker,omitempty"`
+}
+
+type Selector struct {
+	Filter Filter   `json:"filter"`
+	Except []string `json:"except"`
+}
+
+type Targets struct {
+	Hashes   []string  `json:"hashes,omitempty"`
+	Selector *Selector `json:"selector,omitempty"`
+}
+
+type ActionRequest struct {
+	Targets
+	Action        string  `json:"action"`
+	Label         *string `json:"label,omitempty"`
+	Priority      *uint8  `json:"priority,omitempty"`
+	QueuePosition *uint32 `json:"queuePosition,omitempty"`
+}
+
+type MoveRequest struct {
+	Targets
+	Directory string `json:"directory"`
+}
+
+type RemoveRequest struct {
+	Targets
+	WithData bool `json:"withData"`
+}
+
+type Failure struct {
+	Hash  string `json:"hash"`
+	Fault string `json:"fault"`
+}
+
+type BatchResult struct {
+	OK     []string  `json:"ok"`
+	Failed []Failure `json:"failed"`
+}
+
+type AddOptions struct {
+	Directory     string `json:"directory,omitempty"`
+	Label         string `json:"label,omitempty"`
+	Start         *bool  `json:"start,omitempty"`
+	SkipHashCheck *bool  `json:"skipHashCheck,omitempty"`
+	Sequential    *bool  `json:"sequential,omitempty"`
+}
+
+type AddLinks struct {
+	URIs    []string   `json:"uris"`
+	Options AddOptions `json:"options"`
+}
+
+type AddFailure struct {
+	Source string `json:"source"`
+	Fault  string `json:"fault"`
+}
+
+type AddResult struct {
+	Accepted []string     `json:"accepted"`
+	Failed   []AddFailure `json:"failed"`
+}
+
+type ErrorResponse struct {
+	Error string `json:"error"`
+}
+
+type Login struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type Session struct {
+	User      User   `json:"user"`
+	CSRFToken string `json:"csrfToken"`
+}
+
+type File struct {
+	Path     string `json:"path"`
+	Size     uint64 `json:"size"`
+	Done     uint64 `json:"done"`
+	Priority string `json:"priority"`
+}
+
+type FilePriority struct {
+	Indexes  []uint32 `json:"indexes"`
+	Priority string   `json:"priority"`
+}
+
+type Peer struct {
+	Address string  `json:"address"`
+	Port    uint16  `json:"port"`
+	Client  string  `json:"client"`
+	Have    float64 `json:"have"`
+	Down    uint64  `json:"down"`
+	Up      uint64  `json:"up"`
+	Flags   string  `json:"flags"`
+}
+
+type Tracker struct {
+	URL          string  `json:"url"`
+	Enabled      bool    `json:"enabled"`
+	Seeds        *uint32 `json:"seeds"`
+	Peers        *uint32 `json:"peers"`
+	NextAnnounce *uint64 `json:"nextAnnounce"`
+	Failures     uint32  `json:"failures"`
+}
+
+type TrackerMutation struct {
+	Action string  `json:"action"`
+	URL    string  `json:"url,omitempty"`
+	Group  *uint32 `json:"group,omitempty"`
+	Index  *uint32 `json:"index,omitempty"`
+}
+
+type Transfer struct {
+	Size       uint64  `json:"size"`
+	Done       uint64  `json:"done"`
+	Downloaded uint64  `json:"downloaded"`
+	Uploaded   uint64  `json:"uploaded"`
+	Down       uint64  `json:"down"`
+	Up         uint64  `json:"up"`
+	Ratio      float64 `json:"ratio"`
+	ETA        *uint32 `json:"eta"`
+	Directory  string  `json:"directory"`
+	Private    bool    `json:"private"`
+}
+
+type Pieces struct {
+	Count        uint32 `json:"count"`
+	Have         string `json:"have"`
+	Availability string `json:"availability"`
+}
+
+type Magnet struct {
+	URI string `json:"uri"`
+}
+
+type Settings struct {
+	Values map[string]any `json:"values"`
+}
+
+type RCSnippet struct {
+	Text string `json:"text"`
+}
+
+type Volume struct {
+	Path  string `json:"path"`
+	Total uint64 `json:"total"`
+	Free  uint64 `json:"free"`
+}
+
+type LabelUsage struct {
+	Label string `json:"label"`
+	Bytes uint64 `json:"bytes"`
+}
+
+type Stats struct {
+	Volumes []Volume     `json:"volumes"`
+	Labels  []LabelUsage `json:"labels"`
+}
+
+type CompletePath struct {
+	Paths []string `json:"paths"`
+}
+
+type Preferences struct {
+	Columns      *[]string `json:"columns,omitempty"`
+	Accent       *string   `json:"accent,omitempty"`
+	Sort         *string   `json:"sort,omitempty"`
+	Descending   *bool     `json:"descending,omitempty"`
+	Sidebar      *bool     `json:"sidebar,omitempty"`
+	DetailHeight *uint32   `json:"detailHeight,omitempty"`
+}
+
+type OK struct {
+	OK bool `json:"ok"`
+}

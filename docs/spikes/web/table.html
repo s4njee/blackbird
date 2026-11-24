@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>50k torrent table benchmark</title>
+<style>
+  body { font: 12px system-ui, sans-serif }
+  #table { height: 900px; overflow: auto }
+  #track { position: relative }
+  .row { position: absolute; height: 30px; width: 100%; display: grid; grid-template-columns: 200px repeat(12, minmax(66px, 1fr)); align-items: center }
+  .row:nth-child(even) { background: #eee }
+  .row > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+</style>
+<script type="importmap">{"imports":{"solid-js":"/solid.js","@solidjs/signals":"/signals/index.js"}}</script>
+<div id="table"><div id="track"></div></div>
+<script type="module" src="/table.mjs"></script>

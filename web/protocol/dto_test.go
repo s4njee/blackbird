@@ -1,0 +1,113 @@
+package protocol
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+const schemaURL = "https://rstorrent.invalid/protocol/v0/schema.json"
+
+func TestDTOsMatchSchema(t *testing.T) {
+	source, err := os.Open("schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.Close()
+	root, err := jsonschema.UnmarshalJSON(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource(schemaURL, root); err != nil {
+		t.Fatal(err)
+	}
+
+	hash := "0000000000000000000000000000000000000001"
+	user := User{Name: "demo", Role: "admin"}
+	emptyRows := Rows{IDs: []uint32{}, Cols: [][]any{{}, {}}}
+	emptyDict := Dictionary{Labels: []string{}, Trackers: []string{}, Directories: []string{}, Messages: []string{}}
+	hashes := Targets{Hashes: []string{hash}}
+	selector := Targets{Selector: &Selector{Filter: Filter{Status: "stopped"}, Except: []string{hash}}}
+	label, high, zero := "iso", uint8(3), uint32(0)
+	point := HistoryPoint{TS: 1795500000, Down: 512, Up: 16}
+	files := []File{{Path: "file.iso", Size: 4096, Done: 512, Priority: "normal"}}
+	peers := []Peer{{Address: "192.0.2.12", Port: 51413, Have: 0.5, Client: "rTorrent"}}
+	trackers := []Tracker{{URL: "https://tracker.invalid/announce", Enabled: true}}
+	transfer := Transfer{Size: 4096, Done: 512, ETA: &zero}
+	pieces := Pieces{Count: 2, Have: "80", Availability: "0100"}
+	cases := []struct {
+		schema string
+		value  any
+	}{
+		{"Hello", Hello{T: "hello", Version: Version, Daemon: Daemon{RPC: "json"}, Epoch: "e", Columns: Columns, User: user}},
+		{"Snapshot", Snapshot{T: "snapshot", Epoch: "e", Rows: Rows{IDs: []uint32{1}, Cols: [][]any{{hash}, {1024}}}, Dict: emptyDict}},
+		{"Delta", Delta{T: "delta", Seq: 1, Added: emptyRows, Removed: []uint32{}, Changed: [][]any{{1, 1, 1024}}, Dict: emptyDict}},
+		{"Global", Global{T: "global", Point: point, Data: GlobalData{Connected: true}}},
+		{"History", History{T: "history", Points: []HistoryPoint{point}}},
+		{"Event", Event{T: "event", TS: point.TS, Level: "info", Message: "connected"}},
+		{"Event", Event{T: "event", TS: point.TS, Level: "warn", Hash: hash, Message: "tracker timeout"}},
+		{"Resync", Resync{T: "resync", Epoch: "e"}},
+		{"Detail", Detail[[]File]{T: "detail", Hash: hash, Tab: "files", Data: files}},
+		{"Detail", Detail[[]Peer]{T: "detail", Hash: hash, Tab: "peers", Data: peers}},
+		{"Detail", Detail[[]Tracker]{T: "detail", Hash: hash, Tab: "trackers", Data: trackers}},
+		{"Detail", Detail[Transfer]{T: "detail", Hash: hash, Tab: "transfer", Data: transfer}},
+		{"Detail", Detail[Pieces]{T: "detail", Hash: hash, Tab: "pieces", Data: pieces}},
+		{"Sub", Sub{T: "sub", Torrents: true, Global: true, History: true}},
+		{"Focus", Focus{T: "focus", Hash: &hash, Tab: "peers"}},
+		{"Focus", Focus{T: "focus", Tab: "files"}},
+		{"Visible", Visible{T: "visible", IDs: []uint32{1, 2}}},
+		{"Visibility", Visibility{T: "visibility", Hidden: true}},
+		{"Login", Login{Username: "demo", Password: "example"}},
+		{"Session", Session{User: user, CSRFToken: "token"}},
+		{"OK", OK{OK: true}},
+		{"AddOptions", AddOptions{Label: "iso"}},
+		{"AddLinks", AddLinks{URIs: []string{"https://example.invalid/file.torrent"}}},
+		{"AddResult", AddResult{Accepted: []string{}, Failed: []AddFailure{{Source: "bad", Fault: "invalid"}}}},
+		{"Targets", selector},
+		{"Targets", hashes},
+		{"ActionRequest", ActionRequest{Targets: hashes, Action: "set_label", Label: &label}},
+		{"ActionRequest", ActionRequest{Targets: selector, Action: "set_priority", Priority: &high}},
+		{"ActionRequest", ActionRequest{Targets: hashes, Action: "queue_move", QueuePosition: &zero}},
+		{"RemoveRequest", RemoveRequest{Targets: hashes, WithData: true}},
+		{"MoveRequest", MoveRequest{Targets: selector, Directory: "/mnt/data"}},
+		{"BatchResult", BatchResult{OK: []string{}, Failed: []Failure{{Hash: hash, Fault: "missing"}}}},
+		{"Files", files},
+		{"Peers", peers},
+		{"Trackers", trackers},
+		{"FilePriority", FilePriority{Indexes: []uint32{0}, Priority: "high"}},
+		{"Transfer", transfer},
+		{"Pieces", pieces},
+		{"Magnet", Magnet{URI: "magnet:?xt=urn:btih:" + hash}},
+		{"TrackerMutation", TrackerMutation{Action: "enable", Index: &zero}},
+		{"TrackerMutation", TrackerMutation{Action: "add", URL: "https://tracker.invalid/announce", Group: &zero}},
+		{"Settings", Settings{Values: map[string]any{"protocol.pex": true, "throttle.global_down.rate": 0}}},
+		{"RCSnippet", RCSnippet{Text: "protocol.pex.set = yes\n"}},
+		{"Stats", Stats{Volumes: []Volume{{Path: "/mnt/data", Total: 100, Free: 80}}, Labels: []LabelUsage{{Label: "iso", Bytes: 20}}}},
+		{"CompletePath", CompletePath{Paths: []string{"/mnt/data"}}},
+		{"Preferences", Preferences{Sort: &label}},
+		{"ErrorResponse", ErrorResponse{Error: "invalid request"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.schema, func(t *testing.T) {
+			definition, err := compiler.Compile(schemaURL + "#/definitions/" + tc.schema)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := json.Marshal(tc.value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := definition.Validate(value); err != nil {
+				t.Fatalf("invalid %s: %v\n%s", tc.schema, err, b)
+			}
+		})
+	}
+}

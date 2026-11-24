@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  check:
+    name: fmt, clippy, unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: System libraries for GPUI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libssl-dev pkg-config
+      - uses: dtolnay/rust-toolchain@1.98.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked
+      - run: cargo test --workspace --locked
+
+  web-go:
+    name: Go vet, staticcheck, govulncheck, race tests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: web/go.mod
+          cache-dependency-path: web/go.sum
+      - name: Install Go checks
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      - run: go vet ./...
+      - run: staticcheck ./...
+      - run: govulncheck ./...
+      - run: go test -race ./...
+
+  web-ui:
+    name: Solid check, build, and Chromium smoke test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: web/go.mod
+          cache-dependency-path: web/go.sum
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/ui/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: web/ui/pnpm-lock.yaml
+      - run: pnpm -C web/ui install --frozen-lockfile
+      - name: Check generated protocol types
+        run: |
+          pnpm -C web/ui gen:protocol
+          git diff --exit-code -- web/ui/src/lib/live/protocol.ts
+      - run: pnpm -C web/ui check
+      - run: pnpm -C web/ui test
+      - run: make -C web build
+      - run: pnpm -C web/ui exec playwright install --with-deps chromium
+      - run: pnpm -C web/ui e2e
+
+  design-tokens:
+    name: Generated design tokens and text contrast
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/gen_tokens.py --check
+
+  integration:
+    name: integration (rtorrent 0.15 in Docker)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.98.0
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p rstorrent-testkit --features integration --test integration --locked
+
+  bench:
+    name: performance gate (> 15% slower than benches/baseline.json fails)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: System libraries for GPUI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libssl-dev pkg-config
+      - uses: dtolnay/rust-toolchain@1.98.0
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo bench --locked -p rstorrent-core -p rstorrent-app --bench scale --bench table -- --warm-up-time 1 --measurement-time 3
+      - run: python3 scripts/bench_check.py
+
+  fuzz:
+    name: fuzz smoke (60 s per target)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: cargo install --locked cargo-fuzz
+      - name: Fuzz each decoder
+        working-directory: crates/rtorrent-rpc/fuzz
+        run: |
+          for t in xmlrpc rows jsonrpc scgi http; do
+            cargo +nightly fuzz run -O "$t" -- -max_total_time=60
+          done
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories licenses bans sources

@@ -1,0 +1,14 @@
+/target
+/fixtures
+/docker/rtorrent-0.15/run
+*.torrent
+/crates/rtorrent-rpc/fuzz/target
+/crates/rtorrent-rpc/fuzz/corpus
+/crates/rtorrent-rpc/fuzz/artifacts
+/crates/rtorrent-rpc/fuzz/Cargo.lock
+/web/bin/
+/web/ui/dist/
+/web/ui/node_modules/
+/web/ui/playwright-report/
+/web/ui/test-results/
+/docs/spikes/web/node_modules/

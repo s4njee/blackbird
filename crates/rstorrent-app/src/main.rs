@@ -1,0 +1,131 @@
+//! rstorrent desktop client.
+
+use gpui::{
+    App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, point, px, size,
+};
+use rstorrent_app::assets::{Assets, load_fonts};
+use rstorrent_app::instance;
+use rstorrent_app::shell::Shell;
+use rstorrent_app::state::UiState;
+use rstorrent_app::theme::{self, AppTheme};
+use rstorrent_core::Config;
+
+fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_env("RSTORRENT_LOG")
+                .unwrap_or_else(|_| "warn".into()),
+        )
+        .init();
+    rstorrent_app::crash::install(rstorrent_app::crash::dir());
+    let config_path = std::env::var_os("RSTORRENT_CONFIG")
+        .map(Into::into)
+        .unwrap_or_else(Config::default_path);
+    let state_path = std::env::var_os("RSTORRENT_STATE")
+        .map(Into::into)
+        .unwrap_or_else(UiState::default_path);
+    let state = UiState::load(&state_path);
+
+    // A second launch hands its links to the running instance and exits (E6.2).
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let args = instance::normalize(std::env::args().skip(1), &cwd);
+    let socket = instance::socket_path();
+    let single = std::env::var_os("RSTORRENT_MULTI_INSTANCE").is_none();
+    if single {
+        match instance::forward(&socket, &args) {
+            Ok(true) => return,
+            Ok(false) => {}
+            Err(e) => tracing::warn!("forwarding to the running instance: {e}"),
+        }
+    }
+    let (forwarded_tx, forwarded) = async_channel::unbounded::<Vec<String>>();
+    if single
+        && let Err(e) = instance::listen(&socket, move |a| {
+            let _ = forwarded_tx.send_blocking(a);
+        })
+    {
+        tracing::warn!("listening on {}: {e}", socket.display());
+    }
+
+    gpui_platform::application()
+        .with_assets(Assets)
+        .run(move |cx: &mut App| {
+            load_fonts(cx);
+            rstorrent_app::actions::bind(cx);
+            rstorrent_app::prompt::bind(cx);
+            cx.bind_keys(mkit::text_field::default_key_bindings());
+            cx.bind_keys(mkit::context_menu::default_key_bindings());
+            if let Ok(config) = Config::load(&config_path) {
+                for name in rstorrent_app::actions::bind_overrides(cx, &config.keys) {
+                    tracing::warn!("ignoring [keys] entry for unknown action {name:?}");
+                }
+            }
+            // A theme must exist before the first frame; it is re-resolved once the window
+            // knows the system appearance.
+            cx.set_global(AppTheme::resolve(state.theme, true));
+
+            let bounds = match state.window {
+                Some(w) => {
+                    let b = Bounds {
+                        origin: point(px(w.x), px(w.y)),
+                        size: size(px(w.width), px(w.height)),
+                    };
+                    if w.maximized {
+                        WindowBounds::Maximized(b)
+                    } else {
+                        WindowBounds::Windowed(b)
+                    }
+                }
+                None => {
+                    WindowBounds::Windowed(Bounds::centered(None, size(px(1440.), px(900.)), cx))
+                }
+            };
+            let window = cx
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(bounds),
+                        window_min_size: Some(size(px(900.), px(560.))),
+                        titlebar: Some(TitlebarOptions {
+                            title: Some("rstorrent".into()),
+                            ..Default::default()
+                        }),
+                        app_id: Some("rstorrent".into()),
+                        ..Default::default()
+                    },
+                    |window, cx| {
+                        theme::apply(state.theme, window.appearance(), cx);
+                        let shell =
+                            cx.new(|cx| Shell::new(config_path, state_path, state, window, cx));
+                        let s = shell.clone();
+                        let sock = socket.clone();
+                        window.on_window_should_close(cx, move |window, cx| {
+                            s.update(cx, |shell, _| shell.save_window(window));
+                            if single {
+                                let _ = std::fs::remove_file(&sock);
+                            }
+                            cx.quit();
+                            true
+                        });
+                        shell
+                    },
+                )
+                .expect("open main window");
+            window
+                .update(cx, |shell, window, cx| {
+                    let table = shell.table.clone();
+                    window.focus(&gpui::Focusable::focus_handle(table.read(cx), cx), cx);
+                    shell.add_args(&args, cx);
+                })
+                .ok();
+            cx.spawn(async move |cx| {
+                while let Ok(args) = forwarded.recv().await {
+                    let _ = window.update(cx, |shell, window, cx| {
+                        shell.add_args(&args, cx);
+                        window.activate_window();
+                    });
+                }
+            })
+            .detach();
+            cx.activate(true);
+        });
+}

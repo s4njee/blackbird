@@ -1,0 +1,26 @@
+# rtorrent 0.15 config for rstorrent integration tests. Not for real use: DHT, PEX and UDP
+# trackers are off so tests never touch the network.
+system.daemon.set = true
+session.path.set = /session
+directory.default.set = /downloads
+
+# Only one SCGI listener is allowed; the socat sidecar exposes it on TCP.
+network.scgi.open_local = /run/rtorrent/rpc.socket
+# World-writable so the nginx sidecar (a different uid) can connect. Test-only.
+execute.nothrow = chmod,0666,/run/rtorrent/rpc.socket
+network.xmlrpc.size_limit.set = 64M
+
+network.port_range.set = 51413-51413
+network.port_random.set = no
+dht.mode.set = disable
+protocol.pex.set = no
+trackers.use_udp.set = no
+network.max_open_files.set = 4096
+
+# Thousands of fixture torrents: keep hashing quick and avoid start-up throttles.
+pieces.hash.on_completion.set = no
+throttle.max_downloads.global.set = 0
+throttle.max_uploads.global.set = 0
+
+log.open_file = "rtorrent", /session/rtorrent.log
+log.add_output = "info", "rtorrent"

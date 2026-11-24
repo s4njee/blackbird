@@ -1,0 +1,29 @@
+# rtorrent 0.15 for everyday use with rstorrent. Paths come from the environment
+# (see compose.yaml) so they match the host's.
+method.insert = cfg.base, private|const|string, (cat,(system.env,RT))
+method.insert = cfg.dl, private|const|string, (cat,(system.env,DL))
+
+system.daemon.set = true
+session.path.set = (cat,(cfg.base),"/session")
+directory.default.set = (cfg.dl)
+
+# The RPC socket can run commands, so only its owner may use it.
+network.scgi.open_local = (cat,(cfg.base),"/rpc.socket")
+execute.nothrow = chmod,0600,(cat,(cfg.base),"/rpc.socket")
+network.xmlrpc.size_limit.set = 64M
+
+# Peers and DHT on port 51413.
+network.port_range.set = 51413-51413
+network.port_random.set = no
+dht.mode.set = auto
+dht.port.set = 51413
+protocol.pex.set = yes
+trackers.use_udp.set = yes
+protocol.encryption.set = allow_incoming,try_outgoing,enable_retry
+
+throttle.max_peers.normal.set = 100
+throttle.max_uploads.set = 15
+network.max_open_files.set = 4096
+
+log.open_file = "rtorrent", (cat,(cfg.base),"/session/rtorrent.log")
+log.add_output = "info", "rtorrent"

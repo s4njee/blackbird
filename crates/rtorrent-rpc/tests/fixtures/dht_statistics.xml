@@ -1,0 +1,1 @@
+<?xml version="1.0"?><methodResponse><params><param><value><struct><member><name>active</name><value><i8>0</i8></value></member><member><name>dht</name><value><string>disable</string></value></member><member><name>throttle</name><value><string></string></value></member></struct></value></param></params></methodResponse>

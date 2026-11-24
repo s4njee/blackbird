@@ -1,0 +1,47 @@
+# rtorrent 0.15 for rstorrent integration tests.
+#   Unix socket: ./run/socket/rpc.socket       (unix:///…/docker/rtorrent-0.15/run/socket/rpc.socket)
+#   SCGI/TCP:    127.0.0.1:${RSTORRENT_SCGI_PORT:-15000}
+#   HTTP:        http://127.0.0.1:${RSTORRENT_HTTP_PORT:-18080}/RPC2  (basic auth, see htpasswd)
+# Payload data for fixtures goes in ./run/downloads (the daemon sees /downloads).
+name: rstorrent-test
+services:
+  rtorrent:
+    build:
+      context: .
+      args:
+        RTORRENT_VERSION: ${RTORRENT_VERSION:-0.15.7}
+    image: rstorrent/rtorrent:${RTORRENT_VERSION:-0.15.7}
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - ./run/socket:/run/rtorrent
+      - ./run/session:/session
+      - ./run/downloads:/downloads
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/rtorrent/rpc.socket"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+
+  scgi-tcp:
+    image: alpine/socat:1.8.0.3
+    user: "${UID:-1000}:${GID:-1000}"
+    command: TCP-LISTEN:5000,fork,reuseaddr UNIX-CONNECT:/run/rtorrent/rpc.socket
+    volumes:
+      - ./run/socket:/run/rtorrent
+    ports:
+      - "127.0.0.1:${RSTORRENT_SCGI_PORT:-15000}:5000"
+    depends_on:
+      rtorrent: { condition: service_healthy }
+
+  http:
+    image: nginx:1.29-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./htpasswd:/etc/nginx/htpasswd:ro
+      - ./run/socket:/run/rtorrent
+    ports:
+      - "127.0.0.1:${RSTORRENT_HTTP_PORT:-18080}:8080"
+    depends_on:
+      rtorrent: { condition: service_healthy }

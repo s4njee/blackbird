@@ -1,0 +1,38 @@
+[package]
+name = "rstorrent-core"
+description = "Domain model, poll scheduler and derived state for rstorrent (no GUI dependency)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+rtorrent-rpc.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+toml.workspace = true
+dirs.workspace = true
+keyring.workspace = true
+tracing.workspace = true
+jiff.workspace = true
+sha1_smol.workspace = true
+base64.workspace = true
+async-channel.workspace = true
+async-io.workspace = true
+blocking.workspace = true
+futures-lite.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+smol.workspace = true
+async-channel.workspace = true
+async-io.workspace = true
+futures-lite.workspace = true
+fastrand.workspace = true
+tempfile.workspace = true
+rstorrent-testkit.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "scale"
+harness = false

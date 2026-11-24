@@ -1,0 +1,70 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[workspace.dependencies]
+# GUI. Pinned to exactly what mkit pins (ADR-0001).
+gpui = { package = "gpui-pre", version = "=0.3.5" }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.5", features = ["wayland", "x11"] }
+mkit = { git = "https://github.com/s4njee/mkit", rev = "7d4511a3ae6948ce02e08ed507cc84eab6f2b1ad", default-features = false }
+
+# Internal crates
+rtorrent-rpc = { path = "crates/rtorrent-rpc" }
+rstorrent-core = { path = "crates/rstorrent-core" }
+rstorrent-testkit = { path = "crates/rstorrent-testkit" }
+
+# Async I/O, runtime-agnostic (ADR-0002)
+async-net = "2"
+async-io = "2"
+blocking = "1"
+libc = "0.2"
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+png = "0.17"
+maxminddb = "0.32"
+criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+notify-rust = { version = "4", default-features = false, features = ["z"] }
+futures-lite = "2"
+smol = "2"
+async-lock = "3"
+async-channel = "2"
+
+# TLS for the HTTP(S) transport (ring backend: no cmake/nasm needed)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+futures-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls-native-certs = "0.8"
+rustls-pki-types = "1"
+sha2 = "0.11"
+rcgen = "0.14"
+
+# Codecs
+quick-xml = "0.41"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+sha1_smol = "1"
+
+# Misc
+anyhow = "1"
+thiserror = "2"
+clap = { version = "4", features = ["derive", "env"] }
+fastrand = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tempfile = "3"
+toml = "1"
+dirs = "7"
+keyring = "4"
+jiff = "0.2"
+trash = "5"
+
+[profile.release]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2

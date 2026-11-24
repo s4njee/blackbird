@@ -1,0 +1,65 @@
+# rstorrent live protocol v0
+
+[schema.json](schema.json) defines the WebSocket frames and REST DTOs. The table column names and order are in [dto.go](dto.go). JSON names are camel case. Timestamps are Unix seconds, sizes are bytes, rates are bytes per second, and ratios are numbers such as `2.41`. Counts, bytes, sequences, and timestamps sent as numbers must be safe JS integers. An unavailable numeric value is `null`.
+
+## WebSocket `/api/live`
+
+Send one UTF-8 JSON object per text message. Negotiate permessage-deflate. The production endpoint requires the session cookie and a matching Origin. The development fake is loopback-only and checks the request origin.
+
+| Direction | Frame | Example or shape |
+|---|---|---|
+| S → C | `hello` | `{"t":"hello","version":0,"serverVersion":"dev","epoch":"e1","daemon":{"version":"0.15.7","libtorrent":"0.15.7","rpc":"json"},"columns":["hash","name","down"],"user":{"name":"demo","role":"admin"}}` |
+| S → C | `snapshot` | `{"t":"snapshot","epoch":"e1","seq":10,"ids":[7],"cols":[["0000000000000000000000000000000000000007"],["debian.iso"],[10000]],"dict":{"labels":["","iso"],"trackers":[""],"directories":["/mnt/data"],"messages":[""]}}` |
+| S → C | `delta` | `{"t":"delta","seq":11,"added":{"ids":[],"cols":[[],[],[]]},"removed":[],"changed":[[7,2,12000]],"dict":{"labels":[],"trackers":[],"directories":[],"messages":[]}}` |
+| S → C | `global` | `{"t":"global","point":{"ts":1795500000,"down":12000,"up":9000},"data":{"down":12000,"up":9000,"downLimit":0,"upLimit":0,"altLimits":false,"downloaded":123456,"uploaded":456789,"dhtNodes":1204,"port":51413,"uptime":null,"connected":true,"queueLease":null}}` |
+| S → C | `history` | `{"t":"history","points":[{"ts":1795500000,"down":12000,"up":9000}]}` |
+| S → C | `detail` | `{"t":"detail","hash":"0000000000000000000000000000000000000007","tab":"files","data":[{"path":"debian.iso","size":100000,"done":50000,"priority":"normal"}]}` |
+| S → C | `event` | `{"t":"event","ts":1795500000,"level":"warn","message":"Tracker timed out"}` |
+| S → C | `resync` | `{"t":"resync","epoch":"e1"}` |
+| C → S | `sub` | `{"t":"sub","torrents":true,"global":true,"history":true}` |
+| C → S | `focus` | `{"t":"focus","hash":null,"tab":"peers"}` |
+| C → S | `visible` | `{"t":"visible","ids":[7,9]}` |
+| C → S | `visibility` | `{"t":"visibility","hidden":false}` |
+
+The abbreviated column list in the examples shows the encoding. A real `hello` sends the full ordered list. It is followed by an initial snapshot under the same epoch. By default the client receives torrent updates and global points. A `sub` replaces these subscriptions. History is a one-time snapshot of up to 3,600 ascending points; subsequent points arrive in `global`.
+
+Rows use parallel columns in `hello` order, each with exactly one entry per id. IDs are u32s stable for a row's life in an epoch and can be reused after removal. Hashes and names are strings. Size, completed bytes, rates and added time are nonnegative numbers. Status is a canonical status string from the schema. Seeds, peers and ETA are nullable. Labels, trackers, directories, and messages are zero-based indices into their corresponding string dictionaries. `dict` on a snapshot replaces all dictionaries and on a delta appends entries before any rows are applied. Index and sequence constraints span fields and are verified by the client.
+
+Each `changed` run is `[id, columnIndex, value, ...]` with one or more column/value pairs. Within a delta, process dictionary additions, removals, new rows, then change runs. There is at most one delta per second per client. Deltas advance the sequence by one. A detected gap requires a new snapshot; the client can reconnect if a fresh snapshot has not arrived. `resync` announces an imminent replacement snapshot. Clear decoded rows on resync or epoch change and restore selection by hash.
+
+A hidden connection can stop receiving deltas. On return the server may send the missing consecutive deltas or a replacement snapshot. The server treats `visible` ids as polling hints and caps their number at 200. `focus` with a null hash clears detail delivery. The `detail` payload maps `files`, `peers`, `trackers`, `transfer`, and `pieces` to the same DTO as the corresponding HTTP GET. Pieces use an MSB-first bitfield and one hex byte per availability entry.
+
+## REST `/api/v1`
+
+Use JSON unless otherwise specified. In production the session cookie identifies the user and authenticated mutations check Origin and `X-CSRF-Token`. Login checks Origin. Session logout clears the cookie. Errors use `ErrorResponse`, for example `{"error":"invalid request"}`. The aggregate result of a valid batch uses HTTP 200 and includes successful and failed hashes separately.
+
+| Method and path | Request | Response |
+|---|---|---|
+| POST `/session` | `Login`, e.g. `{"username":"demo","password":"example"}` | `Session`, e.g. `{"user":{"name":"demo","role":"admin"},"csrfToken":"token"}` |
+| GET `/session` | — | `Session` |
+| DELETE `/session` | — | `OK`, e.g. `{"ok":true}` |
+| POST `/torrents` | `AddLinks`, e.g. `{"uris":["https://example.invalid/a.torrent"],"options":{"start":true}}`, or multipart with repeated `files` and JSON `options` | `AddResult`, e.g. `{"accepted":["https://example.invalid/a.torrent"],"failed":[]}` |
+| POST `/torrents/actions` | `ActionRequest`, e.g. `{"action":"start","selector":{"filter":{"status":"stopped"},"except":[]}}` | `BatchResult` |
+| POST `/torrents/remove` | `RemoveRequest`, e.g. `{"hashes":["0000000000000000000000000000000000000007"],"withData":false}` | `BatchResult` |
+| POST `/torrents/move` | `MoveRequest`, e.g. `{"selector":{"filter":{"label":"iso"},"except":[]},"directory":"/mnt/data/iso"}` | `BatchResult` |
+| GET `/torrents/{hash}/files` | — | `Files`, e.g. `[{"path":"debian.iso","size":100000,"done":50000,"priority":"normal"}]` |
+| GET `/torrents/{hash}/peers` | — | `Peers`, e.g. `[{"address":"192.0.2.1","port":51413,"client":"rTorrent","have":0.5,"down":12000,"up":9000,"flags":"E"}]` |
+| GET `/torrents/{hash}/trackers` | — | `Trackers`, e.g. `[{"url":"https://tracker.invalid/announce","enabled":true,"seeds":40,"peers":12,"nextAnnounce":null,"failures":0}]` |
+| GET `/torrents/{hash}/transfer` | — | `Transfer`, e.g. `{"size":100000,"done":50000,"downloaded":50000,"uploaded":25000,"down":12000,"up":9000,"ratio":0.5,"eta":4,"directory":"/mnt/data","private":false}` |
+| GET `/torrents/{hash}/pieces` | — | `Pieces`, e.g. `{"count":4,"have":"c0","availability":"01020200"}` |
+| GET `/torrents/{hash}/magnet` | — | `Magnet`, e.g. `{"uri":"magnet:?xt=urn:btih:0000000000000000000000000000000000000007"}` |
+| POST `/torrents/{hash}/files/priority` | `FilePriority`, e.g. `{"indexes":[0],"priority":"high"}` | `OK` |
+| POST `/torrents/{hash}/trackers` | `TrackerMutation`, e.g. `{"action":"enable","index":0}` or `{"action":"add","url":"https://tracker.invalid/announce","group":0}` | `OK` |
+| GET, PATCH `/settings` | For PATCH, `Settings` with only changed keys, e.g. `{"values":{"protocol.pex":true}}` | `Settings` |
+| GET `/settings/rc-snippet` | — | `RCSnippet`, e.g. `{"text":"protocol.pex.set = yes\n"}` |
+| GET `/stats` | — | `Stats`, e.g. `{"volumes":[{"path":"/mnt/data","total":8000000,"free":4900000}],"labels":[{"label":"iso","bytes":100000}]}` |
+| GET `/fs/complete?path=` | URL-encoded path prefix | `CompletePath`, e.g. `{"paths":["/mnt/data/iso"]}` |
+| GET, PATCH `/prefs` | For PATCH, changed `Preferences` fields, e.g. `{"sort":"down","descending":true}` | `Preferences` |
+
+`Targets` is exactly one nonempty `hashes` array or a `selector`, with duplicates disallowed. Empty filters select all locally visible records and `except` subtracts hashes. `set_label` requires `label`, `set_priority` requires `priority` in 0–3, and `queue_move` requires `queuePosition`. A partial result looks like `{"ok":[],"failed":[{"hash":"0000000000000000000000000000000000000007","fault":"torrent disappeared"}]}`. The production server treats unsupported add options as input errors.
+
+`/healthz` returns `ok` and `/metrics` uses the Prometheus text format. These routes sit outside `/api/v1`.
+
+## Working with the contract
+
+Run `pnpm -C web/ui gen:protocol` after changing the schema and `go test ./protocol` from `web` to validate the Go wire shapes. The fake server returns canned responses. Run `go run ./cmd/fakelive --torrents 10000 --churn 2500` from `web`. To inspect a full snapshot with the CLI, use `websocat -B 16777216 ws://127.0.0.1:8090/api/live`. To use it from Vite, set `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090`.

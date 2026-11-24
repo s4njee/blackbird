@@ -1,0 +1,1690 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rstorrent.invalid/protocol/v0/schema.json",
+  "title": "LiveFrame",
+  "description": "Live protocol v0 and REST DTOs. See protocol.md for transport and ordering rules.",
+  "oneOf": [
+    {
+      "$ref": "#/definitions/ServerFrame"
+    },
+    {
+      "$ref": "#/definitions/ClientFrame"
+    }
+  ],
+  "definitions": {
+    "Hash": {
+      "type": "string",
+      "pattern": "^[0-9A-F]{40}$"
+    },
+    "Status": {
+      "type": "string",
+      "enum": [
+        "Checking",
+        "Errored",
+        "Queued",
+        "Paused",
+        "Downloading",
+        "Stalled",
+        "Seeding",
+        "Completed",
+        "Fetching metadata"
+      ]
+    },
+    "DetailTab": {
+      "type": "string",
+      "enum": [
+        "files",
+        "peers",
+        "trackers",
+        "transfer",
+        "pieces"
+      ]
+    },
+    "User": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "role"
+      ]
+    },
+    "Daemon": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "libtorrent": {
+          "type": "string"
+        },
+        "rpc": {
+          "type": "string",
+          "enum": [
+            "xml",
+            "json"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "libtorrent",
+        "rpc"
+      ]
+    },
+    "ColumnName": {
+      "type": "string",
+      "enum": [
+        "hash",
+        "name",
+        "size",
+        "completed",
+        "status",
+        "seeds",
+        "peers",
+        "down",
+        "up",
+        "eta",
+        "ratio",
+        "label",
+        "added",
+        "tracker",
+        "directory",
+        "message"
+      ]
+    },
+    "Cell": {
+      "anyOf": [
+        {
+          "type": [
+            "boolean",
+            "number",
+            "string"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Rows": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        },
+        "cols": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/Cell"
+            }
+          }
+        }
+      },
+      "required": [
+        "ids",
+        "cols"
+      ]
+    },
+    "Dictionary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "trackers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "directories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "labels",
+        "trackers",
+        "directories",
+        "messages"
+      ]
+    },
+    "GlobalData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "down": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "up": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "downLimit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "upLimit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "altLimits": {
+          "type": "boolean"
+        },
+        "downloaded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "uploaded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "dhtNodes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "port": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "uptime": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "queueLease": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "down",
+        "up",
+        "downLimit",
+        "upLimit",
+        "altLimits",
+        "downloaded",
+        "uploaded",
+        "dhtNodes",
+        "port",
+        "uptime",
+        "connected",
+        "queueLease"
+      ]
+    },
+    "HistoryPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "down": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "up": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "ts",
+        "down",
+        "up"
+      ]
+    },
+    "Level": {
+      "type": "string",
+      "enum": [
+        "info",
+        "warn",
+        "error"
+      ]
+    },
+    "File": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "done": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "skip",
+            "normal",
+            "high"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "size",
+        "done",
+        "priority"
+      ]
+    },
+    "Peer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "client": {
+          "type": "string"
+        },
+        "have": {
+          "type": "number"
+        },
+        "down": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "up": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "flags": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "port",
+        "client",
+        "have",
+        "down",
+        "up",
+        "flags"
+      ]
+    },
+    "Tracker": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "seeds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "peers": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nextAnnounce": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "url",
+        "enabled",
+        "seeds",
+        "peers",
+        "nextAnnounce",
+        "failures"
+      ]
+    },
+    "Transfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "done": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "downloaded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "uploaded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "down": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "up": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ratio": {
+          "type": "number"
+        },
+        "eta": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "directory": {
+          "type": "string"
+        },
+        "private": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "size",
+        "done",
+        "downloaded",
+        "uploaded",
+        "down",
+        "up",
+        "ratio",
+        "eta",
+        "directory",
+        "private"
+      ]
+    },
+    "Pieces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "have": {
+          "type": "string"
+        },
+        "availability": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "count",
+        "have",
+        "availability"
+      ]
+    },
+    "Hello": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "hello"
+        },
+        "version": {
+          "const": 0
+        },
+        "serverVersion": {
+          "type": "string"
+        },
+        "epoch": {
+          "type": "string"
+        },
+        "daemon": {
+          "$ref": "#/definitions/Daemon"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ColumnName"
+          }
+        },
+        "user": {
+          "$ref": "#/definitions/User"
+        }
+      },
+      "required": [
+        "t",
+        "version",
+        "serverVersion",
+        "epoch",
+        "daemon",
+        "columns",
+        "user"
+      ]
+    },
+    "Snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "snapshot"
+        },
+        "epoch": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        },
+        "cols": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/Cell"
+            }
+          }
+        },
+        "dict": {
+          "$ref": "#/definitions/Dictionary"
+        }
+      },
+      "required": [
+        "t",
+        "epoch",
+        "seq",
+        "ids",
+        "cols",
+        "dict"
+      ]
+    },
+    "Delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "delta"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "added": {
+          "$ref": "#/definitions/Rows"
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/Cell"
+            },
+            "minItems": 3
+          }
+        },
+        "dict": {
+          "$ref": "#/definitions/Dictionary"
+        }
+      },
+      "required": [
+        "t",
+        "seq",
+        "added",
+        "removed",
+        "changed",
+        "dict"
+      ]
+    },
+    "Global": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "global"
+        },
+        "point": {
+          "$ref": "#/definitions/HistoryPoint"
+        },
+        "data": {
+          "$ref": "#/definitions/GlobalData"
+        }
+      },
+      "required": [
+        "t",
+        "point",
+        "data"
+      ]
+    },
+    "History": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "history"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HistoryPoint"
+          },
+          "maxItems": 3600
+        }
+      },
+      "required": [
+        "t",
+        "points"
+      ]
+    },
+    "Event": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "event"
+        },
+        "ts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "level": {
+          "$ref": "#/definitions/Level"
+        },
+        "hash": {
+          "$ref": "#/definitions/Hash"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "t",
+        "ts",
+        "level",
+        "message"
+      ]
+    },
+    "Resync": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "resync"
+        },
+        "epoch": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "t",
+        "epoch"
+      ]
+    },
+    "Sub": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "sub"
+        },
+        "torrents": {
+          "type": "boolean"
+        },
+        "history": {
+          "type": "boolean"
+        },
+        "global": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "t",
+        "torrents",
+        "global",
+        "history"
+      ]
+    },
+    "Focus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "focus"
+        },
+        "hash": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tab": {
+          "$ref": "#/definitions/DetailTab"
+        }
+      },
+      "required": [
+        "t",
+        "hash",
+        "tab"
+      ]
+    },
+    "Visible": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "visible"
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "maxItems": 200,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "t",
+        "ids"
+      ]
+    },
+    "Visibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "visibility"
+        },
+        "hidden": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "t",
+        "hidden"
+      ]
+    },
+    "Filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "search": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "all",
+            "downloading",
+            "seeding",
+            "stopped",
+            "checking",
+            "errored"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "tracker": {
+          "type": "string"
+        }
+      },
+      "required": []
+    },
+    "Selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "filter": {
+          "$ref": "#/definitions/Filter"
+        },
+        "except": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Hash"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "filter",
+        "except"
+      ]
+    },
+    "Failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hash": {
+          "$ref": "#/definitions/Hash"
+        },
+        "fault": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hash",
+        "fault"
+      ]
+    },
+    "BatchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Hash"
+          }
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Failure"
+          }
+        }
+      },
+      "required": [
+        "ok",
+        "failed"
+      ]
+    },
+    "ErrorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "error"
+      ]
+    },
+    "AddOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "directory": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "start": {
+          "type": "boolean"
+        },
+        "skipHashCheck": {
+          "type": "boolean"
+        },
+        "sequential": {
+          "type": "boolean"
+        }
+      },
+      "required": []
+    },
+    "AddResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "fault": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "fault"
+            ]
+          }
+        }
+      },
+      "required": [
+        "accepted",
+        "failed"
+      ]
+    },
+    "Login": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "username": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "username",
+        "password"
+      ]
+    },
+    "Session": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "user": {
+          "$ref": "#/definitions/User"
+        },
+        "csrfToken": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "user",
+        "csrfToken"
+      ]
+    },
+    "FilePriority": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indexes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "skip",
+            "normal",
+            "high"
+          ]
+        }
+      },
+      "required": [
+        "indexes",
+        "priority"
+      ]
+    },
+    "Magnet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri"
+      ]
+    },
+    "SettingValue": {
+      "type": [
+        "boolean",
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "Settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/SettingValue"
+          }
+        }
+      },
+      "required": [
+        "values"
+      ]
+    },
+    "RCSnippet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "Volume": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "free": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "path",
+        "total",
+        "free"
+      ]
+    },
+    "LabelUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "label",
+        "bytes"
+      ]
+    },
+    "Stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "volumes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Volume"
+          }
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/LabelUsage"
+          }
+        }
+      },
+      "required": [
+        "volumes",
+        "labels"
+      ]
+    },
+    "CompletePath": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "paths"
+      ]
+    },
+    "Preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "accent": {
+          "type": "string"
+        },
+        "sort": {
+          "type": "string"
+        },
+        "descending": {
+          "type": "boolean"
+        },
+        "sidebar": {
+          "type": "boolean"
+        },
+        "detailHeight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": []
+    },
+    "OK": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
+      ]
+    },
+    "Files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/File"
+      }
+    },
+    "Peers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Peer"
+      }
+    },
+    "Trackers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Tracker"
+      }
+    },
+    "Detail": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "detail"
+            },
+            "hash": {
+              "$ref": "#/definitions/Hash"
+            },
+            "tab": {
+              "const": "files"
+            },
+            "data": {
+              "$ref": "#/definitions/Files"
+            }
+          },
+          "required": [
+            "t",
+            "hash",
+            "tab",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "detail"
+            },
+            "hash": {
+              "$ref": "#/definitions/Hash"
+            },
+            "tab": {
+              "const": "peers"
+            },
+            "data": {
+              "$ref": "#/definitions/Peers"
+            }
+          },
+          "required": [
+            "t",
+            "hash",
+            "tab",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "detail"
+            },
+            "hash": {
+              "$ref": "#/definitions/Hash"
+            },
+            "tab": {
+              "const": "trackers"
+            },
+            "data": {
+              "$ref": "#/definitions/Trackers"
+            }
+          },
+          "required": [
+            "t",
+            "hash",
+            "tab",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "detail"
+            },
+            "hash": {
+              "$ref": "#/definitions/Hash"
+            },
+            "tab": {
+              "const": "transfer"
+            },
+            "data": {
+              "$ref": "#/definitions/Transfer"
+            }
+          },
+          "required": [
+            "t",
+            "hash",
+            "tab",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "detail"
+            },
+            "hash": {
+              "$ref": "#/definitions/Hash"
+            },
+            "tab": {
+              "const": "pieces"
+            },
+            "data": {
+              "$ref": "#/definitions/Pieces"
+            }
+          },
+          "required": [
+            "t",
+            "hash",
+            "tab",
+            "data"
+          ]
+        }
+      ]
+    },
+    "Targets": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hashes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Hash"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "hashes"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "selector": {
+              "$ref": "#/definitions/Selector"
+            }
+          },
+          "required": [
+            "selector"
+          ]
+        }
+      ]
+    },
+    "ActionRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hashes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Hash"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "start",
+                "pause",
+                "stop",
+                "recheck",
+                "reannounce",
+                "set_label",
+                "set_priority",
+                "queue_move",
+                "force_start"
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "priority": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "queuePosition": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          },
+          "required": [
+            "hashes",
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "selector": {
+              "$ref": "#/definitions/Selector"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "start",
+                "pause",
+                "stop",
+                "recheck",
+                "reannounce",
+                "set_label",
+                "set_priority",
+                "queue_move",
+                "force_start"
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "priority": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "queuePosition": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          },
+          "required": [
+            "selector",
+            "action"
+          ]
+        }
+      ]
+    },
+    "MoveRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hashes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Hash"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "directory": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hashes",
+            "directory"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "selector": {
+              "$ref": "#/definitions/Selector"
+            },
+            "directory": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "selector",
+            "directory"
+          ]
+        }
+      ]
+    },
+    "RemoveRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hashes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Hash"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "withData": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "hashes",
+            "withData"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "selector": {
+              "$ref": "#/definitions/Selector"
+            },
+            "withData": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "selector",
+            "withData"
+          ]
+        }
+      ]
+    },
+    "AddLinks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uris": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "options": {
+          "$ref": "#/definitions/AddOptions"
+        }
+      },
+      "required": [
+        "uris",
+        "options"
+      ]
+    },
+    "TrackerMutation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "add"
+            },
+            "url": {
+              "type": "string"
+            },
+            "group": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          },
+          "required": [
+            "action",
+            "url",
+            "group"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "enable",
+                "disable"
+              ]
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          },
+          "required": [
+            "action",
+            "index"
+          ]
+        }
+      ]
+    },
+    "ClientFrame": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/Sub"
+        },
+        {
+          "$ref": "#/definitions/Focus"
+        },
+        {
+          "$ref": "#/definitions/Visible"
+        },
+        {
+          "$ref": "#/definitions/Visibility"
+        }
+      ]
+    },
+    "ServerFrame": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/Hello"
+        },
+        {
+          "$ref": "#/definitions/Snapshot"
+        },
+        {
+          "$ref": "#/definitions/Delta"
+        },
+        {
+          "$ref": "#/definitions/Global"
+        },
+        {
+          "$ref": "#/definitions/History"
+        },
+        {
+          "$ref": "#/definitions/Detail"
+        },
+        {
+          "$ref": "#/definitions/Event"
+        },
+        {
+          "$ref": "#/definitions/Resync"
+        }
+      ]
+    }
+  }
+}

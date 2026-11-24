@@ -1,0 +1,3753 @@
+{
+  "cases": [
+    {
+      "id": "downloading_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "downloading_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "downloading_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "downloading_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "downloading_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "stalls_at_threshold_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 60,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Stalled",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "stalls_at_threshold_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 60,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Stalled",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "stalls_at_threshold_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 60,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Stalled",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "stalls_at_threshold_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 60,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Stalled",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "stalls_at_threshold_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 60,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Stalled",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "below_stall_threshold_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 59,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "below_stall_threshold_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 59,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "below_stall_threshold_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 59,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "below_stall_threshold_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 59,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "below_stall_threshold_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 59,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "fetching_metadata_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 0,
+        "tick_at_secs": 120,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Fetching metadata",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "fetching_metadata_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 0,
+        "tick_at_secs": 120,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Fetching metadata",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "fetching_metadata_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 0,
+        "tick_at_secs": 120,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Fetching metadata",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "fetching_metadata_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 0,
+        "tick_at_secs": 120,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Fetching metadata",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "fetching_metadata_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 0,
+        "tick_at_secs": 120,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Fetching metadata",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "seeding_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "seeding_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "seeding_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "seeding_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "seeding_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "checking_over_storage_error_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Checking",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "checking_over_storage_error_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Checking",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "checking_over_storage_error_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Checking",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "checking_over_storage_error_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Checking",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "checking_over_storage_error_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 2,
+            "message": "Storage failure",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Checking",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "storage_error_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Errored",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "storage_error_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Errored",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "storage_error_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Errored",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "storage_error_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Errored",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "storage_error_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Storage error: tracker metadata write failed",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Errored",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "tracker_message_no_peers_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "tracker_message_no_peers_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "tracker_message_no_peers_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Errored",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "tracker_message_no_peers_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "tracker_message_no_peers_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": " Tracker: timed out ",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "tracker_message_with_peers_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "tracker_message_with_peers_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "tracker_message_with_peers_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "tracker_message_with_peers_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "tracker_message_with_peers_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "Tracker timed out",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 3,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": 31,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "tracker_message_while_seeding_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "tracker_message_while_seeding_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "tracker_message_while_seeding_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "tracker_message_while_seeding_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "tracker_message_while_seeding_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": true,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "could not reach tracker",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Seeding",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "external_pause_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": true,
+        "status": "Paused",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "external_pause_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": true,
+        "status": "Paused",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "external_pause_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": true,
+        "status": "Paused",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "external_pause_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": true,
+        "status": "Paused",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "external_pause_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": true,
+        "status": "Paused",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "local_pause_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "local_pause_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "local_pause_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "local_pause_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "local_pause_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "1",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "stopped_incomplete_none",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "stopped_incomplete_disabled",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "stopped_incomplete_failing",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "stopped_incomplete_mixed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "stopped_incomplete_clamped",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Paused",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "stopped_finished_none",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Completed",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "stopped_finished_disabled",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Completed",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "stopped_finished_failing",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Completed",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "stopped_finished_mixed",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Completed",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "stopped_finished_clamped",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Completed",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "queued_complete_none",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Queued",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "queued_complete_disabled",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:22:4:3|malformed|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Queued",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "queued_complete_failing",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:4:3:4|1:8:2:1|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Queued",
+        "swarm_peers": 3,
+        "swarm_seeds": 8
+      }
+    },
+    {
+      "id": "queued_complete_mixed",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "0:999:999:5|1:12:5:2|1:10:15:0|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Queued",
+        "swarm_peers": 15,
+        "swarm_seeds": 12
+      }
+    },
+    {
+      "id": "queued_complete_clamped",
+      "input": {
+        "finished_at": 1700000000,
+        "samples": [
+          {
+            "active": false,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          },
+          {
+            "active": false,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "1",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": "1:-5:4294967296:-2|"
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Queued",
+        "swarm_peers": 4294967295,
+        "swarm_seeds": 0
+      }
+    },
+    {
+      "id": "finished_open_then_closed",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": true,
+            "completed_bytes": 10000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": false,
+            "at_secs": 2,
+            "complete": false,
+            "completed_bytes": 0,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": false,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 0
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 2,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": null,
+        "external_pause": false,
+        "status": "Completed",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "eta_uses_smoothed_rate_after_short_idle",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 500,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 0,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 10000,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": 76,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    },
+    {
+      "id": "eta_caps_at_u32_max",
+      "input": {
+        "finished_at": 0,
+        "samples": [
+          {
+            "active": true,
+            "at_secs": 0,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 4,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          },
+          {
+            "active": true,
+            "at_secs": 1,
+            "complete": false,
+            "completed_bytes": 2000,
+            "down_rate": 4,
+            "hashing": 0,
+            "message": "",
+            "open": true,
+            "paused_by_us": "",
+            "peers": 0,
+            "queued": "",
+            "seeds": 4,
+            "state": 1
+          }
+        ],
+        "size_bytes": 18014398509481984,
+        "tick_at_secs": 1,
+        "tracker_scrape": ""
+      },
+      "output": {
+        "eta_secs": 4294967295,
+        "external_pause": false,
+        "status": "Downloading",
+        "swarm_peers": null,
+        "swarm_seeds": null
+      }
+    }
+  ],
+  "config": {
+    "eta_alpha": 0.30000001192092896,
+    "stall_after_secs": 60
+  },
+  "version": 1
+}

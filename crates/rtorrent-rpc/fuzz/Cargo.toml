@@ -1,0 +1,50 @@
+[package]
+name = "rtorrent-rpc-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rtorrent-rpc = { path = ".." }
+
+# Not part of the main workspace (needs nightly).
+[workspace]
+
+[[bin]]
+name = "xmlrpc"
+path = "fuzz_targets/xmlrpc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rows"
+path = "fuzz_targets/rows.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "jsonrpc"
+path = "fuzz_targets/jsonrpc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scgi"
+path = "fuzz_targets/scgi.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "http"
+path = "fuzz_targets/http.rs"
+test = false
+doc = false
+bench = false

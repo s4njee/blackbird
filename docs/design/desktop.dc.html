@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rTorrent desktop client</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: #0b0c0d; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "IBM Plex Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: #f59e0b; text-decoration: none; }
+  a:hover { color: #f8c777; }
+  button { font: inherit; border: none; margin: 0; cursor: pointer; text-align: left; }
+  button:focus-visible { outline: 2px solid #f59e0b; outline-offset: 1px; }
+  input { font: inherit; }
+</style>
+</helmet>
+
+<section style="display:flex; flex-direction:column; gap:56px; padding:56px; background:#0b0c0d; color:#d6d9dd">
+
+  <div style="display:flex; flex-direction:column; gap:6px">
+    <div style="font-size:13px; letter-spacing:0.14em; text-transform:uppercase; color:#8b9199">Turn 2</div>
+    <div style="font-size:26px; font-weight:600; color:#e8eaed">rTorrent desktop client — native macOS window</div>
+    <div style="font-size:14px; color:#8b9199">Frames: <a href="#2a">2a</a> main window · <a href="#2b">2b</a> menu bar extra &amp; notification · <a href="#2c">2c</a> connect to server · <a href="#2d">2d</a> preferences</div>
+  </div>
+
+  <!-- ===== 2a MAIN WINDOW ===== -->
+  <div id="2a" data-screen-label="2a Main window" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:12px">
+      <span style="font-size:12px; font-weight:600; padding:3px 8px; border-radius:3px; background:#f59e0b; color:#0b0c0d">2a</span>
+      <span style="font-size:15px; font-weight:500; color:#e8eaed">Main window — source list, two-line rows, inspector (click rows, filters and inspector tabs)</span>
+    </div>
+
+    <div style="width:1440px; height:880px; border:1px solid #2e3237; border-radius:11px; overflow:hidden; background:#101214; display:flex; flex-direction:column; box-shadow:0 30px 80px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.06) inset">
+
+      <div style="flex:1; min-height:0; display:flex">
+
+        <!-- source list (full height, under traffic lights) -->
+        <div style="width:228px; flex:none; display:flex; flex-direction:column; background:#16191c; border-right:1px solid #24272b">
+          <div style="height:52px; flex:none; display:flex; align-items:center; gap:8px; padding:0 18px" aria-hidden="true">
+            <span style="width:12px; height:12px; border-radius:50%; background:#ff5f57"></span>
+            <span style="width:12px; height:12px; border-radius:50%; background:#febc2e"></span>
+            <span style="width:12px; height:12px; border-radius:50%; background:#28c840"></span>
+          </div>
+          <div style="flex:1; min-height:0; overflow:hidden; padding:0 10px; display:flex; flex-direction:column; gap:2px">
+            <div style="padding:4px 8px 4px; font-size:11px; font-weight:600; color:#8b9199">Servers</div>
+            <sc-for list="{{ servers }}" as="s" hint-placeholder-count="3">
+              <div style="height:28px; display:flex; align-items:center; gap:8px; padding:0 8px; border-radius:6px; background:{{ s.bg }}; font-size:13px; color:#d6d9dd">
+                <span aria-hidden="true" style="width:7px; height:7px; border-radius:50%; background:{{ s.dot }}; flex:none"></span>
+                <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">{{ s.name }}</span>
+                <span style="font-size:11px; color:#8b9199; font-variant-numeric:tabular-nums">{{ s.meta }}</span>
+              </div>
+            </sc-for>
+            <div style="height:12px"></div>
+            <div style="padding:4px 8px; font-size:11px; font-weight:600; color:#8b9199">Library</div>
+            <sc-for list="{{ filters }}" as="f" hint-placeholder-count="6">
+              <button type="button" onClick="{{ f.pick }}" style="height:28px; display:flex; align-items:center; gap:9px; padding:0 8px; border-radius:6px; background:{{ f.bg }}; color:{{ f.color }}; font-size:13px; width:100%">
+                <span aria-hidden="true" style="width:16px; text-align:center; font-size:12px; color:{{ f.iconColor }}">{{ f.icon }}</span>
+                <span style="flex:1">{{ f.label }}</span>
+                <span style="font-size:11px; color:{{ f.countColor }}; font-variant-numeric:tabular-nums">{{ f.count }}</span>
+              </button>
+            </sc-for>
+            <div style="height:12px"></div>
+            <div style="padding:4px 8px; font-size:11px; font-weight:600; color:#8b9199">Labels</div>
+            <sc-for list="{{ labels }}" as="l" hint-placeholder-count="5">
+              <div style="height:28px; display:flex; align-items:center; gap:9px; padding:0 8px; font-size:13px; color:#c3c8ce">
+                <span aria-hidden="true" style="width:16px; display:flex; justify-content:center"><span style="width:9px; height:9px; border-radius:50%; background:{{ l.color }}"></span></span>
+                <span style="flex:1">{{ l.label }}</span>
+                <span style="font-size:11px; color:#8b9199; font-variant-numeric:tabular-nums">{{ l.count }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="padding:12px 18px 14px; border-top:1px solid #24272b; display:flex; flex-direction:column; gap:6px">
+            <div style="display:flex; justify-content:space-between; font-size:11px; color:#8b9199; font-variant-numeric:tabular-nums"><span>/mnt/data</span><span>4.9 TB free</span></div>
+            <div style="height:4px; border-radius:2px; background:#24282c; overflow:hidden"><div style="width:39%; height:100%; background:{{ accent }}"></div></div>
+          </div>
+        </div>
+
+        <!-- content column -->
+        <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+
+          <!-- unified toolbar -->
+          <div style="height:52px; flex:none; display:flex; align-items:center; gap:10px; padding:0 14px 0 16px; background:#131619; border-bottom:1px solid #24272b">
+            <div style="display:flex; flex-direction:column; gap:1px; min-width:0; margin-right:6px">
+              <span style="font-size:13.5px; font-weight:600; color:#e8eaed">{{ filterTitle }}</span>
+              <span style="font-size:11px; color:#8b9199">seedbox.local · 412 torrents</span>
+            </div>
+            <div style="flex:1"></div>
+            <div style="display:flex; align-items:center; gap:2px; padding:2px; border-radius:7px; background:#1b1f23; border:1px solid #2a2e33">
+              <button type="button" aria-label="Add torrent" style="width:34px; height:26px; border-radius:5px; background:transparent; color:#d6d9dd; font-size:16px; text-align:center">＋</button>
+              <button type="button" aria-label="Resume" style="width:34px; height:26px; border-radius:5px; background:transparent; color:#d6d9dd; font-size:11px; text-align:center">▶</button>
+              <button type="button" aria-label="Pause" style="width:34px; height:26px; border-radius:5px; background:transparent; color:#d6d9dd; font-size:11px; text-align:center">❙❙</button>
+              <button type="button" aria-label="Remove" style="width:34px; height:26px; border-radius:5px; background:transparent; color:#d6d9dd; font-size:13px; text-align:center">⌫</button>
+            </div>
+            <button type="button" aria-label="Alternative speed limits" style="height:30px; display:flex; align-items:center; gap:6px; padding:0 10px; border-radius:7px; background:#1b1f23; border:1px solid #2a2e33; color:#c3c8ce; font-size:12px">
+              <span aria-hidden="true">🐢</span> Limits off
+            </button>
+            <div style="height:30px; display:flex; align-items:center; gap:12px; padding:0 12px; border-radius:7px; background:#0e1012; border:1px solid #24272b; font-size:12px; font-variant-numeric:tabular-nums">
+              <span><span style="color:{{ accent }}">▼</span> 41.2 <span style="color:#8b9199">MB/s</span></span>
+              <span><span style="color:#22d3ee">▲</span> 12.8 <span style="color:#8b9199">MB/s</span></span>
+            </div>
+            <label style="height:30px; width:200px; display:flex; align-items:center; gap:6px; padding:0 10px; border-radius:7px; background:#1b1f23; border:1px solid #2a2e33">
+              <span aria-hidden="true" style="color:#8b9199; font-size:13px">⌕</span>
+              <input type="search" placeholder="Search" aria-label="Search torrents" style="flex:1; min-width:0; background:transparent; border:none; outline:none; color:#e8eaed; font-size:12.5px">
+            </label>
+            <button type="button" onClick="{{ toggleInspector }}" aria-label="Toggle inspector" style="width:34px; height:30px; border-radius:7px; background:{{ inspectorBtnBg }}; border:1px solid #2a2e33; color:#d6d9dd; font-size:13px; text-align:center">ⓘ</button>
+          </div>
+
+          <div style="flex:1; min-height:0; display:flex">
+
+            <!-- torrent list -->
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column">
+              <div style="height:24px; flex:none; display:flex; align-items:center; gap:8px; padding:0 14px; border-bottom:1px solid #24272b; font-size:11px; color:#8b9199; background:#111316; font-variant-numeric:tabular-nums">
+                <span style="width:10px; flex:none"></span>
+                <span style="flex:1; min-width:0">Name ⌄</span>
+                <span style="width:58px; flex:none; text-align:right">Size</span>
+                <span style="width:96px; flex:none">Done</span>
+                <span style="width:70px; flex:none; text-align:right">Down</span>
+                <span style="width:70px; flex:none; text-align:right">Up</span>
+                <span style="width:58px; flex:none; text-align:right">ETA</span>
+                <span style="width:44px; flex:none; text-align:right">Ratio</span>
+                <span style="width:60px; flex:none; padding-left:6px">Label</span>
+              </div>
+              <div style="flex:1; min-height:0; overflow:hidden">
+                <sc-for list="{{ torrents }}" as="t" hint-placeholder-count="30">
+                  <button type="button" onClick="{{ t.pick }}" title="{{ t.status }}" style="width:100%; height:26px; display:flex; align-items:center; gap:8px; padding:0 14px; background:{{ t.rowBg }}; box-shadow:{{ t.ring }}; color:inherit; font-size:12px; font-variant-numeric:tabular-nums">
+                    <span aria-hidden="true" style="width:10px; flex:none; display:flex; justify-content:center"><span style="width:7px; height:7px; border-radius:50%; background:{{ t.stateColor }}; display:block"></span></span>
+                    <span style="flex:1; min-width:0; color:{{ t.nameColor }}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">{{ t.name }}</span>
+                    <span style="width:58px; flex:none; text-align:right; color:#9aa0a7">{{ t.size }}</span>
+                    <span style="width:96px; flex:none; display:flex; align-items:center; gap:6px">
+                      <span style="flex:1; height:4px; border-radius:2px; background:#23272b; overflow:hidden; display:block"><span style="display:block; height:100%; width:{{ t.pct }}%; background:{{ t.barColor }}"></span></span>
+                      <span style="width:38px; text-align:right; font-size:11px; color:{{ t.pctColor }}">{{ t.pctShort }}</span>
+                    </span>
+                    <span style="width:70px; flex:none; text-align:right; color:{{ t.dlColor }}">{{ t.down }}</span>
+                    <span style="width:70px; flex:none; text-align:right; color:{{ t.ulColor }}">{{ t.up }}</span>
+                    <span style="width:58px; flex:none; text-align:right; color:{{ t.etaColor }}">{{ t.etaShort }}</span>
+                    <span style="width:44px; flex:none; text-align:right; color:#9aa0a7">{{ t.ratio }}</span>
+                    <span style="width:60px; flex:none; padding-left:6px; display:flex">
+                      <span style="display:inline-flex; align-items:center; height:16px; padding:0 6px; border-radius:8px; font-size:10.5px; color:{{ t.labelColor }}; background:{{ t.labelBg }}">{{ t.label }}</span>
+                    </span>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+
+            <!-- inspector -->
+            <sc-if value="{{ showInspector }}" hint-placeholder-val="{{ true }}">
+              <div style="width:340px; flex:none; border-left:1px solid #24272b; background:#121417; display:flex; flex-direction:column">
+                <div style="padding:16px 16px 12px; display:flex; flex-direction:column; gap:10px; border-bottom:1px solid #24272b">
+                  <div style="display:flex; gap:12px; align-items:flex-start">
+                    <div aria-hidden="true" style="width:40px; height:40px; flex:none; border-radius:9px; background:#1e2226; border:1px solid #2c3035; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:600; color:{{ selLabelColor }}">{{ selKind }}</div>
+                    <div style="min-width:0; display:flex; flex-direction:column; gap:3px">
+                      <span style="font-size:13.5px; font-weight:600; color:#e8eaed; word-break:break-all; line-height:1.3">{{ sel.name }}</span>
+                      <span style="font-size:11.5px; color:#8b9199">{{ sel.size }} · {{ sel.status }}</span>
+                    </div>
+                  </div>
+                  <div style="display:flex; padding:2px; border-radius:7px; background:#1b1f23; border:1px solid #2a2e33">
+                    <sc-for list="{{ tabs }}" as="tab" hint-placeholder-count="4">
+                      <button type="button" onClick="{{ tab.pick }}" style="flex:1; height:24px; border-radius:5px; background:{{ tab.bg }}; color:{{ tab.color }}; font-size:12px; text-align:center; box-shadow:{{ tab.shadow }}">{{ tab.label }}</button>
+                    </sc-for>
+                  </div>
+                </div>
+
+                <div style="flex:1; min-height:0; overflow:hidden; padding:14px 16px; display:flex; flex-direction:column; gap:14px">
+                  <sc-if value="{{ tabGeneral }}" hint-placeholder-val="{{ true }}">
+                    <div style="display:flex; flex-direction:column; gap:6px">
+                      <div style="display:flex; justify-content:space-between; font-size:11.5px; font-variant-numeric:tabular-nums"><span style="color:#c3c8ce">{{ sel.pctLabel }} complete</span><span style="color:#8b9199">{{ sel.eta }}</span></div>
+                      <div style="height:6px; border-radius:3px; background:#23272b; overflow:hidden"><div style="height:100%; width:{{ sel.pct }}%; background:{{ sel.barColor }}"></div></div>
+                    </div>
+                    <div aria-hidden="true" style="display:grid; grid-template-columns:repeat(48, minmax(0, 1fr)); gap:1px">
+                      <sc-for list="{{ pieces }}" as="p" hint-placeholder-count="192">
+                        <span style="height:6px; background:{{ p }}; display:block"></span>
+                      </sc-for>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:8px">
+                      <sc-for list="{{ facts }}" as="d" hint-placeholder-count="10">
+                        <div style="display:flex; justify-content:space-between; gap:12px; font-size:12px">
+                          <span style="color:#8b9199">{{ d.k }}</span>
+                          <span style="color:{{ d.color }}; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right">{{ d.v }}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+
+                  <sc-if value="{{ tabFiles }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex; flex-direction:column">
+                      <sc-for list="{{ files }}" as="f" hint-placeholder-count="10">
+                        <div style="height:30px; display:flex; align-items:center; gap:8px; border-bottom:1px solid #1a1d20; font-size:12px">
+                          <span aria-hidden="true" style="width:14px; height:14px; flex:none; margin-left:{{ f.indent }}px; border-radius:3px; border:1px solid {{ f.boxBorder }}; background:{{ f.boxFill }}; color:#0b0c0d; font-size:9px; display:flex; align-items:center; justify-content:center">{{ f.check }}</span>
+                          <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:{{ f.nameColor }}">{{ f.name }}</span>
+                          <span style="color:#8b9199; font-variant-numeric:tabular-nums">{{ f.size }}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+
+                  <sc-if value="{{ tabPeers }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex; flex-direction:column">
+                      <sc-for list="{{ peers }}" as="p" hint-placeholder-count="10">
+                        <div style="padding:7px 0; display:flex; flex-direction:column; gap:3px; border-bottom:1px solid #1a1d20">
+                          <div style="display:flex; justify-content:space-between; font-size:12px; font-variant-numeric:tabular-nums">
+                            <span style="color:#d6d9dd">{{ p.ip }}</span>
+                            <span style="color:{{ p.dlColor }}">{{ p.down }}</span>
+                          </div>
+                          <div style="display:flex; justify-content:space-between; font-size:11px; color:#8b9199"><span>{{ p.client }}</span><span>{{ p.pct }}% · {{ p.flags }}</span></div>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+
+                  <sc-if value="{{ tabTrackers }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:flex; flex-direction:column; gap:10px">
+                      <sc-for list="{{ trackers }}" as="tr" hint-placeholder-count="5">
+                        <div style="padding:10px; border-radius:7px; background:#16191c; border:1px solid #24272b; display:flex; flex-direction:column; gap:4px">
+                          <div style="display:flex; align-items:center; gap:7px">
+                            <span aria-hidden="true" style="width:7px; height:7px; border-radius:50%; background:{{ tr.dot }}; flex:none"></span>
+                            <span style="font-size:12px; color:#d6d9dd; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">{{ tr.url }}</span>
+                          </div>
+                          <div style="display:flex; justify-content:space-between; font-size:11px; color:#8b9199; padding-left:14px"><span style="color:{{ tr.statusColor }}">{{ tr.status }}</span><span>{{ tr.seeds }} · {{ tr.next }}</span></div>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+
+          <!-- status bar -->
+          <div style="height:28px; flex:none; display:flex; align-items:center; gap:18px; padding:0 16px; background:#131619; border-top:1px solid #24272b; font-size:11px; color:#8b9199; font-variant-numeric:tabular-nums">
+            <span style="display:flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:6px; height:6px; border-radius:50%; background:#3fb950"></span>Connected · SCGI over SSH · 18 ms</span>
+            <span>30 of 412 shown</span>
+            <div style="flex:1"></div>
+            <span>DHT 1,204 nodes</span>
+            <span>Port 51413 open</span>
+            <span>Ratio 2.41</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 2b MENU BAR EXTRA ===== -->
+  <div id="2b" data-screen-label="2b Menu bar extra" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:12px">
+      <span style="font-size:12px; font-weight:600; padding:3px 8px; border-radius:3px; background:#f59e0b; color:#0b0c0d">2b</span>
+      <span style="font-size:15px; font-weight:500; color:#e8eaed">Menu bar extra, popover and completion notification</span>
+    </div>
+
+    <div style="width:1440px; height:560px; border-radius:11px; overflow:hidden; position:relative; background:linear-gradient(160deg, #1d2430 0%, #141820 55%, #241b14 100%); border:1px solid #2e3237">
+      <!-- macOS menu bar -->
+      <div style="height:28px; display:flex; align-items:center; gap:20px; padding:0 16px; background:rgba(22,24,28,0.82); border-bottom:1px solid rgba(255,255,255,0.06); font-size:13px; color:#e8eaed">
+        <span aria-hidden="true" style="width:12px; height:12px; border-radius:3px; background:#e8eaed; display:block"></span>
+        <span style="font-weight:600">rTorrent</span>
+        <span>File</span><span>Edit</span><span>View</span><span>Torrent</span><span>Server</span><span>Window</span><span>Help</span>
+        <div style="flex:1"></div>
+        <span style="height:22px; display:flex; align-items:center; gap:8px; padding:0 8px; border-radius:5px; background:rgba(255,255,255,0.16); font-size:11.5px; font-variant-numeric:tabular-nums">
+          <span aria-hidden="true" style="width:11px; height:11px; border:1.6px solid {{ accent }}; border-radius:2px"></span>
+          <span style="display:flex; flex-direction:column; line-height:1; font-size:9.5px; gap:1px"><span>▼ 41.2 MB/s</span><span>▲ 12.8 MB/s</span></span>
+        </span>
+        <span aria-hidden="true" style="font-size:12px">◠</span>
+        <span style="font-variant-numeric:tabular-nums">Mon 23 Nov 9:41</span>
+      </div>
+
+      <!-- popover -->
+      <div style="position:absolute; top:36px; right:150px; width:360px; border-radius:12px; background:rgba(28,31,35,0.97); border:1px solid #363a40; box-shadow:0 24px 60px rgba(0,0,0,0.55); overflow:hidden">
+        <div style="padding:14px 14px 10px; display:flex; flex-direction:column; gap:10px">
+          <div style="display:flex; align-items:center; justify-content:space-between">
+            <span style="font-size:13px; font-weight:600; color:#e8eaed">seedbox.local</span>
+            <span style="font-size:11px; color:#8b9199; display:flex; align-items:center; gap:6px"><span aria-hidden="true" style="width:6px; height:6px; border-radius:50%; background:#3fb950"></span>Connected</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px">
+            <div style="padding:9px 10px; border-radius:8px; background:#15181b; display:flex; flex-direction:column; gap:2px">
+              <span style="font-size:11px; color:#8b9199">Download</span>
+              <span style="font-size:18px; font-weight:600; color:{{ accent }}; font-variant-numeric:tabular-nums">41.2 <span style="font-size:11px; font-weight:400; color:#8b9199">MB/s</span></span>
+            </div>
+            <div style="padding:9px 10px; border-radius:8px; background:#15181b; display:flex; flex-direction:column; gap:2px">
+              <span style="font-size:11px; color:#8b9199">Upload</span>
+              <span style="font-size:18px; font-weight:600; color:#22d3ee; font-variant-numeric:tabular-nums">12.8 <span style="font-size:11px; font-weight:400; color:#8b9199">MB/s</span></span>
+            </div>
+          </div>
+          <svg viewBox="0 0 330 46" preserveAspectRatio="none" role="img" aria-label="Throughput, last 10 minutes" style="width:100%; height:46px; display:block; border-radius:6px; background:#121417">
+            <polyline points="{{ dlPoints }}" fill="none" stroke="#f59e0b" stroke-width="1.8"></polyline>
+            <polyline points="{{ ulPoints }}" fill="none" stroke="#22d3ee" stroke-width="1.8"></polyline>
+          </svg>
+        </div>
+        <div style="padding:2px 14px 6px; font-size:11px; font-weight:600; color:#8b9199">Active · 4</div>
+        <div style="display:flex; flex-direction:column; padding:0 8px">
+          <sc-for list="{{ activeList }}" as="a" hint-placeholder-count="4">
+            <div style="padding:7px 6px; border-radius:6px; display:flex; flex-direction:column; gap:4px">
+              <div style="display:flex; justify-content:space-between; gap:10px; font-size:12px">
+                <span style="color:#e0e3e6; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">{{ a.name }}</span>
+                <span style="color:#8b9199; font-variant-numeric:tabular-nums; flex:none">{{ a.eta }}</span>
+              </div>
+              <div style="height:3px; border-radius:2px; background:#2a2e33; overflow:hidden"><div style="height:100%; width:{{ a.pct }}%; background:#2f9dff"></div></div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="margin-top:6px; padding:10px 14px; border-top:1px solid #2c3035; display:flex; align-items:center; justify-content:space-between">
+          <span style="font-size:12px; color:#d6d9dd">Alternative speed limits</span>
+          <button type="button" onClick="{{ toggleAlt }}" aria-label="Alternative speed limits" aria-pressed="{{ altOn }}" style="width:34px; height:20px; border-radius:10px; background:{{ altTrack }}; position:relative; padding:0">
+            <span style="position:absolute; top:2px; left:{{ altKnob }}px; width:16px; height:16px; border-radius:50%; background:#f2f3f5; display:block"></span>
+          </button>
+        </div>
+        <div style="padding:10px 14px 14px; display:flex; gap:8px">
+          <button type="button" style="flex:1; height:28px; border-radius:6px; background:#2a2e33; color:#e8eaed; font-size:12px; text-align:center">Pause all</button>
+          <button type="button" style="flex:1; height:28px; border-radius:6px; background:{{ accent }}; color:#0b0c0d; font-size:12px; font-weight:600; text-align:center">Open rTorrent</button>
+        </div>
+      </div>
+
+      <!-- notification -->
+      <div style="position:absolute; top:44px; left:40px; width:350px; padding:12px; border-radius:14px; background:rgba(40,43,48,0.95); border:1px solid #3a3f45; box-shadow:0 18px 40px rgba(0,0,0,0.45); display:flex; gap:11px">
+        <div aria-hidden="true" style="width:36px; height:36px; flex:none; border-radius:8px; background:#15181b; display:flex; align-items:center; justify-content:center"><span style="width:16px; height:16px; border:2.4px solid {{ accent }}; border-radius:3px"></span></div>
+        <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:2px">
+          <div style="display:flex; justify-content:space-between; font-size:12.5px"><span style="font-weight:600; color:#f2f3f5">Download complete</span><span style="font-size:11px; color:#9aa0a7">now</span></div>
+          <span style="font-size:12px; color:#d6d9dd; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">fedora-Workstation-Live-44-1.4.iso</span>
+          <span style="font-size:11.5px; color:#9aa0a7">2.41 GB · moved to /mnt/data/downloads/iso</span>
+          <div style="display:flex; gap:6px; margin-top:6px">
+            <button type="button" style="height:24px; padding:0 10px; border-radius:6px; background:#3a3f45; color:#f2f3f5; font-size:11.5px">Show in Finder</button>
+            <button type="button" style="height:24px; padding:0 10px; border-radius:6px; background:#3a3f45; color:#f2f3f5; font-size:11.5px">Copy path</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 2c CONNECT TO SERVER ===== -->
+  <div id="2c" data-screen-label="2c Connect to server" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:12px">
+      <span style="font-size:12px; font-weight:600; padding:3px 8px; border-radius:3px; background:#f59e0b; color:#0b0c0d">2c</span>
+      <span style="font-size:15px; font-weight:500; color:#e8eaed">Connect to server — sheet over the main window (pick a transport)</span>
+    </div>
+
+    <div style="width:980px; height:560px; border:1px solid #2e3237; border-radius:11px; overflow:hidden; background:#0d0f11; position:relative">
+      <div style="height:52px; display:flex; align-items:center; gap:8px; padding:0 18px; background:#131619; border-bottom:1px solid #24272b">
+        <span aria-hidden="true" style="width:12px; height:12px; border-radius:50%; background:#3a3f45"></span>
+        <span aria-hidden="true" style="width:12px; height:12px; border-radius:50%; background:#3a3f45"></span>
+        <span aria-hidden="true" style="width:12px; height:12px; border-radius:50%; background:#3a3f45"></span>
+        <span style="margin-left:14px; font-size:13px; color:#8b9199">rTorrent</span>
+      </div>
+      <div aria-hidden="true" style="position:absolute; inset:52px 0 0 0; background:rgba(0,0,0,0.35)"></div>
+
+      <div role="dialog" aria-label="Connect to server" style="position:absolute; top:52px; left:50%; margin-left:-300px; width:600px; border-radius:0 0 12px 12px; background:#1b1e22; border:1px solid #363a40; border-top:none; box-shadow:0 24px 60px rgba(0,0,0,0.6); display:flex; flex-direction:column">
+        <div style="padding:18px 20px 6px; display:flex; flex-direction:column; gap:3px">
+          <span style="font-size:14px; font-weight:600; color:#e8eaed">Connect to an rTorrent server</span>
+          <span style="font-size:12px; color:#9aa0a7">The desktop app talks to rtorrent's XML-RPC interface directly — no web server required.</span>
+        </div>
+        <div style="padding:12px 20px; display:flex; flex-direction:column; gap:14px">
+          <div style="display:grid; grid-template-columns:110px 1fr; gap:10px 14px; align-items:center">
+            <label for="srv-name" style="font-size:12.5px; color:#c3c8ce; text-align:right">Name</label>
+            <input id="srv-name" value="seedbox.local" style="height:26px; padding:0 9px; border-radius:6px; border:1px solid #33383e; background:#0f1113; color:#e8eaed; font-size:12.5px">
+
+            <span style="font-size:12.5px; color:#c3c8ce; text-align:right">Transport</span>
+            <div style="display:flex; padding:2px; border-radius:7px; background:#121417; border:1px solid #2a2e33">
+              <sc-for list="{{ transports }}" as="tp" hint-placeholder-count="4">
+                <button type="button" onClick="{{ tp.pick }}" aria-pressed="{{ tp.on }}" style="flex:1; height:24px; border-radius:5px; background:{{ tp.bg }}; color:{{ tp.color }}; font-size:12px; text-align:center">{{ tp.label }}</button>
+              </sc-for>
+            </div>
+
+            <label for="srv-host" style="font-size:12.5px; color:#c3c8ce; text-align:right">{{ hostLabel }}</label>
+            <div style="display:flex; gap:8px">
+              <input id="srv-host" value="{{ hostValue }}" style="flex:1; min-width:0; height:26px; padding:0 9px; border-radius:6px; border:1px solid #33383e; background:#0f1113; color:#e8eaed; font-size:12.5px; font-family:'IBM Plex Mono', ui-monospace, monospace">
+              <sc-if value="{{ showPort }}" hint-placeholder-val="{{ true }}">
+                <input aria-label="Port" value="{{ portValue }}" style="width:70px; height:26px; padding:0 9px; border-radius:6px; border:1px solid #33383e; background:#0f1113; color:#e8eaed; font-size:12.5px; font-family:'IBM Plex Mono', ui-monospace, monospace">
+              </sc-if>
+            </div>
+
+            <sc-if value="{{ showSsh }}" hint-placeholder-val="{{ true }}">
+              <label for="srv-sock" style="font-size:12.5px; color:#c3c8ce; text-align:right">Remote socket</label>
+              <input id="srv-sock" value="/home/sanjee/.rtorrent/rpc.socket" style="height:26px; padding:0 9px; border-radius:6px; border:1px solid #33383e; background:#0f1113; color:#e8eaed; font-size:12.5px; font-family:'IBM Plex Mono', ui-monospace, monospace">
+              <span style="font-size:12.5px; color:#c3c8ce; text-align:right">Key</span>
+              <div style="height:26px; display:flex; align-items:center; justify-content:space-between; padding:0 9px; border-radius:6px; border:1px solid #33383e; background:#0f1113; color:#e8eaed; font-size:12.5px"><span>~/.ssh/id_ed25519 (from agent)</span><span aria-hidden="true" style="color:#8b9199; font-size:10px">▼</span></div>
+            </sc-if>
+
+            <sc-if value="{{ showAuth }}" hint-placeholder-val="{{ false }}">
+              <label for="srv-user" style="font-size:12.5px; color:#c3c8ce; text-align:right">Username</label>
+              <input id="srv-user" value="sanjee" style="height:26px; padding:0 9px; border-radius:6px; border:1px solid #33383e; background:#0f1113; color:#e8eaed; font-size:12.5px">
+              <label for="srv-pass" style="font-size:12.5px; color:#c3c8ce; text-align:right">Password</label>
+              <input id="srv-pass" type="password" value="hunter22hunter" style="height:26px; padding:0 9px; border-radius:6px; border:1px solid #33383e; background:#0f1113; color:#e8eaed; font-size:12.5px">
+            </sc-if>
+          </div>
+
+          <div style="margin-left:124px; display:flex; flex-direction:column; gap:8px">
+            <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:#c3c8ce"><input type="checkbox" checked style="accent-color:#f59e0b; margin:0">Connect at launch</label>
+            <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:#c3c8ce"><input type="checkbox" checked style="accent-color:#f59e0b; margin:0">Save credentials in Keychain</label>
+            <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:#c3c8ce"><input type="checkbox" style="accent-color:#f59e0b; margin:0">Map remote paths to local mount (/mnt/data → /Volumes/data)</label>
+          </div>
+
+          <div style="margin-left:124px; padding:8px 10px; border-radius:7px; background:rgba(63,185,80,0.1); border:1px solid rgba(63,185,80,0.3); font-size:12px; color:#8fd89a; display:flex; gap:8px; align-items:center">
+            <span aria-hidden="true">✓</span>{{ testResult }}
+          </div>
+        </div>
+        <div style="padding:14px 20px; display:flex; align-items:center; gap:8px; border-top:1px solid #2a2e33">
+          <button type="button" style="height:28px; padding:0 12px; border-radius:6px; background:#2a2e33; color:#e8eaed; font-size:12.5px">Test connection</button>
+          <div style="flex:1"></div>
+          <button type="button" style="height:28px; padding:0 14px; border-radius:6px; background:#2a2e33; color:#e8eaed; font-size:12.5px">Cancel</button>
+          <button type="button" style="height:28px; padding:0 16px; border-radius:6px; background:{{ accent }}; color:#0b0c0d; font-size:12.5px; font-weight:600">Connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 2d PREFERENCES ===== -->
+  <div id="2d" data-screen-label="2d Preferences" style="display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:baseline; gap:12px">
+      <span style="font-size:12px; font-weight:600; padding:3px 8px; border-radius:3px; background:#f59e0b; color:#0b0c0d">2d</span>
+      <span style="font-size:15px; font-weight:500; color:#e8eaed">Preferences — toolbar-tab settings window (click the tabs)</span>
+    </div>
+
+    <div style="width:680px; border:1px solid #2e3237; border-radius:11px; overflow:hidden; background:#16191c; box-shadow:0 24px 60px rgba(0,0,0,0.5)">
+      <div style="padding:10px 14px 8px; background:#16191c; border-bottom:1px solid #24272b; display:flex; flex-direction:column; gap:6px">
+        <div style="display:flex; align-items:center; gap:8px">
+          <span aria-hidden="true" style="width:12px; height:12px; border-radius:50%; background:#ff5f57"></span>
+          <span aria-hidden="true" style="width:12px; height:12px; border-radius:50%; background:#3a3f45"></span>
+          <span aria-hidden="true" style="width:12px; height:12px; border-radius:50%; background:#3a3f45"></span>
+          <span style="flex:1; text-align:center; font-size:13px; font-weight:600; color:#e8eaed; margin-right:52px">{{ prefTitle }}</span>
+        </div>
+        <div style="display:flex; justify-content:center; gap:4px">
+          <sc-for list="{{ prefTabs }}" as="p" hint-placeholder-count="6">
+            <button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.on }}" style="width:84px; padding:6px 0 5px; border-radius:7px; background:{{ p.bg }}; display:flex; flex-direction:column; align-items:center; gap:3px">
+              <span aria-hidden="true" style="font-size:17px; color:{{ p.iconColor }}; line-height:1">{{ p.icon }}</span>
+              <span style="font-size:11px; color:{{ p.color }}">{{ p.label }}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="padding:22px 28px 26px; display:flex; flex-direction:column; gap:14px; min-height:330px">
+        <sc-for list="{{ prefRows }}" as="r" hint-placeholder-count="7">
+          <div style="display:grid; grid-template-columns:210px 1fr; gap:14px; align-items:center">
+            <span style="font-size:12.5px; color:#c3c8ce; text-align:right">{{ r.label }}</span>
+            <div style="display:flex; align-items:center; gap:8px">
+              <sc-if value="{{ r.isToggle }}" hint-placeholder-val="{{ false }}">
+                <span aria-hidden="true" style="width:14px; height:14px; border-radius:3px; border:1px solid {{ r.boxBorder }}; background:{{ r.boxFill }}; color:#0b0c0d; font-size:10px; display:flex; align-items:center; justify-content:center">{{ r.check }}</span>
+                <span style="font-size:12.5px; color:#d6d9dd">{{ r.value }}</span>
+              </sc-if>
+              <sc-if value="{{ r.isField }}" hint-placeholder-val="{{ true }}">
+                <span style="height:24px; min-width:{{ r.w }}px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 9px; border-radius:6px; border:1px solid #33383e; background:#0f1113; font-size:12.5px; color:#e8eaed; font-variant-numeric:tabular-nums"><span>{{ r.value }}</span><span aria-hidden="true" style="color:#8b9199; font-size:9px">{{ r.caret }}</span></span>
+                <span style="font-size:11.5px; color:#8b9199">{{ r.unit }}</span>
+              </sc-if>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#f59e0b","tsType":"string","options":["#f59e0b","#e5484d","#2f9dff","#3fb950"]}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 0, tab: "general", filter: "downloading", inspector: true, alt: false, transport: "ssh", pref: "transfers" };
+  }
+
+  poly(seed, n, w, h, amp, base) {
+    let v = base, out = [];
+    for (let i = 0; i < n; i++) {
+      const r = Math.sin((i + seed) * 1.7) * 0.5 + Math.sin((i + seed) * 0.43) * 0.5;
+      v = Math.max(0.05, Math.min(1, v + r * amp));
+      out.push(((i / (n - 1)) * w).toFixed(1) + "," + ((1 - v) * h).toFixed(1));
+    }
+    return out.join(" ");
+  }
+
+  renderVals() {
+    const accent = this.props.accent ?? "#f59e0b";
+    const up = "#22d3ee";
+    const s = this.state;
+
+    const iso = { labelColor: "#f8c777", labelBg: "rgba(245,158,11,0.14)" };
+    const lin = { labelColor: "#8ae4ef", labelBg: "rgba(34,211,238,0.14)" };
+    const arc = { labelColor: "#d9be8a", labelBg: "rgba(217,175,106,0.14)" };
+    const app = { labelColor: "#c4b5fd", labelBg: "rgba(167,139,250,0.14)" };
+
+    const raw = [
+      ["debian-13.1.0-amd64-DVD-1.iso", "3.74 GB", 61.4, "Downloading", "12.4 MB/s", "1.1 MB/s", "4m 12s left", "0.18", "iso", iso, "dl", "2.30 GB of 3.74 GB · 38 of 112 peers"],
+      ["ubuntu-26.04-desktop-amd64.iso", "5.12 GB", 24.8, "Downloading", "18.9 MB/s", "740 kB/s", "3m 48s left", "0.06", "iso", iso, "dl", "1.27 GB of 5.12 GB · 51 of 204 peers"],
+      ["fedora-Workstation-Live-44-1.4.iso", "2.41 GB", 88.2, "Downloading", "6.1 MB/s", "420 kB/s", "1m 04s left", "0.31", "iso", iso, "dl", "2.13 GB of 2.41 GB · 22 of 61 peers"],
+      ["NASA-Apollo-17-scans-4K", "212 GB", 3.1, "Downloading", "1.2 MB/s", "—", "2d 04h left", "0.00", "archive", arc, "dl", "6.57 GB of 212 GB · 4 of 7 peers"],
+      ["archlinux-2026.09.01-x86_64.iso", "1.28 GB", 100, "Seeding", "—", "6.2 MB/s", "—", "8.41", "iso", iso, "seed", "Seeding to 44 peers · ratio 8.41"],
+      ["linux-6.14.9.tar.xz", "148 MB", 100, "Seeding", "—", "1.8 MB/s", "—", "24.60", "kernel", lin, "seed", "Seeding to 9 peers · ratio 24.60"],
+      ["openSUSE-Tumbleweed-DVD-x86_64.iso", "4.60 GB", 100, "Seeding", "—", "2.9 MB/s", "—", "3.02", "iso", iso, "seed", "Seeding to 18 peers · ratio 3.02"],
+      ["wikipedia-en-all-2026-07.zim", "108 GB", 100, "Seeding", "—", "4.4 MB/s", "—", "2.08", "archive", arc, "seed", "Seeding to 12 peers · ratio 2.08"],
+      ["proxmox-ve_9.1-1.iso", "1.42 GB", 47.0, "Queued", "—", "—", "—", "0.00", "iso", iso, "queued", "Queued · position 1 of 3"],
+      ["manjaro-kde-26.0-260815.iso", "3.90 GB", 12.6, "Tracker error", "—", "—", "∞", "0.00", "iso", iso, "err", "Tracker error: connection refused (manjaro.org)"],
+      ["alpine-standard-3.24.0-x86_64.iso", "224 MB", 100, "Stopped", "—", "—", "—", "5.77", "iso", iso, "stopped", "Stopped · 224 MB · ratio 5.77"],
+      ["blender-4.9-linux-x64.tar.xz", "382 MB", 100, "Checking", "—", "—", "—", "0.00", "apps", app, "check", "Verifying local data · 42%"],
+      ["centos-stream-11-x86_64-dvd1.iso", "9.10 GB", 100, "Seeding", "—", "1.2 MB/s", "—", "0.94", "iso", iso, "seed", "Seeding to 7 peers · ratio 0.94"],
+      ["gutenberg-mirror-2026-08.tar", "44.8 GB", 100, "Seeding", "—", "310 kB/s", "—", "1.14", "archive", arc, "seed", "Seeding to 3 peers · ratio 1.14"],
+      ["linux-6.13.12.tar.xz", "146 MB", 100, "Seeding", "—", "640 kB/s", "—", "18.20", "kernel", lin, "seed", "Seeding to 5 peers · ratio 18.20"],
+      ["nixos-graphical-26.05-x86_64.iso", "2.88 GB", 100, "Seeding", "—", "1.4 MB/s", "—", "2.77", "iso", iso, "seed", "Seeding to 14 peers · ratio 2.77"],
+      ["kali-linux-2026.3-installer-amd64.iso", "4.21 GB", 100, "Seeding", "—", "980 kB/s", "—", "1.62", "iso", iso, "seed", "Seeding to 11 peers · ratio 1.62"],
+      ["godot-4.6-stable-linux.x86_64.zip", "71 MB", 100, "Seeding", "—", "220 kB/s", "—", "6.05", "apps", app, "seed", "Seeding to 4 peers · ratio 6.05"],
+      ["internet-archive-78rpm-collection", "1.92 TB", 100, "Seeding", "—", "2.1 MB/s", "—", "0.71", "archive", arc, "seed", "Seeding to 9 peers · ratio 0.71"],
+      ["rocky-10.1-x86_64-minimal.iso", "1.74 GB", 100, "Paused", "—", "—", "—", "3.30", "iso", iso, "stopped", "Paused · ratio 3.30"],
+      ["krita-6.0.1-x86_64.appimage", "312 MB", 100, "Seeding", "—", "88 kB/s", "—", "4.48", "apps", app, "seed", "Seeding to 2 peers · ratio 4.48"],
+      ["openstreetmap-planet-2026-11.osm.pbf", "84.6 GB", 100, "Seeding", "—", "3.6 MB/s", "—", "1.09", "archive", arc, "seed", "Seeding to 21 peers · ratio 1.09"],
+      ["linux-firmware-20261101.tar.zst", "512 MB", 100, "Seeding", "—", "—", "—", "9.88", "kernel", lin, "seed", "Seeding · no peers · ratio 9.88"],
+      ["raspios-trixie-arm64.img.xz", "1.21 GB", 100, "Seeding", "—", "410 kB/s", "—", "2.31", "iso", iso, "seed", "Seeding to 6 peers · ratio 2.31"],
+      ["tails-amd64-7.2.img", "1.48 GB", 100, "Seeding", "—", "1.9 MB/s", "—", "5.12", "iso", iso, "seed", "Seeding to 17 peers · ratio 5.12"],
+      ["musicbrainz-dump-2026-11-15", "6.30 GB", 100, "Paused", "—", "—", "—", "0.42", "archive", arc, "stopped", "Paused · ratio 0.42"],
+      ["freebsd-15.0-RELEASE-amd64-dvd1.iso", "4.86 GB", 100, "Seeding", "—", "760 kB/s", "—", "1.95", "iso", iso, "seed", "Seeding to 8 peers · ratio 1.95"],
+      ["blender-studio-open-movie-4k", "38.2 GB", 100, "Seeding", "—", "1.1 MB/s", "—", "0.88", "media", { labelColor: "#efa595", labelBg: "rgba(224,112,90,0.14)" }, "seed", "Seeding to 10 peers · ratio 0.88"],
+      ["libreoffice-26.2-linux-x86-64.tar.gz", "268 MB", 100, "Seeding", "—", "150 kB/s", "—", "3.64", "apps", app, "seed", "Seeding to 3 peers · ratio 3.64"]
+    ];
+    const stateStyle = {
+      dl: { c: "#2f9dff", i: "▼" }, seed: { c: "#3fb950", i: "▲" }, queued: { c: "#8b9199", i: "…" },
+      err: { c: "#e0705a", i: "!" }, stopped: { c: "#5d6369", i: "■" }, check: { c: "#c4b5fd", i: "↻" }
+    };
+
+    const torrents = raw.map((r, i) => {
+      const [name, size, pct, status, down, upS, eta, ratio, label, lc, kind, sub] = r;
+      const on = s.sel === i;
+      const st = stateStyle[kind];
+      const done = pct >= 100;
+      return {
+        name, size, pct, status, down, up: upS, eta, ratio, label, sub,
+        pctLabel: done ? "100%" : pct.toFixed(1) + "%",
+        labelColor: lc.labelColor, labelBg: lc.labelBg,
+        stateColor: st.c, stateIcon: st.i,
+        barColor: kind === "err" ? "#e0705a" : (kind === "stopped" || kind === "queued" ? "#5d6369" : (done ? "#3fb950" : "#2f9dff")),
+        subColor: kind === "err" ? "#e9907d" : "#8b9199",
+        nameColor: kind === "err" ? "#e9907d" : (kind === "stopped" || kind === "queued" ? "#9aa0a7" : "#e0e3e6"),
+        pctShort: done ? "100%" : pct.toFixed(1) + "%",
+        pctColor: done ? "#8b9199" : "#c3c8ce",
+        etaShort: kind === "err" ? "error" : (kind === "check" ? "42%" : eta.replace(" left", "")),
+        etaColor: kind === "err" ? "#e9907d" : "#9aa0a7",
+        rowBg: on ? "rgba(245,158,11,0.13)" : (i % 2 ? "#111315" : "#101214"),
+        ring: on ? "inset 3px 0 0 " + accent : "none",
+        dlColor: down === "—" ? "#5d6369" : accent,
+        ulColor: upS === "—" ? "#5d6369" : up,
+        pick: () => this.setState({ sel: i })
+      };
+    });
+    const sel = torrents[s.sel];
+
+    const filterDefs = [
+      ["all", "All torrents", "412", "◎"], ["downloading", "Downloading", "11", "▼"], ["seeding", "Seeding", "289", "▲"],
+      ["paused", "Paused", "96", "❙❙"], ["checking", "Checking", "2", "↻"], ["errors", "Errors", "14", "!"]
+    ];
+    const filters = filterDefs.map(([id, label, count, icon]) => {
+      const on = s.filter === id;
+      return {
+        label, count, icon,
+        bg: on ? "rgba(245,158,11,0.16)" : "transparent",
+        color: on ? "#f2f3f5" : "#c3c8ce",
+        iconColor: on ? accent : "#8b9199",
+        countColor: on ? "#c3c8ce" : "#8b9199",
+        pick: () => this.setState({ filter: id })
+      };
+    });
+    const filterTitle = filterDefs.find(f => f[0] === s.filter)[1];
+
+    const tabDefs = [["general", "General"], ["files", "Files"], ["peers", "Peers"], ["trackers", "Trackers"]];
+    const tabs = tabDefs.map(([id, label]) => {
+      const on = s.tab === id;
+      return {
+        label, bg: on ? "#3a3f45" : "transparent", color: on ? "#f2f3f5" : "#9aa0a7",
+        shadow: on ? "0 1px 2px rgba(0,0,0,0.4)" : "none",
+        pick: () => this.setState({ tab: id })
+      };
+    });
+
+    // piece map: 192 cells
+    const pieces = [];
+    for (let i = 0; i < 192; i++) {
+      const frac = i / 192;
+      const noise = Math.sin(i * 12.9898) * 43758.5453 % 1;
+      const have = sel.pct >= 100 || frac < sel.pct / 100 * 0.8 || Math.abs(noise) < sel.pct / 100 * 0.45;
+      const active = !have && Math.abs(noise) > 0.93 && sel.pct < 100 && sel.down !== "—";
+      pieces.push(have ? "#2f9dff" : (active ? accent : "#24282c"));
+    }
+
+    const facts = [
+      { k: "Status", v: sel.status, color: sel.stateColor },
+      { k: "Downloaded", v: sel.pct >= 100 ? sel.size : sel.sub.split(" · ")[0], color: "#d6d9dd" },
+      { k: "Down rate", v: sel.down, color: sel.dlColor },
+      { k: "Up rate", v: sel.up, color: sel.ulColor },
+      { k: "Ratio", v: sel.ratio, color: "#d6d9dd" },
+      { k: "Label", v: sel.label, color: sel.labelColor },
+      { k: "Hash", v: "8F4A2C1D9E7B3F60A5C8", color: "#b6bbc1" },
+      { k: "Location", v: "/mnt/data/downloads/" + sel.label, color: "#b6bbc1" },
+      { k: "Added", v: "2026-09-01 12:04", color: "#b6bbc1" },
+      { k: "Private", v: "No", color: "#b6bbc1" }
+    ];
+
+    const files = [
+      { name: "install", size: "2.98 GB", indent: 0, on: true },
+      { name: "initrd.gz", size: "38.4 MB", indent: 18, on: true },
+      { name: "vmlinuz", size: "8.12 MB", indent: 18, on: true },
+      { name: "gtk/initrd.gz", size: "62.9 MB", indent: 18, on: true },
+      { name: "pool", size: "674 MB", indent: 0, on: true },
+      { name: "dists", size: "48.1 MB", indent: 0, on: false },
+      { name: "doc", size: "12.4 MB", indent: 0, on: false },
+      { name: "README.txt", size: "4.1 kB", indent: 0, on: true },
+      { name: "SHA256SUMS", size: "812 B", indent: 0, on: true }
+    ].map(f => Object.assign(f, {
+      check: f.on ? "✓" : "", boxBorder: f.on ? accent : "#4b5158", boxFill: f.on ? accent : "transparent",
+      nameColor: f.on ? "#d6d9dd" : "#8b9199"
+    }));
+
+    const peers = [
+      { ip: "185.21.104.7", client: "rTorrent 0.15.4", pct: 100, down: "3.9 MB/s", flags: "EIX" },
+      { ip: "94.140.8.221", client: "qBittorrent 5.4.1", pct: 100, down: "2.8 MB/s", flags: "EX" },
+      { ip: "77.111.240.19", client: "Transmission 4.2.0", pct: 94, down: "1.6 MB/s", flags: "E" },
+      { ip: "51.15.62.240", client: "Deluge 2.3.1", pct: 71, down: "1.1 MB/s", flags: "EIU" },
+      { ip: "212.129.44.98", client: "libtorrent 2.0.11", pct: 63, down: "840 kB/s", flags: "EU" },
+      { ip: "45.83.220.14", client: "BiglyBT 3.6.0", pct: 58, down: "620 kB/s", flags: "EH" },
+      { ip: "88.99.140.62", client: "rTorrent 0.14.0", pct: 44, down: "410 kB/s", flags: "EI" },
+      { ip: "159.69.12.180", client: "Unknown", pct: 22, down: "—", flags: "U" },
+      { ip: "37.187.99.201", client: "qBittorrent 5.3.2", pct: 18, down: "—", flags: "EU" }
+    ].map(p => Object.assign(p, { dlColor: p.down === "—" ? "#5d6369" : accent }));
+
+    const trackers = [
+      { url: "http://bttracker.debian.org:6969/announce", status: "Working", seeds: "38 S / 112 L", next: "in 12m", dot: "#3fb950", statusColor: "#8fd89a" },
+      { url: "udp://tracker.opentrackr.org:1337/announce", status: "Working", seeds: "22 S / 61 L", next: "in 04m", dot: "#3fb950", statusColor: "#8fd89a" },
+      { url: "udp://open.demonii.com:1337/announce", status: "Timed out", seeds: "—", next: "retry 02m", dot: "#c9a86a", statusColor: "#d9be8a" },
+      { url: "[DHT]", status: "Enabled", seeds: "1,204 nodes", next: "in 09m", dot: up, statusColor: "#8ae4ef" },
+      { url: "[Peer exchange]", status: "Enabled", seeds: "44 peers", next: "—", dot: up, statusColor: "#8ae4ef" }
+    ];
+
+    const transportDefs = [
+      ["ssh", "SCGI over SSH", "SSH host", "sanjee@seedbox.local", "22"],
+      ["scgi", "SCGI / TCP", "Host", "seedbox.local", "5000"],
+      ["socket", "Unix socket", "Socket path", "~/.rtorrent/rpc.socket", ""],
+      ["http", "HTTP XML-RPC", "URL", "https://seedbox.local/RPC2", ""]
+    ];
+    const tCur = transportDefs.find(t => t[0] === s.transport);
+    const transports = transportDefs.map(([id, label]) => {
+      const on = s.transport === id;
+      return { label, on, bg: on ? "#3a3f45" : "transparent", color: on ? "#f2f3f5" : "#9aa0a7", pick: () => this.setState({ transport: id }) };
+    });
+    const testResults = {
+      ssh: "Connected via ssh tunnel · rtorrent 0.15.4 / libtorrent 0.14.4 · 18 ms",
+      scgi: "SCGI reachable at seedbox.local:5000 · rtorrent 0.15.4 · 4 ms (unencrypted)",
+      socket: "Local socket found · rtorrent 0.15.4 · <1 ms",
+      http: "XML-RPC endpoint responded · rtorrent 0.15.4 · 31 ms"
+    };
+
+    const prefDefs = [
+      ["general", "General", "⚙"], ["transfers", "Transfers", "⇅"], ["network", "Network", "◍"],
+      ["servers", "Servers", "▤"], ["notify", "Notifications", "◔"], ["advanced", "Advanced", "⌘"]
+    ];
+    const prefTabs = prefDefs.map(([id, label, icon]) => {
+      const on = s.pref === id;
+      return { label, icon, on, bg: on ? "#2a2e33" : "transparent", color: on ? "#f2f3f5" : "#9aa0a7", iconColor: on ? accent : "#9aa0a7", pick: () => this.setState({ pref: id }) };
+    });
+    const F = (label, value, unit, w, caret) => ({ label, value, unit: unit || "", w: w || 120, caret: caret || "", isField: true, isToggle: false });
+    const C = (label, value, on) => ({ label, value, isField: false, isToggle: true, check: on ? "✓" : "", boxBorder: on ? accent : "#4b5158", boxFill: on ? accent : "transparent" });
+    const prefSets = {
+      general: [F("Default server", "seedbox.local", "", 200, "▼"), C("At launch", "Reconnect to last server", true), C("Dock icon", "Show transfer rate badge", true), C("Menu bar", "Show rates in menu bar", true), C("Quit", "Keep running in menu bar when window closes", true), F("Appearance", "Match system", "", 160, "▼")],
+      transfers: [F("Download to", "/mnt/data/downloads", "on server", 220, "▼"), F("Move completed to", "/mnt/data/complete/{label}", "", 220, "▼"), C("Adding", "Start torrents immediately", true), C(".torrent files", "Open with rTorrent and trash after adding", false), C("Magnet links", "Handle magnet: links system-wide", true), F("Stop seeding at ratio", "3.00", "", 80, ""), F("Watch folder", "~/Downloads/*.torrent", "", 220, "▼")],
+      network: [F("Listening port", "51413", "on server · open", 90, ""), F("Download limit", "Unlimited", "", 120, "▼"), F("Upload limit", "20,480", "KB/s", 90, ""), F("Alt. limits (🐢)", "4,096 ↓ / 1,024 ↑", "KB/s", 150, ""), F("Alt. schedule", "Weekdays 09:00 – 18:00", "", 200, "▼"), F("Encryption", "Require outgoing", "", 180, "▼"), C("DHT / PEX", "Enable for public torrents", true)],
+      servers: [F("seedbox.local", "SCGI over SSH", "default", 160, ""), F("mars.local", "Unix socket", "", 160, ""), F("nas", "HTTP XML-RPC", "offline", 160, ""), F("Refresh interval", "1 s", "", 80, "▼"), C("Background", "Keep polling all servers for notifications", true)],
+      notify: [C("Download complete", "Show a notification", true), C("", "Play sound", false), C("Tracker errors", "Show a notification", true), C("Disk space", "Warn when a volume is above 90%", true), C("Server", "Notify when connection drops", true)],
+      advanced: [F("XML-RPC timeout", "10", "s", 70, ""), F("Max batch size", "500", "calls per multicall", 80, ""), C("Logging", "Write RPC log to ~/Library/Logs/rTorrent", false), F("Custom commands", "3 defined", "", 120, "▸"), C("Experimental", "Use d.multicall2 diff updates", true)]
+    };
+
+    return {
+      accent,
+      servers: [
+        { name: "seedbox.local", meta: "412", dot: "#3fb950", bg: "rgba(255,255,255,0.06)" },
+        { name: "mars.local", meta: "38", dot: "#3fb950", bg: "transparent" },
+        { name: "nas", meta: "offline", dot: "#5d6369", bg: "transparent" }
+      ],
+      filters, filterTitle,
+      labels: [
+        { label: "iso", count: "184", color: accent },
+        { label: "archive", count: "62", color: "#c9a86a" },
+        { label: "kernel", count: "38", color: up },
+        { label: "apps", count: "71", color: "#a78bfa" },
+        { label: "media", count: "44", color: "#e0705a" }
+      ],
+      torrents, sel,
+      selKind: sel.name.split(".").pop().slice(0, 3).toUpperCase(),
+      selLabelColor: sel.labelColor,
+      showInspector: s.inspector,
+      inspectorBtnBg: s.inspector ? "#2a2e33" : "#1b1f23",
+      toggleInspector: () => this.setState({ inspector: !s.inspector }),
+      tabs,
+      tabGeneral: s.tab === "general", tabFiles: s.tab === "files", tabPeers: s.tab === "peers", tabTrackers: s.tab === "trackers",
+      pieces, facts, files, peers, trackers,
+
+      activeList: torrents.slice(0, 4).map(t => ({ name: t.name, pct: t.pct, eta: t.eta.replace(" left", "") })),
+      dlPoints: this.poly(0, 40, 330, 46, 0.22, 0.6),
+      ulPoints: this.poly(9, 40, 330, 46, 0.14, 0.3),
+      altOn: s.alt,
+      altTrack: s.alt ? accent : "#4b5158",
+      altKnob: s.alt ? 16 : 2,
+      toggleAlt: () => this.setState({ alt: !s.alt }),
+
+      transports,
+      hostLabel: tCur[2], hostValue: tCur[3], portValue: tCur[4],
+      showPort: tCur[4] !== "",
+      showSsh: s.transport === "ssh",
+      showAuth: s.transport === "http",
+      testResult: testResults[s.transport],
+
+      prefTabs,
+      prefTitle: prefDefs.find(p => p[0] === s.pref)[1],
+      prefRows: prefSets[s.pref]
+    };
+  }
+}
+</script>
+</body>
+</html>

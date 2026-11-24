@@ -1,0 +1,19 @@
+# systemd user unit for rtorrent 0.15 with the socket rstorrent expects by default.
+# Install: cp docs/rtorrent.service ~/.config/systemd/user/ && systemctl --user enable --now rtorrent
+# ~/.rtorrent.rc needs:  network.scgi.open_local = (cat,(session.path),rpc.socket)
+#                        session.path.set = ~/.local/share/rtorrent/session
+[Unit]
+Description=rtorrent (BitTorrent daemon for rstorrent)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/mkdir -p %h/.local/share/rtorrent/session %h/Downloads
+ExecStart=/usr/bin/rtorrent -o system.daemon.set=true
+Restart=on-failure
+# The socket must only be reachable by you: rtorrent's RPC can run commands.
+UMask=0077
+
+[Install]
+WantedBy=default.target

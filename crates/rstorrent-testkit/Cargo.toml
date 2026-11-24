@@ -1,0 +1,47 @@
+[package]
+name = "rstorrent-testkit"
+description = "Mock rtorrent daemon, fixture generator and docker harness for rstorrent tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Integration tests against the dockerized rtorrent 0.15 (needs Docker).
+integration = []
+
+[dependencies]
+rtorrent-rpc.workspace = true
+rstorrent-core.workspace = true
+anyhow.workspace = true
+base64.workspace = true
+clap.workspace = true
+fastrand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1_smol.workspace = true
+rustls.workspace = true
+futures-rustls.workspace = true
+rcgen.workspace = true
+smol.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[bin]]
+name = "rstorrent-testkit"
+path = "src/bin/testkit.rs"
+
+[[test]]
+name = "mock"
+path = "tests/mock.rs"
+
+[[test]]
+name = "transport"
+path = "tests/transport.rs"
+
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
+harness = false
+required-features = ["integration"]

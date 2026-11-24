@@ -1,0 +1,358 @@
+//! Themes (plan E3.2): the design's Navy palette as the default, plus mkit's themes.
+//!
+//! The UI reads colors from [`Palette`], which extends mkit's semantic tokens with the few
+//! the design adds (zebra rows, the selection bar, accent-bright, row dividers).
+
+use gpui::{App, Global, Hsla, Rgba, WindowAppearance, rgb};
+use mkit::core::theme::{self as mk, Theme};
+use serde::{Deserialize, Serialize};
+
+mod console_tokens;
+
+/// The theme the user picked.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ThemeChoice {
+    /// The design's navy palette.
+    #[default]
+    Navy,
+    /// The v2 Console palette.
+    Console,
+    ShadcnDark,
+    ShadcnLight,
+    Dark,
+    Light,
+    HighContrast,
+    /// Navy when the system is dark, mkit Light when it is light.
+    System,
+}
+
+impl ThemeChoice {
+    pub const ALL: [ThemeChoice; 8] = [
+        ThemeChoice::Navy,
+        ThemeChoice::Console,
+        ThemeChoice::ShadcnDark,
+        ThemeChoice::ShadcnLight,
+        ThemeChoice::Dark,
+        ThemeChoice::Light,
+        ThemeChoice::HighContrast,
+        ThemeChoice::System,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ThemeChoice::Navy => "Navy",
+            ThemeChoice::Console => "Console",
+            ThemeChoice::ShadcnDark => "shadcn dark",
+            ThemeChoice::ShadcnLight => "shadcn light",
+            ThemeChoice::Dark => "Dark",
+            ThemeChoice::Light => "Light",
+            ThemeChoice::HighContrast => "High contrast",
+            ThemeChoice::System => "Follow system",
+        }
+    }
+}
+
+/// Colors the UI paints with.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Palette {
+    pub background: Hsla,
+    /// The detail pane and other panels.
+    pub surface: Hsla,
+    pub zebra: Hsla,
+    pub hover: Hsla,
+    pub control_hover: Hsla,
+    pub border: Hsla,
+    /// Lines between table rows.
+    pub divider: Hsla,
+    pub input_border: Hsla,
+    pub text: Hsla,
+    pub text_muted: Hsla,
+    /// Quiet numbers (queue positions, idle rates).
+    pub text_dim: Hsla,
+    /// Selection and pressed fills.
+    pub accent: Hsla,
+    pub accent_text: Hsla,
+    /// Selection bar, downloading status and progress.
+    pub accent_bright: Hsla,
+    pub focus: Hsla,
+    pub success: Hsla,
+    pub warning: Hsla,
+    pub danger: Hsla,
+    /// Progress bar tracks.
+    pub track: Hsla,
+    /// Pieces of a completed torrent in the piece map.
+    pub seeded: Hsla,
+}
+
+/// The active theme, a GPUI global.
+#[derive(Debug, Clone, Copy)]
+pub struct AppTheme {
+    pub choice: ThemeChoice,
+    pub name: &'static str,
+    pub dark: bool,
+    pub palette: Palette,
+}
+
+impl Global for AppTheme {}
+
+fn h(c: Rgba) -> Hsla {
+    c.into()
+}
+
+fn mix(a: Hsla, b: Hsla, t: f32) -> Hsla {
+    let (a, b) = (a.to_rgb(), b.to_rgb());
+    h(Rgba {
+        r: a.r + (b.r - a.r) * t,
+        g: a.g + (b.g - a.g) * t,
+        b: a.b + (b.b - a.b) * t,
+        a: 1.0,
+    })
+}
+
+/// The design's navy palette (`Main.dc.html`).
+pub fn navy() -> Palette {
+    Palette {
+        background: h(rgb(0x182a4b)),
+        surface: h(rgb(0x152442)),
+        zebra: h(rgb(0x1b2e50)),
+        hover: h(rgb(0x223860)),
+        control_hover: h(rgb(0x263e68)),
+        border: h(rgb(0x29436e)),
+        divider: h(rgb(0x1f3357)),
+        input_border: h(rgb(0x324e7c)),
+        text: h(rgb(0xfafafa)),
+        text_muted: h(rgb(0xa9aed6)),
+        text_dim: h(rgb(0x8a93bf)),
+        accent: h(rgb(0x032360)),
+        accent_text: h(rgb(0xfafafa)),
+        accent_bright: h(rgb(0x7fa8ff)),
+        focus: h(rgb(0xa3a3a3)),
+        success: h(rgb(0x4ade80)),
+        warning: h(rgb(0xfacc15)),
+        danger: h(rgb(0xf87171)),
+        track: h(rgb(0x29436e)),
+        seeded: h(rgb(0x2f7a4c)),
+    }
+}
+
+/// The v2 palette generated from the shared design tokens.
+fn console() -> Palette {
+    use console_tokens as t;
+
+    Palette {
+        background: h(rgb(t::BACKGROUND)),
+        surface: h(rgb(t::SURFACE)),
+        zebra: h(rgb(t::ZEBRA)),
+        hover: h(rgb(t::HOVER)),
+        control_hover: h(rgb(t::CONTROL_HOVER)),
+        border: h(rgb(t::BORDER)),
+        divider: h(rgb(t::DIVIDER)),
+        input_border: h(rgb(t::INPUT_BORDER)),
+        text: h(rgb(t::TEXT)),
+        text_muted: h(rgb(t::TEXT_MUTED)),
+        text_dim: h(rgb(t::TEXT_DIM)),
+        accent: h(rgb(t::ACCENT)),
+        accent_text: h(rgb(t::ACCENT_TEXT)),
+        accent_bright: h(rgb(t::ACCENT_BRIGHT)),
+        focus: h(rgb(t::FOCUS)),
+        success: h(rgb(t::SUCCESS)),
+        warning: h(rgb(t::WARNING)),
+        danger: h(rgb(t::DANGER)),
+        track: h(rgb(t::TRACK)),
+        seeded: h(rgb(t::SEEDED)),
+    }
+}
+
+/// Nudge `c`'s lightness (keeping hue) until it reaches 4.5:1 on every ground.
+fn readable(c: Hsla, grounds: &[Hsla], light_ground: bool) -> Hsla {
+    let mut c = c;
+    for _ in 0..100 {
+        if grounds.iter().all(|g| contrast(c, *g) >= 4.5) {
+            break;
+        }
+        c.l = if light_ground {
+            (c.l - 0.01).max(0.0)
+        } else {
+            (c.l + 0.01).min(1.0)
+        };
+    }
+    c
+}
+
+/// Extend an mkit theme with the design's extra tokens.
+fn from_mkit(t: &Theme) -> Palette {
+    let c = t.colors;
+    let (bg, text) = (h(c.background), h(c.text));
+    let light = bg.l > 0.5;
+    let zebra = mix(bg, text, if light { 0.015 } else { 0.035 });
+    let grounds = [bg, h(c.surface), zebra];
+    let fix = |c: Rgba| readable(h(c), &grounds, light);
+    Palette {
+        background: bg,
+        surface: h(c.surface),
+        zebra,
+        hover: mix(bg, text, if light { 0.06 } else { 0.08 }),
+        control_hover: h(c.elevated_surface),
+        border: h(c.border),
+        divider: mix(bg, h(c.border), 0.5),
+        input_border: h(c.border),
+        text,
+        text_muted: fix(c.text_muted),
+        text_dim: fix(c.text_muted),
+        accent: h(c.accent),
+        accent_text: h(c.accent_text),
+        accent_bright: fix(c.focus),
+        focus: h(c.focus),
+        success: fix(c.success),
+        warning: fix(c.warning),
+        danger: fix(c.danger),
+        track: mix(bg, text, 0.15),
+        seeded: h(c.success),
+    }
+}
+
+impl AppTheme {
+    /// Resolve a choice; `system_dark` decides [`ThemeChoice::System`].
+    pub fn resolve(choice: ThemeChoice, system_dark: bool) -> Self {
+        let (name, dark, palette) = match choice {
+            ThemeChoice::Navy => ("Navy", true, navy()),
+            ThemeChoice::Console => ("Console", true, console()),
+            ThemeChoice::System if system_dark => ("Navy", true, navy()),
+            ThemeChoice::System | ThemeChoice::Light => ("Light", false, from_mkit(&mk::LIGHT)),
+            ThemeChoice::ShadcnDark => ("shadcn dark", true, from_mkit(&mk::SHADCN_DARK)),
+            ThemeChoice::ShadcnLight => ("shadcn light", false, from_mkit(&mk::SHADCN_LIGHT)),
+            ThemeChoice::Dark => ("Dark", true, from_mkit(&mk::DARK)),
+            ThemeChoice::HighContrast => ("High contrast", true, from_mkit(&mk::HIGH_CONTRAST)),
+        };
+        AppTheme {
+            choice,
+            name,
+            dark,
+            palette,
+        }
+    }
+
+    /// The mkit theme to install for mkit components (text fields, menus) to match, with
+    /// the design's density: 28 px controls and 12 px body text.
+    pub fn mkit(&self) -> Theme {
+        let mut t = self.mkit_base();
+        t.controls.medium = 28.0;
+        t.typography.body = 12.0;
+        t.typography.body_emphasis = 12.0;
+        t
+    }
+
+    fn mkit_base(&self) -> Theme {
+        match self.choice {
+            ThemeChoice::ShadcnLight => mk::SHADCN_LIGHT,
+            ThemeChoice::Light => mk::LIGHT,
+            ThemeChoice::System if !self.dark => mk::LIGHT,
+            ThemeChoice::Dark => mk::DARK,
+            ThemeChoice::HighContrast => mk::HIGH_CONTRAST,
+            _ => {
+                // Blend mkit's dark components with the active palette.
+                let mut t = mk::SHADCN_DARK;
+                let p = self.palette;
+                t.colors.background = p.background.to_rgb();
+                t.colors.surface = p.surface.to_rgb();
+                t.colors.elevated_surface = p.control_hover.to_rgb();
+                t.colors.text = p.text.to_rgb();
+                t.colors.text_muted = p.text_muted.to_rgb();
+                t.colors.border = p.border.to_rgb();
+                t.colors.accent = p.accent_bright.to_rgb();
+                t.colors.accent_text = if self.choice == ThemeChoice::Console {
+                    rgb(console_tokens::TEXT_ON_ACCENT)
+                } else {
+                    p.background.to_rgb()
+                };
+                t.colors.focus = if self.choice == ThemeChoice::Console {
+                    p.focus.to_rgb()
+                } else {
+                    p.accent_bright.to_rgb()
+                };
+                t
+            }
+        }
+    }
+}
+
+/// Install a theme (and the matching mkit theme) and redraw.
+pub fn apply(choice: ThemeChoice, appearance: WindowAppearance, cx: &mut App) {
+    let dark = matches!(
+        appearance,
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    );
+    let theme = AppTheme::resolve(choice, dark);
+    mk::set_theme(cx, theme.mkit());
+    cx.set_global(theme);
+    cx.refresh_windows();
+}
+
+pub fn palette(cx: &App) -> Palette {
+    cx.global::<AppTheme>().palette
+}
+
+/// WCAG 2 contrast ratio between two opaque colors.
+pub fn contrast(a: Hsla, b: Hsla) -> f32 {
+    fn lum(c: Hsla) -> f32 {
+        let c = c.to_rgb();
+        let ch = |v: f32| {
+            if v <= 0.03928 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b)
+    }
+    let (la, lb) = (lum(a), lum(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// E3.2: all text meets 4.5:1 in every theme, on every ground it is drawn on.
+    #[test]
+    fn text_contrast_in_every_theme() {
+        for choice in ThemeChoice::ALL {
+            for system_dark in [true, false] {
+                let t = AppTheme::resolve(choice, system_dark);
+                let p = t.palette;
+                let grounds = [
+                    ("background", p.background),
+                    ("surface", p.surface),
+                    ("zebra", p.zebra),
+                ];
+                let texts = [
+                    ("text", p.text),
+                    ("text_muted", p.text_muted),
+                    ("text_dim", p.text_dim),
+                    ("success", p.success),
+                    ("warning", p.warning),
+                    ("danger", p.danger),
+                    ("accent_bright", p.accent_bright),
+                ];
+                for (gn, g) in grounds {
+                    for (tn, tc) in texts {
+                        let r = contrast(tc, g);
+                        assert!(r >= 4.5, "{}: {tn} on {gn} is {r:.2}:1", t.name);
+                    }
+                }
+                let r = contrast(p.accent_text, p.accent);
+                assert!(r >= 4.5, "{}: accent_text on accent is {r:.2}:1", t.name);
+                // Selected rows paint primary text on the accent fill.
+                let r = contrast(p.text, p.accent).max(contrast(p.accent_text, p.accent));
+                assert!(r >= 4.5, "{}: selected row text is {r:.2}:1", t.name);
+            }
+        }
+    }
+
+    #[test]
+    fn system_follows_appearance() {
+        assert_eq!(AppTheme::resolve(ThemeChoice::System, true).name, "Navy");
+        assert_eq!(AppTheme::resolve(ThemeChoice::System, false).name, "Light");
+    }
+}

@@ -1,0 +1,41 @@
+# An everyday rtorrent 0.15 for running rstorrent against (not the test fixture in
+# ../rtorrent-0.15). Start it with:
+#   env UID=$(id -u) GID=$(id -g) docker compose up -d --wait
+# Host paths are mounted at the same paths inside the container, so rstorrent can treat
+# the daemon's files as local:
+#   socket:    ~/.local/share/rtorrent/rpc.socket
+#   session:   ~/.local/share/rtorrent/session
+#   downloads: ~/Downloads/rtorrent
+# Host networking: rtorrent listens on port 51413 (TCP and UDP) for peers and DHT.
+name: rstorrent-daemon
+services:
+  rtorrent:
+    build:
+      context: ../rtorrent-0.15
+      args:
+        RTORRENT_VERSION: ${RTORRENT_VERSION:-0.15.7}
+    image: rstorrent/rtorrent:${RTORRENT_VERSION:-0.15.7}
+    user: "${UID:-1000}:${GID:-1000}"
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      HOME: ${HOME}/.local/share/rtorrent
+      RT: ${HOME}/.local/share/rtorrent
+      DL: ${HOME}/Downloads/rtorrent
+    volumes:
+      - ${HOME}/.local/share/rtorrent:${HOME}/.local/share/rtorrent
+      - ${HOME}/Downloads/rtorrent:${HOME}/Downloads/rtorrent
+      - ./rtorrent.rc:/config/rtorrent.rc:ro
+    entrypoint:
+      - /usr/bin/tini
+      - --
+      - sh
+      - -c
+      - mkdir -p "$$RT/session" "$$DL" && rm -f "$$RT/rpc.socket" "$$RT/session/rtorrent.lock" && exec rtorrent -n -o import=/config/rtorrent.rc
+    healthcheck:
+      test: ["CMD-SHELL", "test -S \"$$RT/rpc.socket\""]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }

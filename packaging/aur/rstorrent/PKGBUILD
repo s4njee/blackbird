@@ -1,0 +1,36 @@
+# Maintainer: rstorrent contributors
+# Release package. Before publishing: set the license, the source URL and sha256sums for
+# the tagged release.
+pkgname=rstorrent
+pkgver=0.0.1
+pkgrel=1
+pkgdesc='Native desktop client for rtorrent 0.15 (Rust, GPUI), built for tens of thousands of torrents'
+arch=('x86_64' 'aarch64')
+url='https://github.com/s4njee/rstorrent'
+license=('LicenseRef-unknown')  # TODO: the project has no license yet
+depends=('fontconfig' 'freetype2' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland' 'libx11' 'libxcb' 'dbus')
+makedepends=('cargo' 'clang')
+optdepends=('rtorrent: the daemon rstorrent controls (0.15.x)')
+options=('!lto')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  cargo build --frozen --release -p rstorrent-app -p rstorrent-cli
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  cargo test --frozen --release -p rtorrent-rpc -p rstorrent-core
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  packaging/linux/install.sh "$pkgdir/usr" "${CARGO_TARGET_DIR:-target}/release"
+}
