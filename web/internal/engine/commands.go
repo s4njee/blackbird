@@ -98,7 +98,7 @@ func (e *Engine) QueueCommand(command Command) (<-chan CommandReport, error) {
 	}
 	command.Hashes = targets
 	e.mu.Lock()
-	if !e.connected {
+	if e.connection.Phase != Connected {
 		e.mu.Unlock()
 		return nil, ErrDisconnected
 	}

@@ -556,7 +556,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Tests exercised transitions, an audited command failure, both retention bounds, and JSONL recovery after an interrupted write. The initial inventory establishes a baseline for later additions.*
 
-**E14.7 — Reconnection**
+**E14.7 — Reconnection — in progress (codex/story/E14.7-reconnect)**
 `Depends:` E14.2 · `Area:` `engine/conn.go`
 - [ ] `Connected → Reconnecting(attempt, nextIn) → Connected`, backoff 1 s → 30 s; state broadcast to browsers
 - [ ] Last-known data stays and is marked stale; mutations are refused with a clear error while disconnected

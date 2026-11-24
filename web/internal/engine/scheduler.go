@@ -82,11 +82,12 @@ type PollStats struct {
 }
 
 type Update struct {
-	Delta   Delta
-	Global  *GlobalStats
-	Detail  *Detail
-	Command *CommandReport
-	Event   *Event
+	Delta      Delta
+	Global     *GlobalStats
+	Detail     *Detail
+	Command    *CommandReport
+	Event      *Event
+	Connection *ConnectionState
 }
 
 type Snapshot struct {
@@ -94,6 +95,7 @@ type Snapshot struct {
 	Rows       []Torrent
 	Global     GlobalStats
 	Aggregates Aggregates
+	Connection ConnectionState
 }
 
 type sessionRPC interface {
@@ -112,7 +114,7 @@ type Engine struct {
 
 	mu          sync.RWMutex
 	running     bool
-	connected   bool
+	connection  ConnectionState
 	commands    []queuedCommand
 	nextCommand uint64
 	store       *Store
@@ -137,6 +139,7 @@ func newEngine(dial func(context.Context) (sessionRPC, error), config Config) *E
 	return &Engine{
 		config: config, dial: dial, wake: make(chan struct{}, 1), store: NewStore(0),
 		browsers: make(map[string]Interest), history: newRateHistory(), events: newEventLog(),
+		connection: ConnectionState{Phase: Disconnected},
 	}
 }
 
@@ -170,6 +173,7 @@ func (e *Engine) Snapshot() Snapshot {
 	return Snapshot{
 		Epoch: e.store.Epoch(), Rows: slices.AppendSeq(rows, e.store.Rows()),
 		Global: copyGlobal(e.globals), Aggregates: e.store.Aggregates(),
+		Connection: e.connection,
 	}
 }
 
@@ -198,52 +202,18 @@ func (e *Engine) emit(update Update) {
 }
 
 func (e *Engine) publishDelta(delta Delta) {
-	events := delta.events
-	delta.events = nil
-	if !delta.Empty() {
-		e.emit(Update{Delta: delta})
+	e.publish(Update{Delta: delta})
+}
+
+func (e *Engine) publish(update Update) {
+	events := update.Delta.events
+	update.Delta.events = nil
+	if !update.Delta.Empty() || update.Connection != nil {
+		e.emit(update)
 	}
 	for _, event := range events {
 		e.record(event)
 	}
-}
-
-func (e *Engine) Run(ctx context.Context) error {
-	e.mu.Lock()
-	if e.running {
-		e.mu.Unlock()
-		return errors.New("torrent engine is already running")
-	}
-	e.running = true
-	e.mu.Unlock()
-	defer func() {
-		e.mu.Lock()
-		e.running = false
-		e.connected = false
-		pending := e.commands
-		e.commands = nil
-		e.mu.Unlock()
-		e.rejectCommands(pending, ErrDisconnected)
-	}()
-	if e.config.PersistEvents {
-		if err := e.events.open(); err != nil {
-			return fmt.Errorf("open rtorrent event log: %w", err)
-		}
-		defer func() {
-			if err := e.events.close(); err != nil {
-				e.config.Logger.Error("close rtorrent event log", "error", err)
-			}
-		}()
-	}
-	client, err := e.dial(ctx)
-	if err != nil {
-		return err
-	}
-	e.mu.Lock()
-	e.connected = true
-	e.mu.Unlock()
-	s := scheduler{engine: e, client: client, logFaults: make(map[string]string)}
-	return s.run(ctx)
 }
 
 type scheduler struct {
@@ -252,24 +222,23 @@ type scheduler struct {
 	active    bool
 	logFaults map[string]string
 
-	busy, windowBusy time.Duration
-	windowStart      time.Time
-	backoff          uint8
-	reconcile        map[string]struct{}
-	refreshFull      bool
-	refreshStatic    bool
+	busy, windowBusy          time.Duration
+	sessionStart, windowStart time.Time
+	backoff                   uint8
+	reconcile                 map[string]struct{}
+	refreshFull               bool
+	refreshStatic             bool
 }
 
 func (s *scheduler) run(ctx context.Context) error {
-	start := time.Now()
-	s.windowStart = start
-	if err := s.setupActive(ctx); err != nil {
-		return err
-	}
-	var full, static, active, global, visible, detail, swarm, tick time.Time
-	var lastFull, lastSwarm time.Time
-	var count int
+	var active, global, visible, detail, swarm, tick, lastSwarm time.Time
+	refreshed := time.Now()
+	lastFull := refreshed
+	count := s.engine.count()
 	idle := s.engine.idle()
+	config := s.engine.config.Intervals
+	full := lastFull.Add(config.full(count, idle))
+	static := refreshed.Add(interval(config.Static, 10*time.Minute))
 	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for ctx.Err() == nil {
@@ -281,7 +250,6 @@ func (s *scheduler) run(ctx context.Context) error {
 			idle = changed
 			full, active, global, visible, detail = now, now, now, now, now
 		}
-		config := s.engine.config.Intervals
 		pollFull := s.refreshFull || len(s.reconcile) > visibleLimit || !now.Before(full)
 		if pollFull {
 			pollErr := s.pollFull(ctx)
@@ -357,7 +325,7 @@ func (s *scheduler) run(ctx context.Context) error {
 				swarm = lastSwarm.Add(interval(config.Swarm, time.Minute) << s.backoff)
 			}
 			s.engine.setPollStats(PollStats{
-				Since: start, MeasuredAt: updated, Torrents: count, RPCBusy: s.busy, BackoffLevel: s.backoff,
+				Since: s.sessionStart, MeasuredAt: updated, Torrents: count, RPCBusy: s.busy, BackoffLevel: s.backoff,
 				ActiveInterval: config.active(count, idle), FullInterval: config.full(count, idle) << s.backoff,
 			})
 			tick = now.Add(time.Second)
@@ -569,15 +537,20 @@ func downloadRequest(view string, fields ...rpc.DownloadField) rpc.RowRequest {
 }
 
 func (s *scheduler) pollFull(ctx context.Context) error {
+	rows, err := s.fetchFull(ctx)
+	if err == nil {
+		s.engine.applySlim(rows, Full)
+	}
+	return err
+}
+
+func (s *scheduler) fetchFull(ctx context.Context) ([]SlimRow, error) {
 	rows := make([]SlimRow, 0, s.engine.count())
 	err := s.readRows(ctx, fullRequest, func(cells []rpc.Cell) error {
 		rows = append(rows, slimFromCells(cells))
 		return nil
 	})
-	if err == nil {
-		s.engine.applySlim(rows, Full)
-	}
-	return err
+	return rows, err
 }
 
 func (s *scheduler) pollActive(ctx context.Context) error {
@@ -613,13 +586,7 @@ func (s *scheduler) pollStatic(ctx context.Context, all bool) error {
 			needed[hash] = struct{}{}
 		}
 	}
-	rows := make([]StaticRow, 0, capacity)
-	err := s.readRows(ctx, staticRequest, func(cells []rpc.Cell) error {
-		if _, ok := needed[rowHash(textAt(cells, 0))]; all || ok {
-			rows = append(rows, staticFromCells(cells))
-		}
-		return nil
-	})
+	rows, err := s.fetchStatic(ctx, capacity, needed)
 	if err != nil {
 		return err
 	}
@@ -628,6 +595,17 @@ func (s *scheduler) pollStatic(ctx context.Context, all bool) error {
 	s.engine.mu.Unlock()
 	s.engine.publishDelta(delta)
 	return nil
+}
+
+func (s *scheduler) fetchStatic(ctx context.Context, capacity int, needed map[string]struct{}) ([]StaticRow, error) {
+	rows := make([]StaticRow, 0, capacity)
+	err := s.readRows(ctx, staticRequest, func(cells []rpc.Cell) error {
+		if _, ok := needed[rowHash(textAt(cells, 0))]; needed == nil || ok {
+			rows = append(rows, staticFromCells(cells))
+		}
+		return nil
+	})
+	return rows, err
 }
 
 func (s *scheduler) pollSwarm(ctx context.Context) error {
@@ -649,10 +627,8 @@ func (s *scheduler) pollSwarm(ctx context.Context) error {
 func (e *Engine) applySlim(rows []SlimRow, scope Scope) {
 	e.mu.Lock()
 	delta := e.store.ApplySlim(rows, scope)
-	if scope == Full && !e.modelLoaded {
-		e.modelLoaded = true
-		delta.events = slices.DeleteFunc(delta.events, func(event Event) bool { return event.Kind == EventAdded })
-		e.events.pruneTorrents(e.store)
+	if scope == Full {
+		e.initializeModel(&delta)
 	}
 	e.mu.Unlock()
 	e.publishDelta(delta)

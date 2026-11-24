@@ -15,7 +15,7 @@ func TestCommandOptimisticFaultAndAudit(t *testing.T) {
 	var updates []Update
 	e := newEngine(nil, Config{OnUpdate: func(update Update) { updates = append(updates, update) }})
 	e.applySlim([]SlimRow{{Hash: "A", Flags: Started | Transferring | Open, DownRate: 50}, {Hash: "B", Flags: Started | Transferring | Open}}, Full)
-	e.connected = true
+	e.connection.Phase = Connected
 	reply, err := e.QueueCommand(Command{UserID: "user-7", Action: Pause, Hashes: []string{"a", "b", "A"}})
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestCommandOptimisticFaultAndAudit(t *testing.T) {
 
 func TestCommandMulticallChunks(t *testing.T) {
 	e := newEngine(nil, Config{})
-	e.connected = true
+	e.connection.Phase = Connected
 	targets := make([]string, 503)
 	for i := range targets {
 		targets[i] = fmt.Sprintf("H%d", i)
