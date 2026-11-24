@@ -118,6 +118,7 @@ type Engine struct {
 	browsers    map[string]Interest
 	globals     GlobalStats
 	stats       PollStats
+	history     rateHistory
 }
 
 func New(transport *rpc.Transport, protocol rpc.Protocol, config Config) *Engine {
@@ -132,7 +133,7 @@ func newEngine(dial func(context.Context) (sessionRPC, error), config Config) *E
 	}
 	return &Engine{
 		config: config, dial: dial, wake: make(chan struct{}, 1), store: NewStore(0),
-		browsers: make(map[string]Interest),
+		browsers: make(map[string]Interest), history: newRateHistory(),
 	}
 }
 
@@ -332,7 +333,7 @@ func (s *scheduler) run(ctx context.Context) error {
 		}
 		if !now.Before(tick) {
 			updated := time.Now()
-			s.engine.tick(updated)
+			s.engine.tick(now)
 			if s.adapt(updated) {
 				full = lastFull.Add(config.full(count, idle) << s.backoff)
 				swarm = lastSwarm.Add(interval(config.Swarm, time.Minute) << s.backoff)
@@ -637,6 +638,7 @@ func (e *Engine) applySlim(rows []SlimRow, scope Scope) {
 func (e *Engine) tick(now time.Time) {
 	e.mu.Lock()
 	delta := e.store.Tick(now)
+	e.history.record(now, e.globals, e.store)
 	e.mu.Unlock()
 	e.publishDelta(delta)
 }
