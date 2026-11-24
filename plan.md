@@ -441,12 +441,14 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 *The race suite passed in 1.72 s. It exercised XML and JSON round trips over the Rust mock's Unix and TCP listeners. Scripted peers verified the two-request limit across transports, parent deadlines, size bounds, and transport error messages.*
 
-**E13.2 — HTTP(S) transport — in progress (codex/story/E13.2-http-transport)**
+**E13.2 — HTTP(S) transport**
 `Depends:` E13.1 · `Area:` `internal/rpc/http.go`
 *As a user whose daemon sits behind nginx, I want HTTPS with basic auth, so that the server can manage a remote daemon.*
-- [ ] `http(s)://host/RPC2`, basic auth, keep-alive reuse, system roots, optional custom CA file, optional pinned SHA-256 certificate fingerprint
-- [ ] The password comes from config via a file reference or env var, never inline in logs
+- [x] `http(s)://host/RPC2`, basic auth, keep-alive reuse, system roots, optional custom CA file, optional pinned SHA-256 certificate fingerprint
+- [x] The password comes from config via a file reference or env var, never inline in logs
 - Verify: `go test ./internal/rpc -run HTTP -tags integration` against the Docker nginx sidecar
+
+*The HTTP suite passed against the Docker nginx sidecar, including unauthenticated rejection and authenticated XML and JSON calls to rtorrent 0.15.7. Local TLS tests covered CA and pin validation. Each credential source reused one connection for four chunked responses.*
 
 **E13.3 — XML-RPC codec**
 `Depends:` E13.1, W-S4 · `Area:` `internal/rpc/xmlrpc/`

@@ -20,4 +20,17 @@ listen = "127.0.0.1:8080"
 
 `RSTORRENT_WEB_LISTEN` takes precedence over `listen`. The scaffold accepts IPv4 and IPv6 loopback addresses.
 
+## Daemon connection settings
+
+```toml
+[daemon]
+url = "https://seedbox.example/RPC2"
+username = "rstorrent"
+password_env = "SEEDBOX_RPC_PASSWORD"
+```
+
+Use either `password_env` or `password_file`. File paths are relative to the config file when given as relative paths. HTTPS uses system certificate roots by default. Set `ca_file` to add a local CA or `pin_sha256` to trust an exact leaf certificate. `RSTORRENT_WEB_DAEMON_URL` overrides the URL from the config.
+
+For transport development, `go test -race ./internal/rpc -run SCGI` from `web` uses the Rust testkit. Set `RSTORRENT_TESTKIT` to select its binary or `RSTORRENT_MOCK` to use a running SCGI mock. With the Docker nginx sidecar running, `go test ./internal/rpc -run HTTP -tags integration` checks its RPC connection. Set `RSTORRENT_HTTP_PORT` if the sidecar uses a port other than 18080.
+
 From `web`, `go run ./cmd/fakelive --torrents 10000 --churn 2500` serves synthetic live data on port 8090. For client development, run Vite with `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090` to proxy its health and API requests there. See the [wire contract](protocol/protocol.md) for example requests and frames.

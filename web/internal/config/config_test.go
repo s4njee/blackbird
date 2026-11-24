@@ -97,3 +97,30 @@ func writeConfig(t *testing.T, dir, contents string) string {
 	}
 	return path
 }
+
+func TestDaemonCredentialReferences(t *testing.T) {
+	t.Setenv("RSTORRENT_WEB_DAEMON_URL", "https://example.test/RPC2")
+	dir := t.TempDir()
+	cfg, err := Load(writeConfig(t, dir, `[daemon]
+url = "https://ignored.test"
+username = "rpc"
+password_file = "private/password"
+ca_file = "certs/ca.pem"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Daemon.URL != "https://example.test/RPC2" ||
+		cfg.Daemon.PasswordFile != filepath.Join(dir, "private", "password") ||
+		cfg.Daemon.CAFile != filepath.Join(dir, "certs", "ca.pem") {
+		t.Fatalf("unexpected daemon config: %+v", cfg.Daemon)
+	}
+
+	_, err = Load(writeConfig(t, dir, `[daemon]
+username = "rpc"
+password = "inline-secret"
+`))
+	if err == nil || !strings.Contains(err.Error(), "daemon.password") || strings.Contains(err.Error(), "inline-secret") {
+		t.Fatal("config check should report the inline password key without its value")
+	}
+}
