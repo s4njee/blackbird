@@ -289,3 +289,18 @@ func consumeSCGIRequest(conn net.Conn) error {
 	_, err = io.CopyN(io.Discard, reader, int64(bodyLen))
 	return err
 }
+
+func FuzzSCGIResponse(f *testing.F) {
+	for _, data := range []string{
+		"Status: 200 OK\r\nContent-Type: text/xml\r\nContent-Length: 2\r\n\r\nok",
+		"Content-Type: application/json\n\n{}", "", "Content-Length: 7\n\nshort",
+	} {
+		f.Add([]byte(data))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		status, body, err := readSCGIResponse(bytes.NewReader(data), 4<<10)
+		if err == nil && (status < 0 || status > 65535 || len(body) > 4<<10) {
+			t.Fatal("response exceeded accepted bounds")
+		}
+	})
+}

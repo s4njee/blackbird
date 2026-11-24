@@ -41,5 +41,6 @@ func Text(text string) Cell           { return Cell{text: text} }
 func (c Cell) Int() (int64, bool)     { return c.number, c.numeric }
 func (c Cell) String() (string, bool) { return c.text, !c.numeric }
 
-// RowFunc receives a row whose slice may be reused by the decoder after it returns.
+// RowFunc receives a row whose slice may be reused by the decoder after it
+// returns. Treat rows as provisional until the surrounding decode succeeds.
 type RowFunc func([]Cell) error
