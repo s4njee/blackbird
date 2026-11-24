@@ -57,8 +57,9 @@ type Interest struct {
 
 type Detail struct {
 	Focus
-	Rows   [][]rpc.Cell
-	Fields []rpc.Result // General detail, in generalFields order.
+	Rows         [][]rpc.Cell
+	Fields       []rpc.Result // General detail, in generalFields order.
+	NextAnnounce int64        // Earliest positive tracker announce time for General.
 }
 
 type GlobalStats struct {
@@ -705,11 +706,22 @@ func (s *scheduler) pollGlobal(ctx context.Context) error {
 func (s *scheduler) pollDetail(ctx context.Context, focus Focus) error {
 	detail := Detail{Focus: focus}
 	if focus.Tab == General {
-		results, err := s.batch(ctx, downloadCalls(focus.Hash, generalFields), nil)
+		announces, err := rpc.TrackerMulticall(focus.Hash, rpc.TrackerActivityTimeNext)
 		if err != nil {
 			return err
 		}
-		detail.Fields = results
+		calls := append(downloadCalls(focus.Hash, generalFields), announces.Call())
+		sink := announces.RowSink(func(cells []rpc.Cell) error {
+			if next := intAt(cells, 0); next > 0 && (detail.NextAnnounce == 0 || next < detail.NextAnnounce) {
+				detail.NextAnnounce = next
+			}
+			return nil
+		})
+		results, err := s.batch(ctx, calls, map[int]rpc.RowFunc{len(generalFields): sink})
+		if err != nil {
+			return err
+		}
+		detail.Fields = results[:len(generalFields)]
 	} else {
 		request, err := detailRequest(focus)
 		if err != nil {

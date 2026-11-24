@@ -23,7 +23,7 @@ func TestSchedulerDockerBudget(t *testing.T) {
 	if address == "" {
 		t.Skip("set RSTORRENT_ENGINE_TEST_URL to an rtorrent daemon with 10,000 torrents")
 	}
-	window := 65 * time.Second
+	window := 120 * time.Second
 	if value := os.Getenv("RSTORRENT_ENGINE_TEST_WINDOW"); value != "" {
 		var err error
 		window, err = time.ParseDuration(value)
@@ -103,7 +103,7 @@ func measureScheduler(t *testing.T, transport *rpc.Transport, browsers int, wind
 	smokeDeadline := time.Now().Add(window + 5*time.Second)
 	firstDetails, firstGlobals := details.Load(), globals.Load()
 	end := begin
-	for end.MeasuredAt.Sub(begin.MeasuredAt) < window {
+	for end.MeasuredAt.Sub(begin.MeasuredAt) < window-500*time.Millisecond {
 		if time.Now().After(smokeDeadline) {
 			t.Fatal("scheduler stopped producing poll measurements")
 		}

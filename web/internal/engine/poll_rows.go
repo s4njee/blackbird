@@ -27,7 +27,6 @@ var staticFields = []rpc.DownloadField{
 var generalFields = []rpc.DownloadField{
 	rpc.DownloadBitfield, rpc.DownloadChunksSeen, rpc.DownloadSizeChunks, rpc.DownloadCompletedChunks,
 	rpc.DownloadSkipTotal, rpc.DownloadPeersMax, rpc.DownloadPeersConnected, rpc.DownloadTimestampStarted,
-	rpc.DownloadTrackerNextAnnounce,
 }
 
 func intAt(row []rpc.Cell, i int) int64 {
