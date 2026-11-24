@@ -308,7 +308,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | Milestone | Lane | Goal | Epics | Exit demo | Status |
 |---|---|---|---|---|---|
 | **M10 v2 foundations** | all | Scaffolds, shared spec and tokens, protocol v0, spikes | E12 | `make -C web build` produces one binary serving the Solid shell; ADR-0006…0009 written | done (2026-11-24) |
-| **M11 Go RPC client** | W-back | Talk to rtorrent from Go, fast | E13 | `rstorrent-web rpc list` prints 10k torrents in < 1 s (JSON) | in progress |
+| **M11 Go RPC client** | W-back | Talk to rtorrent from Go, fast | E13 | `rstorrent-web rpc list` prints 10k torrents in < 1 s (JSON) | done (2026-11-24) |
 | **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | not started |
 | **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | not started |
 | **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | not started |
@@ -428,6 +428,8 @@ Story format: **ID — title** · `Depends` · `Area`, then the user story, acce
 
 #### Epic E13: rtorrent RPC client in Go (`web/internal/rpc`)
 
+**Status: done (2026-11-24).** The JSON CLI listing printed 10,000 Docker torrents in 99.18 ms median. M12 uses the client for polling and reconnects.
+
 A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tests and fixtures are the reference.
 
 **E13.1 — SCGI transport**
@@ -479,11 +481,13 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 *The catalogue test matched all 87 columns to the Rust declarations and shared documentation. The recordings exercised row widths and types in both protocols. The mock supplied nonempty peer rows. Docker validated all download columns across 10,000 torrents and round-tripped a label. The bulk test observed batches of 500, 500, and 1.*
 
-**E13.6 — Debug CLI — in progress (codex/story/E13.6-rpc-cli)**
+**E13.6 — Debug CLI**
 `Depends:` E13.5 · `Area:` `cmd/rstorrent-web/rpc.go`
-- [ ] `rstorrent-web rpc call <method> [args…]`, `rpc list [--json]`, `rpc stats`, `rpc bench --fields N`, with `--url`
-- [ ] Exit demo: `rpc list` over 10k Docker torrents in < 1 s (JSON-RPC)
+- [x] `rstorrent-web rpc call <method> [args…]`, `rpc list [--json]`, `rpc stats`, `rpc bench --fields N`, with `--url`
+- [x] Exit demo: `rpc list` over 10k Docker torrents in < 1 s (JSON-RPC)
 - Verify: run against `docker/rtorrent-0.15` loaded with 10k fixtures; note timings here
+
+*All four commands passed against an isolated Docker rtorrent 0.15.7 stack. Seven JSON listings returned 10,000 unique hashes and 2,514,809 output bytes each. The median was 99.18 ms and the slowest run was 100.95 ms, including process startup and output capture. The 25-column JSON bench measured 82.18 ms median. The workstation was an AMD Ryzen 9 7900X.*
 
 ---
 

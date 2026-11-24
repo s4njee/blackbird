@@ -34,4 +34,15 @@ Use either `password_env` or `password_file`. File paths are relative to the con
 
 For transport development, `go test -race ./internal/rpc -run SCGI` from `web` uses the Rust testkit. Set `RSTORRENT_TESTKIT` to select its binary or `RSTORRENT_MOCK` to use a running SCGI mock. With the Docker nginx sidecar running, `go test ./internal/rpc -run HTTP -tags integration` checks its RPC connection. Set `RSTORRENT_HTTP_PORT` if the sidecar uses a port other than 18080.
 
+## Debug RPC commands
+
+```sh
+web/bin/rstorrent-web rpc call --url scgi://127.0.0.1:15000 system.client_version
+web/bin/rstorrent-web rpc list --url scgi://127.0.0.1:15000 --json
+web/bin/rstorrent-web rpc stats --url scgi://127.0.0.1:15000
+web/bin/rstorrent-web rpc bench --url scgi://127.0.0.1:15000 --fields 25
+```
+
+The CLI uses `[daemon]` from the config when `--url` is omitted. Supply a target as the first RPC argument where the [calling conventions](../docs/field-mapping.md#calling-conventions) require it. The JSON listing prints one torrent per line, and connection metadata goes to stderr. The 10,000-torrent benchmark uses the [Docker fixture-loading procedure](../README.md#real-rtorrent-015-in-docker).
+
 From `web`, `go run ./cmd/fakelive --torrents 10000 --churn 2500` serves synthetic live data on port 8090. For client development, run Vite with `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090` to proxy its health and API requests there. See the [wire contract](protocol/protocol.md) for example requests and frames.
