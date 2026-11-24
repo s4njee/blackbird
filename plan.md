@@ -507,10 +507,10 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *At 10,000 rows, the T2 apply benchmark took 0.239 ms unchanged and 0.403 ms with every row changed on an AMD Ryzen 9 7900X. The unchanged case allocated zero bytes per operation.*
 
-**E14.2 — Poll scheduler — in progress (codex/story/E14.2-poll-scheduler)**
+**E14.2 — Poll scheduler**
 `Depends:` E14.1 · `Area:` `engine/scheduler.go`
 *As an operator, I want live data without overloading rtorrent, whatever the number of open browsers.*
-- [ ] Tiers T1 (custom view `rstorrent_active`, recreated on reconnect), T2, T3, T4 (flattened tracker columns), Global, Detail, with the desktop's default intervals and scaling by torrent count
+- [x] Tiers T1 (custom view `rstorrent_active`, recreated on reconnect), T2, T3, T4 (flattened tracker columns), Global, Detail, with the desktop's default intervals and scaling by torrent count
 - [x] T0 = union of `visible` ids from all browsers, capped at 200, every 1 s
 - [x] Detail polling only for focused (hash, tab) pairs, deduplicated across browsers
 - [x] Adaptive back-off: RPC busy > 10% for 10 s doubles T2/T4 intervals up to a cap; recovers when load drops
@@ -556,12 +556,14 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Tests exercised transitions, an audited command failure, both retention bounds, and JSONL recovery after an interrupted write. The initial inventory establishes a baseline for later additions.*
 
-**E14.7 — Reconnection — in progress (codex/story/E14.7-reconnect)**
+**E14.7 — Reconnection**
 `Depends:` E14.2 · `Area:` `engine/conn.go`
-- [ ] `Connected → Reconnecting(attempt, nextIn) → Connected`, backoff 1 s → 30 s; state broadcast to browsers
-- [ ] Last-known data stays and is marked stale; mutations are refused with a clear error while disconnected
-- [ ] After reconnect a full T2 + T3 resync produces a correct delta (removed torrents go, new ones appear); the custom view is recreated
+- [x] `Connected → Reconnecting(attempt, nextIn) → Connected`, backoff 1 s → 30 s; state broadcast to browsers
+- [x] Last-known data stays and is marked stale; mutations are refused with a clear error while disconnected
+- [x] After reconnect a full T2 + T3 resync produces a correct delta (removed torrents go, new ones appear); the custom view is recreated
 - Verify: `go test ./internal/engine -run Reconnect` (mock killed and restarted mid-poll)
+
+*The HTTP mock stopped mid-response and missed the first retry. After it restarted, the engine cleared the stale flag, retained the surviving torrent's ID and store epoch, and published one combined inventory and metadata delta. Both sessions installed the active view.*
 
 **E14.8 — Queue enforcement**
 `Depends:` E14.4 · `Area:` `engine/queue.go`
