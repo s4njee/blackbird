@@ -450,14 +450,16 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 *The HTTP suite passed against the Docker nginx sidecar, including unauthenticated rejection and authenticated XML and JSON calls to rtorrent 0.15.7. Local TLS tests covered CA and pin validation. Each credential source reused one connection for four chunked responses.*
 
-**E13.3 — XML-RPC codec — in progress (codex/story/E13.3-xmlrpc-codec)**
+**E13.3 — XML-RPC codec**
 `Depends:` E13.1, W-S4 · `Area:` `internal/rpc/xmlrpc/`
-- [ ] Encodes string, i4/i8, boolean, double, base64, array, struct
-- [ ] Streams `d.multicall2` / `system.multicall` responses into typed rows without building a generic tree
-- [ ] Decodes the shared 10k × 25-field fixture in ≤ 50 ms (benchmark in `go test -bench`)
-- [ ] Faults map to `*rpc.Fault{Code, Message}`
-- [ ] `go test -fuzz` targets for the decoder and the SCGI response parser; 10 minutes each without a panic; CI runs 60 s each
+- [x] Encodes string, i4/i8, boolean, double, base64, array, struct
+- [x] Streams `d.multicall2` / `system.multicall` responses into typed rows without building a generic tree
+- [x] Decodes the shared 10k × 25-field fixture in ≤ 50 ms (benchmark in `go test -bench`)
+- [x] Faults map to `*rpc.Fault{Code, Message}`
+- [x] `go test -fuzz` targets for the decoder and the SCGI response parser; 10 minutes each without a panic; CI runs 60 s each
 - Verify: `go test ./internal/rpc/xmlrpc -bench . -run Fixture`
+
+*Typed fixture decode measured 18.47 ms median across three runs on the Ryzen 9 7900X workstation. Docker streamed 10,000 XML rows as both a direct call and a nested batch result. The XML and SCGI fuzz jobs both passed 10 minutes, with 52,668,550 and 23,034,244 executions respectively.*
 
 **E13.4 — JSON-RPC codec and negotiation**
 `Depends:` E13.3 · `Area:` `internal/rpc/jsonrpc/`, `client.go`
@@ -468,12 +470,14 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 *All nine recorded fixture pairs passed. Docker tests negotiated JSON and forced XML against rtorrent 0.15.7, then streamed a 10,000-row result inside a batch under both protocols. Local tests checked XML fallback for raw loads and binary arguments, and verified metadata logging.*
 
-**E13.5 — Typed fields and multicall builders — in progress (codex/story/E13.5-typed-fields)**
+**E13.5 — Typed fields and multicall builders**
 `Depends:` E13.4 · `Area:` `internal/rpc/fields.go`, `cmd.go`
 *As an engine developer, I want typed fields, so that field lists and decoding can't drift apart.*
-- [ ] A `Field` table (method string, kind, unit) mirroring `rtorrent-rpc/src/rows.rs`; a test checks every field against `docs/field-mapping.md` and the recorded fixtures
-- [ ] Builders for `system.multicall`, `d.multicall2`, `t/p/f.multicall`, `load.*`, `d.*.set`, `throttle.*`, `view.*`, bulk calls chunked by 500
+- [x] A `Field` table (method string, kind, unit) mirroring the Rust field enums in `rtorrent-rpc/src/cmd.rs`; a test checks every field against `docs/field-mapping.md` and the recorded fixtures
+- [x] Builders for `system.multicall`, `d.multicall2`, `t/p/f.multicall`, `load.*`, `d.*.set`, `throttle.*`, `view.*`, bulk calls chunked by 500
 - Verify: `go test ./internal/rpc/...`
+
+*The catalogue test matched all 87 columns to the Rust declarations and shared documentation. The recordings exercised row widths and types in both protocols. The mock supplied nonempty peer rows. Docker validated all download columns across 10,000 torrents and round-tripped a label. The bulk test observed batches of 500, 500, and 1.*
 
 **E13.6 — Debug CLI**
 `Depends:` E13.5 · `Area:` `cmd/rstorrent-web/rpc.go`

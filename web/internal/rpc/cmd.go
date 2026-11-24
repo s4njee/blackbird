@@ -26,16 +26,23 @@ func (r RowRequest) Call() Call {
 // ReadRows checks the row width and scalar kinds against the requested columns.
 func (c *Client) ReadRows(ctx context.Context, request RowRequest, yield RowFunc) (int, error) {
 	return c.CallRows(ctx, request.call, func(row []Cell) error {
-		if len(row) != len(request.columns) {
-			return &wire.DecodeError{Detail: fmt.Sprintf("%s returned %d columns, expected %d", request.call.Method, len(row), len(request.columns))}
-		}
-		for i, column := range request.columns {
-			if _, integer := row[i].Int(); integer != (column.Kind == FieldInt) {
-				return &wire.DecodeError{Detail: fmt.Sprintf("%s at column %d should return a %s", column.Method, i, column.Kind)}
-			}
+		if err := request.validate(row); err != nil {
+			return err
 		}
 		return yield(row)
 	})
+}
+
+func (r RowRequest) validate(row []Cell) error {
+	if len(row) != len(r.columns) {
+		return &wire.DecodeError{Detail: fmt.Sprintf("%s returned %d columns, expected %d", r.call.Method, len(row), len(r.columns))}
+	}
+	for i, column := range r.columns {
+		if _, integer := row[i].Int(); integer != (column.Kind == FieldInt) {
+			return &wire.DecodeError{Detail: fmt.Sprintf("%s at column %d should return a %s", column.Method, i, column.Kind)}
+		}
+	}
+	return nil
 }
 
 func DownloadMulticall(view string, fields ...DownloadField) (RowRequest, error) {

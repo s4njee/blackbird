@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -99,8 +100,46 @@ func TestSCGIMock(t *testing.T) {
 			if err != nil || !bytes.Contains(response, []byte(`"result":"0.15.7"`)) {
 				t.Fatalf("unexpected response %q, %v", response, err)
 			}
+			if os.Getenv("RSTORRENT_MOCK") == "" {
+				checkMockPeerColumns(t, transport)
+			}
 		})
 	}
+}
+
+func checkMockPeerColumns(t *testing.T, transport *Transport) {
+	t.Helper()
+	c, err := Connect(t.Context(), transport, Auto, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := DownloadMulticall("main", DownloadHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hashes []string
+	_, err = c.ReadRows(t.Context(), request, func(row []Cell) error {
+		hash, _ := row[0].String()
+		hashes = append(hashes, hash)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, hash := range hashes {
+		request, err := PeerMulticall(hash, PeerFields()...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		count, err := c.ReadRows(t.Context(), request, func([]Cell) error { return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if count > 0 {
+			return
+		}
+	}
+	t.Fatal("the Rust mock returned no peers to validate the peer field kinds")
 }
 
 func TestSCGITransportErrors(t *testing.T) {

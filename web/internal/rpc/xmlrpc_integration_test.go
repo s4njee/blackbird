@@ -110,3 +110,55 @@ func TestConformanceDockerCodecs(t *testing.T) {
 		})
 	}
 }
+
+func TestFieldsDocker(t *testing.T) {
+	c, err := Connect(t.Context(), integrationSCGI(t), Auto, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := DownloadMulticall("main", DownloadFields()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var firstHash, previousLabel string
+	n, err := c.ReadRows(t.Context(), request, func(row []Cell) error {
+		if firstHash == "" {
+			firstHash, _ = row[DownloadHash].String()
+			previousLabel, _ = row[DownloadCustom1].String()
+		}
+		return nil
+	})
+	if err != nil || n == 0 {
+		t.Fatalf("expected at least one download row from Docker fixtures; got %d rows: %v", n, err)
+	}
+	f, ferr := FileMulticall(firstHash, FileFields()...)
+	p, perr := PeerMulticall(firstHash, PeerFields()...)
+	tr, terr := TrackerMulticall(firstHash, TrackerFields()...)
+	if ferr != nil || perr != nil || terr != nil {
+		t.Fatalf("build detail multicalls: %v %v %v", ferr, perr, terr)
+	}
+	for _, call := range []RowRequest{f, p, tr} {
+		if _, err := c.ReadRows(t.Context(), call, func([]Cell) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const label = "M11 integration test"
+	changed := DownloadLabelSet(firstHash, label)
+	if _, err := c.Call(t.Context(), changed.Method, changed.Params...); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		restore := DownloadLabelSet(firstHash, previousLabel)
+		if _, err := c.Call(t.Context(), restore.Method, restore.Params...); err != nil {
+			t.Error(err)
+		}
+	}()
+	get, err := DownloadGet(firstHash, DownloadCustom1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := c.Call(t.Context(), get.Method, get.Params...); err != nil || result != label {
+		t.Fatalf("label did not round trip: %v, %v", result, err)
+	}
+	t.Logf("validated all download columns for %d Docker fixture torrents", n)
+}
