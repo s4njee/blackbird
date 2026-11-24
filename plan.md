@@ -308,7 +308,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | Milestone | Lane | Goal | Epics | Exit demo | Status |
 |---|---|---|---|---|---|
 | **M10 v2 foundations** | all | Scaffolds, shared spec and tokens, protocol v0, spikes | E12 | `make -C web build` produces one binary serving the Solid shell; ADR-0006…0009 written | done (2026-11-24) |
-| **M11 Go RPC client** | W-back | Talk to rtorrent from Go, fast | E13 | `rstorrent-web rpc list` prints 10k torrents in < 1 s (JSON) | not started |
+| **M11 Go RPC client** | W-back | Talk to rtorrent from Go, fast | E13 | `rstorrent-web rpc list` prints 10k torrents in < 1 s (JSON) | in progress |
 | **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | not started |
 | **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | not started |
 | **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | not started |
@@ -430,7 +430,7 @@ Story format: **ID — title** · `Depends` · `Area`, then the user story, acce
 
 A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tests and fixtures are the reference.
 
-**E13.1 — SCGI transport**
+**E13.1 — SCGI transport — in progress (codex/story/E13.1-scgi-transport)**
 `Depends:` E12.2 · `Area:` `internal/rpc/scgi.go`, `transport.go`
 *As the server, I want to reach rtorrent over a Unix socket or TCP, so that it works with local and LAN daemons.*
 - [ ] URLs `unix:///path/rpc.socket` and `scgi://host:port`, parsed by the same rules as the desktop (`endpoint.rs`)
