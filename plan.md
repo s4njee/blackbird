@@ -539,12 +539,14 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *The mock tests verified rollback and user attribution for an individual daemon fault, followed by reconciliation of the successful row. A 503-target request used batches of 500 and 3. Docker rtorrent 0.15.7 returned a successful fixture update and a missing-target fault in one XML system.multicall while the polling session used JSON.*
 
-**E14.5 — History — in progress (codex/story/E14.5-rate-history)**
+**E14.5 — History**
 `Depends:` E14.2 · `Area:` `engine/history.go`
-- [ ] Global down/up: 3,600 × 1 s samples (60 min, for the Stats graph and top-bar sparkline)
-- [ ] Per torrent: 300 × 1 s for torrents active in the last 5 minutes; released when inactive
-- [ ] ≤ 10 MB at 10k torrents with 500 active
+- [x] Global down/up: 3,600 × 1 s samples (60 min, for the Stats graph and top-bar sparkline)
+- [x] Per torrent: 300 × 1 s for torrents active in the last 5 minutes; released when inactive
+- [x] ≤ 10 MB at 10k torrents with 500 active
 - Verify: `go test ./internal/engine -run History -bench History`
+
+*With 10,000 torrents and 500 active, allocating all 501 series took 4.27 MB. Recording a minute-independent steady sample took 17.1 µs with zero allocations. The retention test verified ring order and release after five minutes without traffic.*
 
 **E14.6 — Event log**
 `Depends:` E14.3 · `Area:` `engine/eventlog.go`
