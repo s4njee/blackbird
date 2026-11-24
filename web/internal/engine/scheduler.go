@@ -31,9 +31,10 @@ type PollIntervals struct {
 }
 
 type Config struct {
-	Intervals PollIntervals
-	Logger    *slog.Logger
-	OnUpdate  func(Update) // Called serially outside engine locks. Return promptly.
+	Intervals     PollIntervals
+	Logger        *slog.Logger
+	OnUpdate      func(Update) // Called serially outside engine locks. Return promptly.
+	PersistEvents bool
 }
 
 type DetailTab uint8
@@ -85,7 +86,7 @@ type Update struct {
 	Global  *GlobalStats
 	Detail  *Detail
 	Command *CommandReport
-	Fault   *CommandFault
+	Event   *Event
 }
 
 type Snapshot struct {
@@ -119,6 +120,8 @@ type Engine struct {
 	globals     GlobalStats
 	stats       PollStats
 	history     rateHistory
+	events      *eventLog
+	modelLoaded bool
 }
 
 func New(transport *rpc.Transport, protocol rpc.Protocol, config Config) *Engine {
@@ -133,7 +136,7 @@ func newEngine(dial func(context.Context) (sessionRPC, error), config Config) *E
 	}
 	return &Engine{
 		config: config, dial: dial, wake: make(chan struct{}, 1), store: NewStore(0),
-		browsers: make(map[string]Interest), history: newRateHistory(),
+		browsers: make(map[string]Interest), history: newRateHistory(), events: newEventLog(),
 	}
 }
 
@@ -195,8 +198,13 @@ func (e *Engine) emit(update Update) {
 }
 
 func (e *Engine) publishDelta(delta Delta) {
+	events := delta.events
+	delta.events = nil
 	if !delta.Empty() {
 		e.emit(Update{Delta: delta})
+	}
+	for _, event := range events {
+		e.record(event)
 	}
 }
 
@@ -217,6 +225,16 @@ func (e *Engine) Run(ctx context.Context) error {
 		e.mu.Unlock()
 		e.rejectCommands(pending, ErrDisconnected)
 	}()
+	if e.config.PersistEvents {
+		if err := e.events.open(); err != nil {
+			return fmt.Errorf("open rtorrent event log: %w", err)
+		}
+		defer func() {
+			if err := e.events.close(); err != nil {
+				e.config.Logger.Error("close rtorrent event log", "error", err)
+			}
+		}()
+	}
 	client, err := e.dial(ctx)
 	if err != nil {
 		return err
@@ -631,6 +649,11 @@ func (s *scheduler) pollSwarm(ctx context.Context) error {
 func (e *Engine) applySlim(rows []SlimRow, scope Scope) {
 	e.mu.Lock()
 	delta := e.store.ApplySlim(rows, scope)
+	if scope == Full && !e.modelLoaded {
+		e.modelLoaded = true
+		delta.events = slices.DeleteFunc(delta.events, func(event Event) bool { return event.Kind == EventAdded })
+		e.events.pruneTorrents(e.store)
+	}
 	e.mu.Unlock()
 	e.publishDelta(delta)
 }

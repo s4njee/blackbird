@@ -47,6 +47,7 @@ type Delta struct {
 	Added   []IDMask
 	Removed []IDMask
 	Changed []IDMask
+	events  []Event
 }
 
 func (d Delta) Empty() bool { return len(d.Added)+len(d.Removed)+len(d.Changed) == 0 }
@@ -141,6 +142,7 @@ type Store struct {
 	pendingStatic int
 	stallPending  map[ID]time.Time
 	aggregate     Aggregates
+	unconfirmed   map[ID]eventBefore
 
 	static    []StaticRow
 	flags     []Flags
@@ -163,6 +165,7 @@ func NewStore(capacity int) *Store {
 		seen:         make([]uint64, 0, capacity),
 		strings:      make(internPool),
 		stallPending: make(map[ID]time.Time),
+		unconfirmed:  make(map[ID]eventBefore),
 		aggregate:    Aggregates{ByLabel: make(map[string]LabelTotals), ByTracker: make(map[string]uint32)},
 		static:       make([]StaticRow, 0, capacity),
 		flags:        make([]Flags, 0, capacity),
@@ -248,6 +251,7 @@ func (s *Store) add(hash string) ID {
 func (s *Store) remove(id ID) {
 	s.aggregate.update(s.aggregateRow(id), aggregateRow{})
 	delete(s.stallPending, id)
+	delete(s.unconfirmed, id)
 	row := s.static[id]
 	for _, text := range []string{row.Label, row.Directory, row.TrackerHost, row.TrackerURLs, row.Throttle, s.messages[id]} {
 		s.strings.release(text)
@@ -297,8 +301,13 @@ func (s *Store) applySlimAt(rows []SlimRow, scope Scope, now time.Time) Delta {
 			s.nextActive = append(s.nextActive, id)
 		}
 		var before aggregateRow
+		prior := s.eventBefore(id)
 		if known {
 			before = s.aggregateRow(id)
+			if prior.flags.Has(Optimistic) {
+				prior = s.unconfirmed[id]
+				delete(s.unconfirmed, id)
+			}
 		}
 		mask := s.applySlim(id, row) | s.sampleDerived(id, row.DownRate, now)
 		if mask&(FlagsChanged|Message|Peers|Rates) != 0 {
@@ -307,8 +316,10 @@ func (s *Store) applySlimAt(rows []SlimRow, scope Scope, now time.Time) Delta {
 		if !known {
 			s.aggregate.update(before, s.aggregateRow(id))
 			delta.Added = append(delta.Added, IDMask{id, row.Hash, AllFields})
+			delta.events = append(delta.events, Event{At: now, Kind: EventAdded, Level: Info, Hash: row.Hash, Message: "Torrent added"})
 		} else if mask != 0 {
 			s.aggregate.update(before, s.aggregateRow(id))
+			s.noteChanges(&delta, id, prior, mask, now)
 			delta.Changed = append(delta.Changed, IDMask{id, row.Hash, mask})
 		}
 	}
@@ -318,6 +329,7 @@ func (s *Store) applySlimAt(rows []SlimRow, scope Scope, now time.Time) Delta {
 			if row.Hash != "" && s.seen[i] != generation {
 				id := ID(i)
 				delta.Removed = append(delta.Removed, IDMask{id, row.Hash, AllFields})
+				delta.events = append(delta.events, Event{At: now, Kind: EventRemoved, Level: Info, Hash: row.Hash, Message: "Torrent removed"})
 				s.remove(id)
 			}
 		}
@@ -334,6 +346,7 @@ func (s *Store) applySlimAt(rows []SlimRow, scope Scope, now time.Time) Delta {
 				continue
 			}
 			before := s.aggregateRow(id)
+			prior := s.eventBefore(id)
 			var mask Mask
 			if s.downRates[id] != 0 || s.upRates[id] != 0 {
 				s.downRates[id], s.upRates[id] = 0, 0
@@ -343,6 +356,9 @@ func (s *Store) applySlimAt(rows []SlimRow, scope Scope, now time.Time) Delta {
 			if mask != 0 {
 				mask |= s.deriveStatus(id, now)
 				s.aggregate.update(before, s.aggregateRow(id))
+				if !prior.flags.Has(Optimistic) {
+					s.noteChanges(&delta, id, prior, mask, now)
+				}
 				delta.Changed = append(delta.Changed, IDMask{id, s.static[id].Hash, mask})
 			}
 		}
@@ -385,6 +401,7 @@ func (s *Store) applyStaticAt(rows []StaticRow, now time.Time) Delta {
 		}
 		old := &s.static[id]
 		before := s.aggregateRow(id)
+		prior := s.eventBefore(id)
 		if !s.flags[id].Has(HasStatic) {
 			s.pendingStatic--
 		}
@@ -392,6 +409,9 @@ func (s *Store) applyStaticAt(rows []StaticRow, now time.Time) Delta {
 		if mask != 0 {
 			mask |= s.deriveStatus(id, now)
 			s.aggregate.update(before, s.aggregateRow(id))
+			if !prior.flags.Has(Optimistic) {
+				s.noteChanges(&delta, id, prior, mask, now)
+			}
 			delta.Changed = append(delta.Changed, IDMask{id, row.Hash, mask})
 		}
 	}

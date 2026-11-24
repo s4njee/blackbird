@@ -45,8 +45,7 @@ func statusFor(flags Flags, size uint64, message string, blocked bool, stalled b
 		return Checking
 	}
 	message = strings.TrimSpace(message)
-	trackerTrouble := strings.HasPrefix(message, "Tracker:") || strings.HasPrefix(message, "Tracker ") ||
-		strings.Contains(message, "tracker") && !strings.Contains(message, "Storage")
+	trackerTrouble := trackerMessage(message)
 	switch {
 	case message != "" && !trackerTrouble:
 		return Errored
@@ -67,4 +66,9 @@ func statusFor(flags Flags, size uint64, message string, blocked bool, stalled b
 	default:
 		return Paused
 	}
+}
+
+func trackerMessage(message string) bool {
+	return strings.HasPrefix(message, "Tracker:") || strings.HasPrefix(message, "Tracker ") ||
+		strings.Contains(message, "tracker") && !strings.Contains(message, "Storage")
 }

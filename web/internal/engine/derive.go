@@ -66,8 +66,12 @@ func (s *Store) Tick(now time.Time) Delta {
 		}
 		delete(s.stallPending, id)
 		before := s.aggregateRow(id)
+		prior := s.eventBefore(id)
 		if mask := s.deriveStatus(id, now); mask != 0 {
 			s.aggregate.update(before, s.aggregateRow(id))
+			if !prior.flags.Has(Optimistic) {
+				s.noteChanges(&delta, id, prior, mask, now)
+			}
 			delta.Changed = append(delta.Changed, IDMask{id, s.static[id].Hash, mask})
 		}
 	}
@@ -88,12 +92,16 @@ func (s *Store) applySwarmAt(rows []SwarmRow, now time.Time) Delta {
 		seeds, peers, failing := scrapeSummary(row.Scrape)
 		d := &s.derived[id]
 		before := s.aggregateRow(id)
+		prior := s.eventBefore(id)
 		mask := change(&d.SwarmSeeds, seeds, SwarmChanged) |
 			change(&d.SwarmPeers, peers, SwarmChanged) |
 			change(&d.allFailing, failing, FlagsChanged)
 		if mask != 0 {
 			mask |= s.deriveStatus(id, now)
 			s.aggregate.update(before, s.aggregateRow(id))
+			if !prior.flags.Has(Optimistic) {
+				s.noteChanges(&delta, id, prior, mask, now)
+			}
 			delta.Changed = append(delta.Changed, IDMask{id, row.Hash, mask})
 		}
 	}

@@ -48,14 +48,18 @@ func TestCommandOptimisticFaultAndAudit(t *testing.T) {
 	if !after[0].Flags.Has(Optimistic) || after[1].Flags.Has(Optimistic) || after[1].Status != FetchingMetadata {
 		t.Fatalf("command did not revert only the faulted torrent: %+v", after)
 	}
-	if len(updates) != 5 || len(updates[1].Delta.Changed) != 2 || len(updates[2].Delta.Changed) != 1 ||
-		updates[3].Fault == nil || updates[3].Fault.Message != want[1].Error || updates[4].Command == nil ||
-		updates[4].Command.UserID != report.UserID {
+	if len(updates) != 6 || len(updates[1].Delta.Changed) != 2 || len(updates[2].Delta.Changed) != 1 ||
+		updates[3].Event == nil || updates[3].Event.Kind != EventCommandFailed || updates[3].Event.Message != want[1].Error ||
+		updates[4].Event == nil || updates[4].Event.Kind != EventCommandAudit || updates[5].Command == nil ||
+		updates[5].Command.UserID != report.UserID {
 		t.Fatalf("expected original, optimistic, reverted, fault and audit updates: %+v", updates)
 	}
 	e.applySlim([]SlimRow{{Hash: "A", Flags: Started | Open | PausedByUs}}, Subset)
 	if row := e.Snapshot().Rows[0]; row.Flags.Has(Optimistic) || row.Status != Paused {
 		t.Fatalf("next poll did not reconcile successful command: %+v", row)
+	}
+	if events := e.Events("a"); len(events) != 1 || events[0].Kind != EventPaused {
+		t.Fatalf("confirmed pause event: %+v", events)
 	}
 }
 

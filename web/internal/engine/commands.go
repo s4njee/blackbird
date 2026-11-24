@@ -57,13 +57,6 @@ type CommandReport struct {
 	Results  []CommandResult
 }
 
-type CommandFault struct {
-	CommandID uint64
-	UserID    string
-	Hash      string
-	Message   string
-}
-
 type queuedCommand struct {
 	Command
 	id    uint64
@@ -142,11 +135,7 @@ func (e *Engine) rejectCommands(commands []queuedCommand, err error) {
 func (e *Engine) finishCommand(command queuedCommand, results []CommandResult) {
 	report := CommandReport{ID: command.id, UserID: command.UserID, Action: command.Action, QueuedAt: command.at, Results: results}
 	// The audit report and individual fault events precede the reply.
-	for _, result := range results {
-		if result.Error != "" {
-			e.emit(Update{Fault: &CommandFault{command.id, command.UserID, result.Hash, result.Error}})
-		}
-	}
+	e.logCommand(report)
 	audit := report
 	audit.Results = slices.Clone(report.Results)
 	e.emit(Update{Command: &audit})
@@ -209,6 +198,9 @@ func (s *Store) showCommand(hash string, action Action, now time.Time) (optimist
 		id: id, flags: knownFlags, down: s.downRates[id], up: s.upRates[id],
 		derived: s.derived[id], stallDeadline: s.stallPending[id],
 	}
+	if !knownFlags.Has(Optimistic) {
+		s.unconfirmed[id] = s.eventBefore(id)
+	}
 	mask := change(&s.flags[id], flags|Optimistic, FlagsChanged)
 	if action == Pause || action == Stop {
 		mask |= change(&s.downRates[id], 0, Rates) | change(&s.upRates[id], 0, Rates)
@@ -231,6 +223,9 @@ func (s *Store) undoCommand(hash string, previous optimisticRow) IDMask {
 		change(&s.derived[id].ETA, previous.derived.ETA, ETAChanged) |
 		change(&s.derived[id].ExternalPause, previous.derived.ExternalPause, FlagsChanged)
 	s.derived[id] = previous.derived
+	if !previous.flags.Has(Optimistic) {
+		delete(s.unconfirmed, id)
+	}
 	if previous.stallDeadline.IsZero() {
 		delete(s.stallPending, id)
 	} else {

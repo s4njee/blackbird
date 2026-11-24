@@ -546,9 +546,9 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [x] ≤ 10 MB at 10k torrents with 500 active
 - Verify: `go test ./internal/engine -run History -bench History`
 
-*With 10,000 torrents and 500 active, allocating all 501 series took 4.27 MB. Recording a minute-independent steady sample took 17.1 µs with zero allocations. The retention test verified ring order and release after five minutes without traffic.*
+*With 10,000 torrents and 500 active, allocating all 501 series took 4.27 MB. Recording one steady-state sample took 17.1 µs with zero allocations. The retention test verified ring order and release after five minutes without traffic.*
 
-**E14.6 — Event log**
+**E14.6 — Event log — in progress (codex/story/E14.6-event-log)**
 `Depends:` E14.3 · `Area:` `engine/eventlog.go`
 - [ ] Entries on transitions (added, started, paused, completed, errored, check started/finished), `d.message` changes and failed commands; levels info/warn/error
 - [ ] Bounded per torrent (200) and globally (10k); optional JSON-lines persistence under `$XDG_STATE_HOME/rstorrent-web/events.log`
