@@ -31,6 +31,7 @@ const (
 	Interrupted       ErrorKind = "interrupted"
 	Timeout           ErrorKind = "timeout"
 	Unauthorized      ErrorKind = "unauthorized"
+	TLSFailure        ErrorKind = "tls"
 	TransportIO       ErrorKind = "io"
 )
 
@@ -60,6 +61,8 @@ func (e *TransportError) Error() string {
 		return fmt.Sprintf("no answer from %s within %s", e.Endpoint, e.Timeout)
 	case Unauthorized:
 		return "wrong user name or password (HTTP 401)"
+	case TLSFailure:
+		return fmt.Sprintf("TLS: %s", e.Detail)
 	default:
 		return fmt.Sprintf("%s: %v", e.Endpoint, e.Err)
 	}
@@ -71,6 +74,7 @@ func (e *TransportError) Unwrap() error { return e.Err }
 type TransportOptions struct {
 	RequestTimeout time.Duration
 	BatchTimeout   time.Duration
+	HTTP           HTTPOptions
 }
 
 // Transport is safe to use concurrently. Requests to the same endpoint share
@@ -78,12 +82,10 @@ type TransportOptions struct {
 type Transport struct {
 	endpoint Endpoint
 	options  TransportOptions
+	http     *httpTransport
 }
 
 func NewTransport(endpoint Endpoint, options TransportOptions) (*Transport, error) {
-	if endpoint.scheme != "unix" && endpoint.scheme != "scgi" {
-		return nil, errors.New("invalid SCGI endpoint")
-	}
 	if options.RequestTimeout < 0 || options.BatchTimeout < 0 {
 		return nil, errors.New("RPC timeouts must be positive")
 	}
@@ -93,7 +95,19 @@ func NewTransport(endpoint Endpoint, options TransportOptions) (*Transport, erro
 	if options.BatchTimeout == 0 {
 		options.BatchTimeout = DefaultBatchTimeout
 	}
-	return &Transport{endpoint: endpoint, options: options}, nil
+	t := &Transport{endpoint: endpoint, options: options}
+	switch endpoint.scheme {
+	case "unix", "scgi":
+	case "http", "https":
+		http, err := newHTTPTransport(endpoint, options.HTTP)
+		if err != nil {
+			return nil, err
+		}
+		t.http = http
+	default:
+		return nil, errors.New("invalid RPC endpoint")
+	}
+	return t, nil
 }
 
 func (t *Transport) Endpoint() Endpoint { return t.endpoint }
@@ -124,11 +138,33 @@ func (t *Transport) RoundTrip(ctx context.Context, method string, body []byte, c
 	}
 	defer release()
 
-	response, err := t.scgi(ctx, body, contentType)
+	var response []byte
+	if t.http != nil {
+		response, err = t.http.post(ctx, body, contentType)
+	} else {
+		response, err = t.scgi(ctx, body, contentType)
+	}
 	if err != nil {
 		return nil, t.classify(ctx, err, timeout)
 	}
 	return response, nil
+}
+
+// CloseIdleConnections closes pooled HTTP connections. It leaves in-flight calls alone.
+func (t *Transport) CloseIdleConnections() {
+	if t.http != nil {
+		t.http.client.CloseIdleConnections()
+	}
+}
+
+func unexpectedStatus(endpoint Endpoint, status int) error {
+	kind := NotRtorrent
+	if status == 401 {
+		kind = Unauthorized
+	}
+	return &TransportError{
+		Kind: kind, Endpoint: endpoint, StatusCode: status, Detail: fmt.Sprintf("HTTP status %d", status),
+	}
 }
 
 func (t *Transport) classify(ctx context.Context, err error, timeout time.Duration) error {

@@ -441,7 +441,7 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 *The race suite passed in 1.72 s. It exercised XML and JSON round trips over the Rust mock's Unix and TCP listeners. Scripted peers verified the two-request limit across transports, parent deadlines, size bounds, and transport error messages.*
 
-**E13.2 — HTTP(S) transport**
+**E13.2 — HTTP(S) transport — in progress (codex/story/E13.2-http-transport)**
 `Depends:` E13.1 · `Area:` `internal/rpc/http.go`
 *As a user whose daemon sits behind nginx, I want HTTPS with basic auth, so that the server can manage a remote daemon.*
 - [ ] `http(s)://host/RPC2`, basic auth, keep-alive reuse, system roots, optional custom CA file, optional pinned SHA-256 certificate fingerprint

@@ -47,13 +47,7 @@ func (t *Transport) scgi(ctx context.Context, body []byte, contentType string) (
 		return nil, err
 	}
 	if status != 200 {
-		kind := NotRtorrent
-		if status == 401 {
-			kind = Unauthorized
-		}
-		return nil, &TransportError{
-			Kind: kind, Endpoint: t.endpoint, StatusCode: status, Detail: fmt.Sprintf("HTTP status %d", status),
-		}
+		return nil, unexpectedStatus(t.endpoint, status)
 	}
 	return response, nil
 }

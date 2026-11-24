@@ -17,6 +17,7 @@ import (
 
 type Config struct {
 	Listen string `toml:"listen"`
+	Daemon Daemon `toml:"daemon"`
 }
 
 // Load applies defaults, the TOML file, and environment overrides in that order.
@@ -43,6 +44,9 @@ func Load(path string) (Config, error) {
 	}
 	if err := validateListen(cfg.Listen); err != nil {
 		return Config{}, fmt.Errorf("%s: %w", source, err)
+	}
+	if err := cfg.Daemon.configure(filepath.Dir(path)); err != nil {
+		return Config{}, fmt.Errorf("daemon: %w", err)
 	}
 	return cfg, nil
 }
