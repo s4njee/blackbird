@@ -183,14 +183,8 @@ func (c *Client) Batch(ctx context.Context, calls []Call, rowSinks map[int]RowFu
 		}
 	}
 
-	args := make([]any, len(calls))
-	for i, call := range calls {
-		args[i] = wire.Struct{
-			{Name: "methodName", Value: call.Method},
-			{Name: "params", Value: call.Params},
-		}
-	}
-	request, err := xmlrpc.EncodeCall("system.multicall", []any{args})
+	batch := SystemMulticall(calls)
+	request, err := xmlrpc.EncodeCall(batch.Method, batch.Params)
 	if err != nil {
 		return nil, err
 	}

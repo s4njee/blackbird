@@ -74,3 +74,108 @@ W-S5 used an isolated Docker rtorrent 0.15.7 instance and two paused one-byte fi
 | Private flag | `d.is_private <hash>` returned 0 on the public fixture and 1 on the private fixture. |
 
 To repeat the audit, start the Docker harness described in the [workspace README](../README.md). Load paused fixtures with `rstorrent-cli add --paused` and use `rstorrent-cli call` with the arguments above. Use `system.listMethods` to check the catalogue. Change mutable keys on a dedicated test daemon. See the [upstream ratio documentation](https://github.com/rakshasa/rtorrent/wiki/Common-Tasks-in-rTorrent#stop-torrents-after-reaching-a-specified-upload-ratio) for units and scheduling.
+
+## Shared multicall field catalogue
+
+The order below matches the desktop field enums and both recorded response formats.
+The kind describes the wire scalar and the unit describes the value before formatting.
+String-valued custom fields may be empty before a client has set them.
+
+### Download fields
+
+- `d.hash` — string, hash
+- `d.name` — string, text
+- `d.size_bytes` — integer, bytes
+- `d.completed_bytes` — integer, bytes
+- `d.left_bytes` — integer, bytes
+- `d.down.rate` — integer, bytes/s
+- `d.up.rate` — integer, bytes/s
+- `d.down.total` — integer, bytes
+- `d.up.total` — integer, bytes
+- `d.ratio` — integer, per-mille
+- `d.state` — integer, enum
+- `d.is_open` — integer, flag
+- `d.is_active` — integer, flag
+- `d.complete` — integer, flag
+- `d.is_hash_checking` — integer, flag
+- `d.hashing` — integer, enum
+- `d.message` — string, text
+- `d.peers_complete` — integer, count
+- `d.peers_accounted` — integer, count
+- `d.peers_connected` — integer, count
+- `d.peers_not_connected` — integer, count
+- `d.custom1` — string, text
+- `d.load_date` — integer, Unix seconds
+- `d.creation_date` — integer, Unix seconds
+- `d.directory` — string, path
+- `d.directory_base` — string, path
+- `d.base_path` — string, path
+- `d.chunk_size` — integer, bytes
+- `d.size_chunks` — integer, count
+- `d.completed_chunks` — integer, count
+- `d.bitfield` — string, hex bitfield
+- `d.chunks_seen` — string, hex bytes
+- `d.priority` — integer, enum
+- `d.throttle_name` — string, text
+- `d.timestamp.started` — integer, Unix seconds
+- `d.timestamp.finished` — integer, Unix seconds
+- `d.tracker_size` — integer, count
+- `d.size_files` — integer, count
+- `d.is_multi_file` — integer, flag
+- `d.is_private` — integer, flag
+- `d.free_diskspace` — integer, bytes
+- `d.skip.total` — integer, bytes
+- `d.peers_max` — integer, count
+- `cat="$t.multicall=,t.activity_time_next=,cat=|"` — string, pipe-delimited Unix seconds
+- `d.custom=addtime` — string, Unix seconds
+- `d.custom=rstorrent.qpos` — string, count
+- `d.custom=rstorrent.queued` — string, flag
+- `d.custom=rstorrent.paused` — string, flag
+- `d.custom=rstorrent.forced` — string, flag
+- `cat="$t.multicall=,t.url=,cat=|"` — string, pipe-delimited URLs
+- `cat="$t.multicall=,t.is_enabled=,cat=:,t.scrape_complete=,cat=:,t.scrape_incomplete=,cat=:,t.failed_counter=,cat=|"` — string, pipe-delimited scrape tuples
+
+### Tracker fields
+
+- `t.url` — string, URL
+- `t.group` — integer, enum
+- `t.is_enabled` — integer, flag
+- `t.is_busy` — integer, flag
+- `t.scrape_complete` — integer, count
+- `t.scrape_incomplete` — integer, count
+- `t.scrape_downloaded` — integer, count
+- `t.activity_time_next` — integer, Unix seconds
+- `t.activity_time_last` — integer, Unix seconds
+- `t.failed_counter` — integer, count
+- `t.success_counter` — integer, count
+- `t.latest_event` — integer, enum
+- `t.normal_interval` — integer, seconds
+- `t.type` — integer, enum
+
+### File fields
+
+- `f.path` — string, path
+- `f.frozen_path` — string, path
+- `f.size_bytes` — integer, bytes
+- `f.size_chunks` — integer, count
+- `f.completed_chunks` — integer, count
+- `f.priority` — integer, enum
+
+### Peer fields
+
+- `p.id` — string, identifier
+- `p.address` — string, IP address
+- `p.port` — integer, TCP port
+- `p.client_version` — string, text
+- `p.completed_percent` — integer, percent
+- `p.down_rate` — integer, bytes/s
+- `p.up_rate` — integer, bytes/s
+- `p.down_total` — integer, bytes
+- `p.up_total` — integer, bytes
+- `p.is_encrypted` — integer, flag
+- `p.is_incoming` — integer, flag
+- `p.is_snubbed` — integer, flag
+- `p.is_obfuscated` — integer, flag
+- `p.is_preferred` — integer, flag
+- `p.is_unwanted` — integer, flag
+- `p.peer_rate` — integer, bytes/s

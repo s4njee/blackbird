@@ -468,7 +468,7 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 *All nine recorded fixture pairs passed. Docker tests negotiated JSON and forced XML against rtorrent 0.15.7, then streamed a 10,000-row result inside a batch under both protocols. Local tests checked XML fallback for raw loads and binary arguments, and verified metadata logging.*
 
-**E13.5 — Typed fields and multicall builders**
+**E13.5 — Typed fields and multicall builders — in progress (codex/story/E13.5-typed-fields)**
 `Depends:` E13.4 · `Area:` `internal/rpc/fields.go`, `cmd.go`
 *As an engine developer, I want typed fields, so that field lists and decoding can't drift apart.*
 - [ ] A `Field` table (method string, kind, unit) mirroring `rtorrent-rpc/src/rows.rs`; a test checks every field against `docs/field-mapping.md` and the recorded fixtures
