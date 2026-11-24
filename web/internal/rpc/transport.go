@@ -122,7 +122,8 @@ func (t *Transport) RoundTrip(ctx context.Context, method string, body []byte, c
 		return nil, errors.New("invalid RPC content type")
 	}
 	timeout := t.options.RequestTimeout
-	if strings.HasSuffix(method, "multicall") || strings.HasSuffix(method, "multicall2") || method == "view.filter_all" {
+	if strings.HasSuffix(method, "multicall") || strings.HasSuffix(method, "multicall2") ||
+		method == "d.multicall.filtered" || method == "view.filter_all" {
 		timeout = t.options.BatchTimeout
 	}
 	requestTimeout := timeout

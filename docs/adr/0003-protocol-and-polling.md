@@ -26,3 +26,10 @@ rtorrent has no push notifications and handles RPC on its single main thread. S3
 - **T4 is one call** (spike F10). Flattened per-tracker columns give swarm sizes and tracker failure counts for every torrent in about 40 ms, every 60 s.
 - **Only transport errors end a session.** Faults and decode errors in a poll are logged once per tier and the round continues. If the daemon rejects the custom view, T1 is skipped and the Full tier keeps rates current.
 - **Measured** with `rstorrent-cli watch` against 10,050 real torrents: RPC busy 2.3% average (4.7% peak) in steady state.
+
+## Go engine (M12)
+
+- A single scheduler polls up to 200 visible rows and each distinct focused torrent and tab. With no browsers, it polls Global and T1 every 5 seconds and T2 every 30 seconds.
+- T3 uses a filtered `d.multicall.filtered` for a small set of new hashes. Bulk additions, a full refresh, and daemons without the filtered method use `d.multicall2`.
+- Mutations use XML `system.multicall` in batches of at most 500 calls. Polling continues to use the negotiated protocol.
+- Reconnect publishes a stale snapshot until T2 and T3 both succeed. The combined delta preserves surviving row IDs and the store epoch.

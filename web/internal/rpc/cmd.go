@@ -54,6 +54,17 @@ func DownloadMulticall(view string, fields ...DownloadField) (RowRequest, error)
 	return multicallRows("d.multicall2", "", view, fields)
 }
 
+// DownloadFilteredMulticall returns the requested columns for rows that match
+// an rtorrent command expression within the selected view.
+func DownloadFilteredMulticall(view, filter string, fields ...DownloadField) (RowRequest, error) {
+	request, err := multicallRows("d.multicall.filtered", "", view, fields)
+	if err != nil {
+		return RowRequest{}, err
+	}
+	request.call.Params = slices.Insert(request.call.Params, 2, any(filter))
+	return request, nil
+}
+
 func TrackerMulticall(hash string, fields ...TrackerField) (RowRequest, error) {
 	return multicallRows("t.multicall", hash, "", fields)
 }

@@ -46,3 +46,16 @@ web/bin/rstorrent-web rpc bench --url scgi://127.0.0.1:15000 --fields 25
 The CLI uses `[daemon]` from the config when `--url` is omitted. Supply a target as the first RPC argument where the [calling conventions](../docs/field-mapping.md#calling-conventions) require it. The JSON listing prints one torrent per line, and connection metadata goes to stderr. The 10,000-torrent benchmark uses the [Docker fixture-loading procedure](../README.md#real-rtorrent-015-in-docker).
 
 From `web`, `go run ./cmd/fakelive --torrents 10000 --churn 2500` serves synthetic live data on port 8090. For client development, run Vite with `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090` to proxy its health and API requests there. See the [wire contract](protocol/protocol.md) for example requests and frames.
+
+## Go engine integration tests
+
+Load 10,000 synthetic torrents using the [Docker fixture instructions](../README.md#real-rtorrent-015-in-docker), then run this command from `web`.
+
+```sh
+RSTORRENT_ENGINE_TEST_URL=scgi://127.0.0.1:15000 \
+  go test ./internal/engine -tags integration -run 'SchedulerDockerBudget|CommandDocker' -v
+```
+
+The scheduler compares two-minute windows with one and twenty simulated browsers. It reports daemon RPC busy time, CPU, and peak RSS.
+
+For the queue and detail integration tests, set `RSTORRENT_QUEUE_TEST_URL` to a separate disposable daemon. Load two complete fixtures generated with `testkit gen --count 2 --seed 82`, then run `go test ./internal/engine -tags integration -run 'QueueDocker|SchedulerDockerStatic' -v` from `web`. The queue test changes the fixture torrents' positions and start state.

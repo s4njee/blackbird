@@ -225,3 +225,49 @@ func TestCommandDockerSystemMulticall(t *testing.T) {
 		t.Fatal("command did not return a report")
 	}
 }
+
+func TestSchedulerDockerStaticAndFocusedTabs(t *testing.T) {
+	address := os.Getenv("RSTORRENT_QUEUE_TEST_URL")
+	if address == "" {
+		t.Skip("set RSTORRENT_QUEUE_TEST_URL to the disposable two-seed Docker fixture daemon")
+	}
+	endpoint, err := rpc.ParseEndpoint(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, err := rpc.NewTransport(endpoint, rpc.TransportOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(transport.CloseIdleConnections)
+	client, err := rpc.Connect(t.Context(), transport, rpc.Auto, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var details []DetailTab
+	e := New(transport, rpc.Auto, Config{OnUpdate: func(update Update) {
+		if update.Detail != nil {
+			details = append(details, update.Detail.Tab)
+		}
+	}})
+	s := scheduler{engine: e, client: client}
+	initial, err := s.fetchFull(t.Context())
+	if err != nil || len(initial) != 2 {
+		t.Fatalf("expected two fixture rows: %d, %v", len(initial), err)
+	}
+	e.applySlim(initial[:1], Full)
+	if err := s.pollStatic(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	if rows := e.Snapshot().Rows; s.noFilteredStatic || len(rows) != 1 || !rows[0].Flags.Has(HasStatic) {
+		t.Fatalf("filtered T3 did not load the newcomer: %+v", rows)
+	}
+	for _, tab := range []DetailTab{General, PeerDetails, FileDetails, TrackerDetails} {
+		if err := s.pollDetail(t.Context(), Focus{Hash: initial[0].Hash, Tab: tab}); err != nil {
+			t.Fatalf("detail tab %d: %v", tab, err)
+		}
+	}
+	if len(details) != 4 {
+		t.Fatalf("details published for %v", details)
+	}
+}

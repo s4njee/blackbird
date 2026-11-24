@@ -309,7 +309,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 |---|---|---|---|---|---|
 | **M10 v2 foundations** | all | Scaffolds, shared spec and tokens, protocol v0, spikes | E12 | `make -C web build` produces one binary serving the Solid shell; ADR-0006…0009 written | done (2026-11-24) |
 | **M11 Go RPC client** | W-back | Talk to rtorrent from Go, fast | E13 | `rstorrent-web rpc list` prints 10k torrents in < 1 s (JSON) | done (2026-11-24) |
-| **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | in progress |
+| **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | done (2026-11-24) |
 | **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | not started |
 | **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | not started |
 | **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | not started |
@@ -495,6 +495,8 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 #### Epic E14: Live torrent model in Go (`web/internal/engine`)
 
+**Status: done (2026-11-24).** M13 owns HTTP and WebSocket wiring. E26.3 owns daemon-side queue lease acquisition and renewal.
+
 A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). Follow ADR-0003 and its amendment for polling.
 
 **E14.1 — Store**
@@ -505,7 +507,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [x] Applying a 10k-row T2 result: ≤ 5 ms unchanged, ≤ 15 ms all changed (benchmark)
 - Verify: `go test ./internal/engine -bench Store`
 
-*At 10,000 rows, the T2 apply benchmark took 0.239 ms unchanged and 0.403 ms with every row changed on an AMD Ryzen 9 7900X. The unchanged case allocated zero bytes per operation.*
+*With derived state and events enabled, applying 10,000 T2 rows took 0.374 ms unchanged and 0.796 ms all changed on an AMD Ryzen 9 7900X. Unchanged rows allocated zero bytes per operation.*
 
 **E14.2 — Poll scheduler**
 `Depends:` E14.1 · `Area:` `engine/scheduler.go`
@@ -518,7 +520,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [x] WNFR-8 verified at 10k against Docker with 1 and 20 simulated browsers
 - Verify: `go test ./internal/engine -run Scheduler -tags integration`; record busy % here
 
-*On Docker rtorrent 0.15.7 with 10,000 torrents and two 120-second windows, single-browser RPC busy was 3.421% and 20-browser busy was 3.388%. Both polled 200 visible rows and one shared detail focus. CPU was 0.806% and 0.835% of one core, respectively, with peak RSS of 36.52 MB and 36.87 MB.*
+*On Docker rtorrent 0.15.7 with 10,000 torrents and two 120-second windows, single-browser RPC busy was 4.040% and 20-browser busy was 3.839%. Both polled 200 visible rows and one shared detail focus. CPU was 0.795% and 0.806% of one core, respectively, with peak RSS of 38.92 MB and 38.90 MB. A smaller Docker fixture verified filtered T3 and all four focused detail tabs. T3 uses a wide query for bulk additions and daemons without the filtered command.*
 
 **E14.3 — Status and derived state**
 `Depends:` E14.1, E12.5 · `Area:` `engine/status.go`, `engine/derive.go`
@@ -527,7 +529,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [x] Aggregates (count per status, label, tracker; total rates; size per label) update incrementally and match a full recount in a randomized test
 - Verify: `go test ./internal/engine -run 'Status|Derive|Aggregate'`
 
-*All 78 shared cases passed. The randomized aggregate test matched a full recount after each of 1,000 rounds. With derived fields and aggregates enabled, the 10,000-row store benchmark was 0.357 ms unchanged with zero allocations, and 0.683 ms all changed.*
+*All 78 shared cases passed in Go and Rust. The randomized aggregate test matched a full recount after each of 1,000 rounds.*
 
 **E14.4 — Commands and optimistic state**
 `Depends:` E14.2 · `Area:` `engine/commands.go`
@@ -546,7 +548,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [x] ≤ 10 MB at 10k torrents with 500 active
 - Verify: `go test ./internal/engine -run History -bench History`
 
-*With 10,000 torrents and 500 active, allocating all 501 series took 4.27 MB. Recording one steady-state sample took 17.1 µs with zero allocations. The retention test verified ring order and release after five minutes without traffic.*
+*With 10,000 torrents and 500 active, allocating all 501 series took 4.27 MB. Recording one steady-state sample took 16.8 µs with zero allocations. The retention test verified ring order and release after five minutes without traffic.*
 
 **E14.6 — Event log**
 `Depends:` E14.3 · `Area:` `engine/eventlog.go`
@@ -565,12 +567,14 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *The HTTP mock stopped mid-response and missed the first retry. After it restarted, the engine cleared the stale flag, retained the surviving torrent's ID and store epoch, and published one combined inventory and metadata delta. Both sessions installed the active view.*
 
-**E14.8 — Queue enforcement — in progress (codex/story/E14.8-queue-enforcement)**
+**E14.8 — Queue enforcement**
 `Depends:` E14.4 · `Area:` `engine/queue.go`
 *As a user, I want the always-on server to enforce the download queue, so that it works while no client is open.*
-- [ ] Same model and daemon keys as desktop E10 (`rstorrent.qpos`, `rstorrent.queued`): max active downloads, max active seeds, slow-torrent rule, force start, dense positions repaired on connect
-- [ ] Off by default. Only enforces while it holds the queue lease (E26.3); otherwise shows who does
+- [x] Same model and daemon keys as desktop E10 (`rstorrent.qpos`, `rstorrent.queued`): max active downloads, max active seeds, slow-torrent rule, force start, dense positions repaired on connect
+- [x] Off by default. Only enforces while it holds the queue lease (E26.3); otherwise shows who does
 - Verify: `go test ./internal/engine -run Queue`
+
+*The mock verified separate caps, the slow grace period, and lease revocation between write batches. Docker repaired two queue positions, started one seed under the cap, and applied force-start and return-to-queue. The engine takes fresh lease grants from the coordinator and exposes the owner in snapshots and updates.*
 
 ---
 

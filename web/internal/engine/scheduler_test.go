@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -144,6 +145,35 @@ func TestSchedulerActiveBatch(t *testing.T) {
 	}
 	if row := e.Snapshot().Rows[0]; row.DownRate != 20 || !row.Flags.Has(Started|Open|Transferring) {
 		t.Fatalf("active row: %+v", row)
+	}
+}
+
+func TestSchedulerStaticFilterFallback(t *testing.T) {
+	const hash = "403292F50B669410959AE0AF95E04CDA83684826"
+	e := newEngine(nil, Config{})
+	e.applySlim([]SlimRow{{Hash: hash}}, Full)
+	var methods []string
+	s := scheduler{engine: e, client: pollStub{read: func(request rpc.RowRequest, _ rpc.RowFunc) (int, error) {
+		call := request.Call()
+		methods = append(methods, call.Method)
+		if call.Method == "d.multicall.filtered" {
+			if call.Params[2] != "equal={d.hash=,cat="+hash+"}" {
+				t.Fatalf("filter: %v", call.Params[2])
+			}
+			return 0, &rpc.Fault{Message: "method not found"}
+		}
+		return 0, nil
+	}}}
+	for range 2 {
+		if err := s.pollStatic(t.Context(), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(methods, []string{"d.multicall.filtered", "d.multicall2", "d.multicall2"}) {
+		t.Fatalf("static fetch methods: %v", methods)
+	}
+	if filter := staticFilter(map[string]struct{}{strings.Repeat(",", 40): {}}); filter != "" {
+		t.Fatalf("malformed hash was used in an expression: %q", filter)
 	}
 }
 
