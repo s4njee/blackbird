@@ -529,13 +529,15 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *All 78 shared cases passed. The randomized aggregate test matched a full recount after each of 1,000 rounds. With derived fields and aggregates enabled, the 10,000-row store benchmark was 0.357 ms unchanged with zero allocations, and 0.683 ms all changed.*
 
-**E14.4 — Commands and optimistic state — in progress (codex/story/E14.4-optimistic-commands)**
+**E14.4 — Commands and optimistic state**
 `Depends:` E14.2 · `Area:` `engine/commands.go`
-- [ ] Commands drain before each poll round and wake the loop
-- [ ] An optimistic overlay is applied at once and broadcast as a normal delta; reconciled on the next poll; on fault it reverts and emits an `event` with the rtorrent fault message
-- [ ] Bulk commands are one `system.multicall`, chunked by 500; results are per hash
-- [ ] Every command records who sent it (user id) for the audit log
+- [x] Commands drain before each poll round and wake the loop
+- [x] An optimistic overlay is applied at once and broadcast as a normal delta; reconciled on the next poll; on fault it reverts and emits an `event` with the rtorrent fault message
+- [x] Bulk commands are one `system.multicall`, chunked by 500; results are per hash
+- [x] Every command records who sent it (user id) for the audit log
 - Verify: `go test ./internal/engine -run Command`
+
+*The mock tests verified rollback and user attribution for an individual daemon fault, followed by reconciliation of the successful row. A 503-target request used batches of 500 and 3. Docker rtorrent 0.15.7 returned a successful fixture update and a missing-target fault in one XML system.multicall while the polling session used JSON.*
 
 **E14.5 — History**
 `Depends:` E14.2 · `Area:` `engine/history.go`
