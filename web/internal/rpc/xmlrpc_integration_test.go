@@ -11,7 +11,8 @@ import (
 	"rstorrent/web/internal/rpc/xmlrpc"
 )
 
-func TestXMLRPCDockerMulticall(t *testing.T) {
+func integrationSCGI(t *testing.T) *Transport {
+	t.Helper()
 	address := os.Getenv("RSTORRENT_SCGI_URL")
 	if address == "" {
 		port := os.Getenv("RSTORRENT_SCGI_PORT")
@@ -20,7 +21,11 @@ func TestXMLRPCDockerMulticall(t *testing.T) {
 		}
 		address = "scgi://127.0.0.1:" + port
 	}
-	transport := testTransport(t, address, TransportOptions{})
+	return testTransport(t, address, TransportOptions{})
+}
+
+func TestXMLRPCDockerMulticall(t *testing.T) {
+	transport := integrationSCGI(t)
 	call := func(method string, params ...any) []byte {
 		t.Helper()
 		body, err := xmlrpc.EncodeCall(method, params)
@@ -75,4 +80,33 @@ func TestXMLRPCDockerMulticall(t *testing.T) {
 		t.Fatalf("decoded %d results and %d nested rows: %+v, %v", count, streamedRows, results, err)
 	}
 	t.Logf("decoded %d rows in separate and embedded XML multicalls", n)
+}
+
+func TestConformanceDockerCodecs(t *testing.T) {
+	transport := integrationSCGI(t)
+	for _, tc := range []struct{ preference, protocol Protocol }{{Auto, JSON}, {XML, XML}} {
+		t.Run(string(tc.preference), func(t *testing.T) {
+			c, err := Connect(t.Context(), transport, tc.preference, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if metadata := c.Info(); metadata.Protocol != tc.protocol || metadata.Version != "0.15.7" || metadata.LibTorrent == "" {
+				t.Fatalf("unexpected daemon info %+v", metadata)
+			}
+			count := 0
+			results, err := c.Batch(t.Context(), []Call{
+				{Method: "view.size", Params: []any{"", "main"}},
+				{Method: "d.multicall2", Params: []any{"", "main", "d.hash="}},
+			}, map[int]RowFunc{1: func(row []Cell) error {
+				if len(row) != 1 {
+					return errors.New("expected one column")
+				}
+				count++
+				return nil
+			}})
+			if err != nil || len(results) != 2 || results[0].Fault != nil || results[0].Value != int64(count) || results[1].Fault != nil {
+				t.Fatalf("unexpected daemon batch (%d rows): %+v, %v", count, results, err)
+			}
+		})
+	}
 }

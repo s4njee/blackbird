@@ -25,11 +25,12 @@ listen = "127.0.0.1:8080"
 ```toml
 [daemon]
 url = "https://seedbox.example/RPC2"
+protocol = "auto"
 username = "rstorrent"
 password_env = "SEEDBOX_RPC_PASSWORD"
 ```
 
-Use either `password_env` or `password_file`. File paths are relative to the config file when given as relative paths. HTTPS uses system certificate roots by default. Set `ca_file` to add a local CA or `pin_sha256` to trust an exact leaf certificate. `RSTORRENT_WEB_DAEMON_URL` overrides the URL from the config.
+Use either `password_env` or `password_file`. File paths are relative to the config file when given as relative paths. HTTPS uses system certificate roots by default. Set `ca_file` to add a local CA or `pin_sha256` to trust an exact leaf certificate. `RSTORRENT_WEB_DAEMON_URL` overrides the URL from the config. The default protocol probes JSON-RPC first. Set `protocol = "xml"` to force XML-RPC.
 
 For transport development, `go test -race ./internal/rpc -run SCGI` from `web` uses the Rust testkit. Set `RSTORRENT_TESTKIT` to select its binary or `RSTORRENT_MOCK` to use a running SCGI mock. With the Docker nginx sidecar running, `go test ./internal/rpc -run HTTP -tags integration` checks its RPC connection. Set `RSTORRENT_HTTP_PORT` if the sidecar uses a port other than 18080.
 
