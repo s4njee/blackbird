@@ -450,7 +450,7 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 *The HTTP suite passed against the Docker nginx sidecar, including unauthenticated rejection and authenticated XML and JSON calls to rtorrent 0.15.7. Local TLS tests covered CA and pin validation. Each credential source reused one connection for four chunked responses.*
 
-**E13.3 — XML-RPC codec**
+**E13.3 — XML-RPC codec — in progress (codex/story/E13.3-xmlrpc-codec)**
 `Depends:` E13.1, W-S4 · `Area:` `internal/rpc/xmlrpc/`
 - [ ] Encodes string, i4/i8, boolean, double, base64, array, struct
 - [ ] Streams `d.multicall2` / `system.multicall` responses into typed rows without building a generic tree
