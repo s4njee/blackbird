@@ -726,12 +726,15 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [ ] Reconnects without a page reload; selection, filters and scroll position survive (WNFR-11)
 - Verify: Playwright `reconnect.spec.ts` (kill and restart the mock, then the server)
 
-**E16.6 — Component kit** — in progress (story/E16.6-components)
+**E16.6 — Component kit**
 `Depends:` E16.1 · `Area:` `src/components/`
-- [ ] Button (primary, secondary, icon, danger), Input, Select, Checkbox, SegmentedControl, Menu with submenus (viewport clamping, typeahead, arrow keys), Modal (focus trap, Esc, return focus), Tabs, Chip, ProgressBar (centered label, blue/green/grey rule), Toast stack, Tooltip, Splitter, Sparkline
-- [ ] Sizes from the handoff spec (buttons 24–28, inputs 26–28, menu items 26, radii 2/3/4/6)
-- [ ] Each has a Vitest test; Playwright runs axe on a component gallery page (`/dev/gallery`, dev builds only)
+- [x] Button (primary, secondary, icon, danger), Input, Select, Checkbox, SegmentedControl, Menu with submenus (viewport clamping, typeahead, arrow keys), Modal (focus trap, Esc, return focus), Tabs, Chip, ProgressBar (centered label, blue/green/grey rule), Toast stack, Tooltip, Splitter, Sparkline
+- [x] Sizes from the handoff spec (buttons 24–28, inputs 26–28, menu items 26, radii 2/3/4/6)
+- [x] Each has a Vitest test; Playwright runs axe on a component gallery page (`/dev/gallery`, dev builds only)
 - Verify: `pnpm test`; `pnpm e2e --grep gallery`
+
+*Icons come from the desktop's SVG set (`crates/rstorrent-app/assets/icons`, generated into `components/icons.ts`) plus a tag icon, so both clients share them. The gallery ships in dev builds and in builds made with `VITE_GALLERY=1`, which the Playwright build sets; release builds leave it out. Axe found three real problems, now fixed. Progress bars need an accessible name, so they take a `name`. The dim (Skip) chip's text moved to `--text-dim` for contrast. The light label over a full green bar failed contrast, so the label turns dark once the fill passes the centre, a deviation from frame 1a. Two browser-only menu bugs were fixed: a menu opening under a stationary pointer stole focus (hover now takes focus only on pointer movement), and the scroll from scroll-into-view could close a menu as it opened (scroll dismissal arms two frames after opening). Toasts merge repeats inside the signal updater, because Solid 2 reads return the old value until a flush. 21 Vitest cases and the gallery axe run (including the open submenu and dialog) pass.*
+
 
 **E16.7 — Shortcuts**
 `Depends:` E16.4 · `Area:` `src/lib/keys.ts`

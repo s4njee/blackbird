@@ -9,7 +9,7 @@ export default defineConfig({
   webServer: {
     // A fresh users file with one account (see e2e/auth.ts) for every run.
     command:
-      "make -C .. build && rm -rf e2e/.state && " +
+      "VITE_GALLERY=1 make -C .. build && rm -rf e2e/.state && " +
       "printf 'e2e-password\\n' | ../bin/rstorrent-web user add e2e --config e2e/config.toml --password-stdin && " +
       "../bin/rstorrent-web serve --config e2e/config.toml",
     env: { RSTORRENT_WEB_LISTEN: `127.0.0.1:${port}` },

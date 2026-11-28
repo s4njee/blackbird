@@ -3,6 +3,10 @@ import type { JSX } from "@solidjs/web";
 import { createRouter, useLocation, useNavigate } from "@solidjs/router";
 import { loadSession, session } from "../lib/api";
 import { Login } from "./login/Login";
+import { Gallery } from "./gallery/Gallery";
+
+/** The component gallery ships in dev builds and builds made with VITE_GALLERY=1. */
+const withGallery = import.meta.env.DEV || import.meta.env.VITE_GALLERY === "1";
 
 type ProbeState = "ready" | "checking" | "up" | "down";
 
@@ -43,9 +47,13 @@ const Router = createRouter({
     { path: "/settings/:section?", component: () => <h1>Settings</h1> },
     { path: "/stats", component: () => <h1>Statistics</h1> },
     { path: "/login", component: Login },
+    ...(withGallery ? [{ path: "/dev/gallery", component: Gallery }] : []),
     { path: "*404", component: () => <h1>Page unavailable</h1> },
   ],
 });
+
+/** Pages shown without signing in. */
+const open = (path: string) => path === "/login" || (withGallery && path === "/dev/gallery");
 
 /** Sends signed-out visitors to /login and remembers where they were going. */
 function Shell(props: { children?: JSX.Element }) {
@@ -55,7 +63,7 @@ function Shell(props: { children?: JSX.Element }) {
   onSettled(() => {
     void loadSession()
       .then((signedIn) => {
-        if (!signedIn && location.pathname !== "/login") {
+        if (!signedIn && !open(location.pathname)) {
           const next = location.pathname + location.search;
           navigate(`/login?next=${encodeURIComponent(next)}`, { replace: true });
         }
@@ -66,7 +74,7 @@ function Shell(props: { children?: JSX.Element }) {
 
   return (
     <>
-      {location.pathname === "/login" ? (
+      {open(location.pathname) ? (
         props.children
       ) : (
         checked() &&
