@@ -464,6 +464,7 @@ export interface Preferences {
   labelColors?: {
     [k: string]: "accent" | "up" | "warn" | "apps" | "error" | "neutral";
   };
+  notifications?: boolean;
   labelPaths?: {
     [k: string]: string;
   };

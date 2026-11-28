@@ -12,6 +12,7 @@ import { TopBar } from "../features/topbar/TopBar";
 import { basePath, loadSession, session } from "../lib/api";
 import { toastworthy } from "../lib/actions";
 import { live, startConsole } from "../lib/app";
+import { notifyTorrent } from "../lib/notifications";
 import { openAdd } from "../lib/dialogs";
 import { Gallery } from "./gallery/Gallery";
 import { Login } from "./login/Login";
@@ -73,6 +74,7 @@ function Shell(props: { children?: JSX.Element }) {
       .finally(() => setChecked(true));
     // Daemon events (errors, completions) become toasts.
     return live.onEvent((event) => {
+      notifyTorrent(event, named(event.hash, event.message));
       if (event.level !== "info") toast(event.level, named(event.hash, event.message));
       else if (toastworthy(event.message)) toast("info", named(event.hash, event.message));
     });

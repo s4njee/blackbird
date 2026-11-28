@@ -195,6 +195,9 @@ func mergePrefs(into *protocol.Preferences, from protocol.Preferences) {
 	if from.ConfirmRemove != nil {
 		into.ConfirmRemove = from.ConfirmRemove
 	}
+	if from.Notifications != nil {
+		into.Notifications = from.Notifications
+	}
 	if from.LabelColors != nil {
 		into.LabelColors = from.LabelColors
 	}

@@ -1420,6 +1420,7 @@
           "type": "object",
           "additionalProperties": {"enum": ["accent", "up", "warn", "apps", "error", "neutral"]}
         },
+        "notifications": {"type": "boolean"},
         "labelPaths": {
           "type": "object",
           "additionalProperties": {

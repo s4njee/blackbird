@@ -93,3 +93,10 @@
   gap: var(--space-8);
 }
 .settings-inline-actions { display: flex; gap: var(--space-8); }
+.settings-swatches { display: flex; flex-wrap: wrap; gap: var(--space-6); }
+.settings-swatch span {
+  width: var(--space-10);
+  height: var(--space-10);
+  background-color: var(--settings-swatch);
+  border-radius: var(--radius-chip);
+}

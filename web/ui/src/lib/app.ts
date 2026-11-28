@@ -1,5 +1,6 @@
 // The signed-in console's state. It outlives route changes: the live
 // connection, the table's view and the selection are created once.
+import { savedAccent, setAccent } from "./accent";
 import { createSignal } from "solid-js";
 import { Live } from "./live/connection";
 import type { DetailTab } from "./live/protocol";
@@ -33,6 +34,7 @@ export async function startConsole(onSignedOut: () => void) {
   if (started) return;
   started = true;
   const prefs = await loadPrefs();
+  setAccent(savedAccent(prefs.accent));
   const column = prefs.sort as ColumnId | undefined;
   if (column && columnById.has(column)) {
     const sort: Sort = { column, descending: prefs.descending ?? defaultSort.descending };
