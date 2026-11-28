@@ -1030,6 +1030,8 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E21: Settings route
 
+**Status: done (2026-11-28).** Shared daemon automation remains in E26.1 and E26.3.
+
 **E21.1 — Settings shell**
 `Depends:` E15.8, E16.8 · `Area:` `features/settings/`
 - [x] Frame 1d: 180px nav (General, Connection, Bandwidth, Queue, Directories, Labels, Interface, Advanced), content with rows on a 230px / 1fr grid; each row shows the label and, under it, the real rtorrent key
@@ -1069,11 +1071,13 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Chromium verified accent and notification preferences after reload, the permission request on toggle, and column reset.*
 
-**E21.6 — Advanced and account — in progress (codex/story/E21.6-account)**
+**E21.6 — Advanced and account**
 `Depends:` E21.1, E15.2 · `Area:` `features/settings/sections/`
-- [ ] Generated `.rtorrent.rc` snippet with a copy button; read-only list of every catalogue key and its current value; server and daemon versions; polling overrides
-- [ ] General › Account: change password, list and revoke sessions
+- [x] Generated `.rtorrent.rc` snippet with a copy button; read-only list of every catalogue key and its current value; server and daemon versions; polling overrides
+- [x] General › Account: change password, list and revoke sessions
 - Verify: Playwright
+
+*Chromium verified the catalogue, polling overrides, clipboard copy, session revocation, and password changes that preserve the current browser session.*
 
 #### Epic E22: Stats route
 
