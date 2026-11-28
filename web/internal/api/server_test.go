@@ -27,7 +27,7 @@ import (
 )
 
 func TestServerRoutes(t *testing.T) {
-	handler := Handler(config.Config{})
+	handler := newTestServer(t, testConfig(t), Options{}).Handler()
 	for _, tc := range []struct {
 		method, path string
 		status       int
@@ -57,7 +57,7 @@ func TestServerRoutes(t *testing.T) {
 }
 
 func TestServerSecurityHeaders(t *testing.T) {
-	handler := Handler(config.Config{})
+	handler := newTestServer(t, testConfig(t), Options{}).Handler()
 	// Every response carries them, errors included.
 	for _, path := range []string{"/", "/healthz", "/missing"} {
 		response := httptest.NewRecorder()
@@ -88,7 +88,9 @@ func TestServerSecurityHeaders(t *testing.T) {
 }
 
 func TestServerBasePath(t *testing.T) {
-	handler := Handler(config.Config{BasePath: "/rtorrent"})
+	cfg := testConfig(t)
+	cfg.BasePath = "/rtorrent"
+	handler := newTestServer(t, cfg, Options{}).Handler()
 	for _, tc := range []struct {
 		path     string
 		status   int
@@ -116,15 +118,21 @@ func TestServerBasePath(t *testing.T) {
 	}
 }
 
-func TestServerRefusesExposedListenWithoutAuth(t *testing.T) {
+func TestServerNoAuthOnlyOnLoopback(t *testing.T) {
 	for _, listen := range []string{"0.0.0.0:8080", ":8080", "192.168.1.2:8080", "[::]:8080"} {
-		err := Serve(context.Background(), config.Config{Listen: listen}, discard())
-		if !errors.Is(err, ErrExposed) {
-			t.Errorf("Serve(%s) = %v, want ErrExposed", listen, err)
+		cfg := testConfig(t)
+		cfg.Listen = listen
+		if _, err := New(cfg, discard(), Options{NoAuth: true}); !errors.Is(err, ErrNoAuthExposed) {
+			t.Errorf("New(%s, --no-auth) = %v, want ErrNoAuthExposed", listen, err)
+		}
+		if _, err := New(cfg, discard(), Options{}); err != nil {
+			t.Errorf("New(%s) with sign-in: %v", listen, err)
 		}
 	}
-	if err := CheckListen(config.Config{Listen: "[::1]:8080"}); err != nil {
-		t.Errorf("loopback must be allowed: %v", err)
+	cfg := testConfig(t)
+	cfg.Listen = "[::1]:8080"
+	if _, err := New(cfg, discard(), Options{NoAuth: true}); err != nil {
+		t.Errorf("loopback must allow --no-auth: %v", err)
 	}
 }
 
@@ -132,7 +140,9 @@ func TestServerLifecycle(t *testing.T) {
 	address := freeAddress(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, config.Config{Listen: address, BasePath: "/rt"}, discard()) }()
+	cfg := testConfig(t)
+	cfg.Listen, cfg.BasePath = address, "/rt"
+	go func() { done <- Serve(ctx, cfg, discard(), Options{}) }()
 
 	body := waitFor(t, http.DefaultClient, "http://"+address+"/rt/healthz")
 	if body != "ok\n" {
@@ -150,9 +160,10 @@ func TestServerTLS(t *testing.T) {
 	address := freeAddress(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cfg := config.Config{Listen: address, TLS: config.TLS{Cert: certPath, Key: keyPath}}
+	cfg := testConfig(t)
+	cfg.Listen, cfg.TLS = address, config.TLS{Cert: certPath, Key: keyPath}
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, cfg, discard()) }()
+	go func() { done <- Serve(ctx, cfg, discard(), Options{}) }()
 
 	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}}
 	waitFor(t, client, "https://"+address+"/healthz")
@@ -185,15 +196,37 @@ func TestServerLogsWarnings(t *testing.T) {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 	ctx, cancel := context.WithCancel(context.Background())
-	cfg := config.Config{Listen: freeAddress(t), Fetch: config.Fetch{AllowPrivate: true}}
+	cfg := testConfig(t)
+	cfg.Listen, cfg.Fetch = freeAddress(t), config.Fetch{AllowPrivate: true}
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, cfg, logger) }()
+	go func() { done <- Serve(ctx, cfg, logger, Options{}) }()
 	waitFor(t, http.DefaultClient, "http://"+cfg.Listen+"/healthz")
 	cancel()
 	<-done
-	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "allow_private") {
-		t.Errorf("startup warnings not logged:\n%s", logs.String())
+	for _, want := range []string{"allow_private", "no users yet", "/login?setup="} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("startup log lacks %q:\n%s", want, logs.String())
+		}
 	}
+}
+
+// testConfig keeps users and sessions in a temporary directory.
+func testConfig(t *testing.T) config.Config {
+	t.Helper()
+	dir := t.TempDir()
+	return config.Config{Listen: "127.0.0.1:0", Auth: config.Auth{
+		UsersFile: filepath.Join(dir, "users.toml"), SessionsFile: filepath.Join(dir, "sessions.json"),
+		SessionIdle: config.Duration(time.Hour), SessionMax: config.Duration(24 * time.Hour),
+	}}
+}
+
+func newTestServer(t *testing.T, cfg config.Config, opts Options) *Server {
+	t.Helper()
+	server, err := New(cfg, discard(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return server
 }
 
 func discard() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }

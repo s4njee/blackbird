@@ -1,1 +1,5 @@
 listen = "127.0.0.1:18082"
+
+[auth]
+users_file = ".state/users.toml"
+sessions_file = ".state/sessions.json"

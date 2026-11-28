@@ -1,14 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./auth";
 
 test("serves the embedded console and supports direct entry and navigation", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   // The strict CSP (E15.1) reports blocked inline script or style as console errors.
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    // The signed-out session check answers 401 by design; browsers log it.
+    if (message.type() === "error" && !message.text().includes("status of 401")) errors.push(message.text());
   });
 
-  await page.goto("/settings/general");
+  await signIn(page, "/settings/general");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("link", { name: "rTorrent" }).click();
   await expect(page).toHaveURL("/");

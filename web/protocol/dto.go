@@ -323,3 +323,27 @@ type Preferences struct {
 type OK struct {
 	OK bool `json:"ok"`
 }
+
+type Setup struct {
+	Token    string `json:"token"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type PasswordChange struct {
+	Current string `json:"current"`
+	New     string `json:"new"`
+}
+
+type SessionInfo struct {
+	Key      string `json:"key"`
+	Created  uint64 `json:"created"`
+	LastSeen uint64 `json:"lastSeen"`
+	Address  string `json:"address"`
+	Agent    string `json:"agent"`
+	Current  bool   `json:"current"`
+}
+
+type SessionList struct {
+	Sessions []SessionInfo `json:"sessions"`
+}

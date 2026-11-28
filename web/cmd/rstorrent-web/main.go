@@ -31,8 +31,9 @@ func main() {
 }
 
 const usage = `Usage:
-  rstorrent-web serve [--config PATH] [--dev]
+  rstorrent-web serve [--config PATH] [--dev] [--no-auth]
   rstorrent-web config check [--config PATH]
+  rstorrent-web user add|passwd|remove|list [NAME] [--config PATH] [--password-stdin]
   rstorrent-web rpc [--url ENDPOINT] call|list|stats|bench [options]
   rstorrent-web version
 `
@@ -71,9 +72,6 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		if err != nil {
 			return err
 		}
-		if err := api.CheckListen(cfg); err != nil {
-			return err
-		}
 		for _, warning := range cfg.Warnings() {
 			fmt.Fprintf(stdout, "warning: %s\n", warning)
 		}
@@ -84,6 +82,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		flags.SetOutput(stderr)
 		path := flags.String("config", "", "path to config.toml")
 		dev := flags.Bool("dev", false, "enable debug logging")
+		noAuth := flags.Bool("no-auth", false, "turn sign-in off (loopback addresses only)")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -95,7 +94,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return err
 		}
 
-		return api.Serve(ctx, cfg, newLogger(stderr, *dev))
+		return api.Serve(ctx, cfg, newLogger(stderr, *dev), api.Options{Version: version, NoAuth: *noAuth})
+	case "user":
+		return runUser(args[1:], os.Stdin, stdout, stderr)
 	case "rpc":
 		return runRPC(ctx, args[1:], stdout, stderr)
 	default:

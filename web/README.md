@@ -25,6 +25,7 @@ key = "key.pem"
 
 [auth]
 users_file = "users.toml"          # default ${XDG_DATA_HOME:-~/.local/share}/rstorrent-web/users.toml
+sessions_file = "sessions.json"    # default ${XDG_STATE_HOME:-~/.local/state}/rstorrent-web/sessions.json
 session_idle = "7d"                # durations: "90s", "15m", "12h", "7d"
 session_max = "30d"
 trusted_header = "Remote-User"     # user name from an authenticating proxy; needs trusted_proxies
@@ -45,7 +46,21 @@ full = "20s"                       # also: visible, active, static, swarm, globa
 
 `RSTORRENT_WEB_LISTEN` and `RSTORRENT_WEB_BASE_PATH` take precedence over `listen` and `base_path`. Relative file paths resolve next to the config file. `download_roots` must be existing absolute directories other than `/`. `config check` explains each error and prints warnings, for example when the server accepts plain HTTP from other machines.
 
-The server has no sign-in yet, so `serve` and `config check` refuse addresses other than loopback. The `[auth]` keys are read and validated now so configs keep working once sign-in lands.
+## Signing in
+
+The console always asks for a user name and password, except with `serve --no-auth`, which only works on loopback addresses. On first start with no users, the server logs a one-time setup link that creates the first account. Or create accounts from the command line:
+
+```sh
+web/bin/rstorrent-web user add admin            # prompts for the password twice
+printf '%s\n' "$PASSWORD" | web/bin/rstorrent-web user add admin --password-stdin
+web/bin/rstorrent-web user passwd admin
+web/bin/rstorrent-web user remove admin
+web/bin/rstorrent-web user list
+```
+
+Removing a user or changing a password ends that user's sessions at once, even while the server runs. Sessions survive restarts and end after `session_idle` without use or `session_max` after sign-in. Repeated failed sign-ins from one address or for one user are slowed down, up to five minutes per attempt.
+
+Behind a proxy that authenticates users itself, set `trusted_proxies` and `auth.trusted_header` (for example `Remote-User`); the header is ignored from any other address. Scripts sign in with `POST /api/v1/session`, keep the cookie, and send the returned `csrfToken` in `X-CSRF-Token` on every change. See [ADR-0010](../docs/adr/0010-web-security-model.md) for the details.
 
 Every response carries a strict Content Security Policy (same-origin only, no inline script or style), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `frame-ancestors 'none'`. Console markup must use classes rather than literal `style=""` attributes. HTTPS responses also carry HSTS.
 

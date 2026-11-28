@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -90,6 +91,9 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"CompletePath", CompletePath{Paths: []string{"/mnt/data"}}},
 		{"Preferences", Preferences{Sort: &label}},
 		{"ErrorResponse", ErrorResponse{Error: "invalid request"}},
+		{"Setup", Setup{Token: "t", Username: "admin", Password: "correct horse"}},
+		{"PasswordChange", PasswordChange{Current: "a", New: "b"}},
+		{"SessionList", SessionList{Sessions: []SessionInfo{{Key: strings.Repeat("ab", 32), Created: 1, LastSeen: 2, Current: true}}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.schema, func(t *testing.T) {

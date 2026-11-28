@@ -10,7 +10,7 @@
     "check": "tsc --noEmit && eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "gen:protocol": "json2ts -i ../protocol/schema.json -o src/lib/live/protocol.ts --unreachableDefinitions --maxItems=-1"
+    "gen:protocol": "node scripts/gen-protocol.mjs"
   },
   "dependencies": {
     "@solidjs/router": "2.0.1",

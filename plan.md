@@ -591,18 +591,21 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Config adds `base_path`, `trusted_proxies`, `[tls]`, `[auth]` (users file, session lengths, trusted header), `download_roots`, `[[volumes]]`, `[fetch]` and `[polling]`, each validated with the key named in the error. `config check` prints warnings, and `RSTORRENT_WEB_BASE_PATH` overrides `base_path`. The server code moved to `internal/api`. Every response carries the headers, errors included, and HTTPS adds HSTS. The CSP also forbids inline style, so Solid markup must use classes. The Chromium smoke found no CSP violations in the built console. Below a base path, `index.html` gets prefixed asset URLs and a `rstorrent-base` meta tag for E16.8. The warning covers non-loopback without TLS or `trusted_proxies`. Until E15.2 adds sign-in, `serve` and `config check` refuse non-loopback addresses (§4.6 allows no-auth only on loopback), so the warning can't yet appear at start. `config check` shows it, and tests cover the logic. Go vet, staticcheck 0.8.2, govulncheck, race tests, the `ui_dist` tests and the Playwright smoke pass.*
 
-**E15.2 — Authentication and sessions → ADR-0010** — in progress (story/E15.2-auth)
+**E15.2 — Authentication and sessions → ADR-0010**
 `Depends:` E15.1 · `Area:` `internal/auth/`, `web/ui/src/app/login/`
 *As an operator exposing the console on my network, I want a login, so that nobody else can control my daemon.*
-- [ ] Users stored in `$XDG_DATA_HOME/rstorrent-web/users.toml` with argon2id hashes. `rstorrent-web user add|passwd|remove`. With no users, the first `serve` prints a one-time setup URL to the log
-- [ ] Session cookie: random 256-bit id, HttpOnly, `Secure` under TLS, `SameSite=Strict`, idle and absolute expiry; sessions listed and revocable (E21.6)
-- [ ] CSRF: Origin check plus `X-CSRF-Token` on every mutation; WebSocket upgrade checks Origin
-- [ ] Login rate limit per IP and per user with backoff; failed logins logged
-- [ ] Optional reverse-proxy auth: trust a configured header only from configured proxy CIDRs
-- [ ] `--no-auth` refuses to start unless bound to loopback
-- [ ] Remove the interim loopback-only guard from E15.1 (`authImplemented` in `internal/api/server.go`); the E15.1 exposure warning then appears at start
-- [ ] Login page in the design's tokens: centered 360px card, wordmark, username, password, accent "Sign in", inline error
+- [x] Users stored in `$XDG_DATA_HOME/rstorrent-web/users.toml` with argon2id hashes. `rstorrent-web user add|passwd|remove`. With no users, the first `serve` prints a one-time setup URL to the log
+- [x] Session cookie: random 256-bit id, HttpOnly, `Secure` under TLS, `SameSite=Strict`, idle and absolute expiry; sessions listed and revocable (E21.6)
+- [x] CSRF: Origin check plus `X-CSRF-Token` on every mutation; WebSocket upgrade checks Origin
+- [x] Login rate limit per IP and per user with backoff; failed logins logged
+- [x] Optional reverse-proxy auth: trust a configured header only from configured proxy CIDRs
+- [x] `--no-auth` refuses to start unless bound to loopback
+- [x] Remove the interim loopback-only guard from E15.1 (`authImplemented` in `internal/api/server.go`); the E15.1 exposure warning then appears at start
+- [x] Login page in the design's tokens: centered 360px card, wordmark, username, password, accent "Sign in", inline error
 - Verify: `go test ./internal/auth/...`; Playwright `login.spec.ts`
+
+*Sessions persist across restarts in `sessions.json`, which stores only SHA-256 ids. Each session carries a password-hash fingerprint, so `user passwd` or `user remove` from the CLI ends it at once. A missing Origin is accepted on mutations (curl), while a mismatched one is refused; the CSRF token is always required. Three failed sign-ins are free, then waits double from 1 s to 5 minutes per address and per user. Proxy-header and `--no-auth` users get HMAC-derived CSRF tokens. The Origin check (`auth.Service.SameOrigin`) also guards the WebSocket upgrade, which arrives with E15.3. Session listing, revoking and password change have endpoints now (`/api/v1/sessions`, `/api/v1/password`); their UI is E21.6. The login page also handles the setup link. The TypeScript generator now emits every schema definition (REST DTOs were missing before). Auth tests, the server tests and five Playwright specs pass.*
+
 
 **E15.3 — Live hub**
 `Depends:` E14.3, E12.6 · `Area:` `internal/hub/`, `internal/api/live.go`

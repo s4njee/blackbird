@@ -11,18 +11,17 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"time"
 
+	"rstorrent/web/internal/auth"
 	"rstorrent/web/internal/config"
 	"rstorrent/web/ui"
 )
 
-// authImplemented is false until sign-in exists (E15.2). Until then the server
-// behaves like --no-auth, which the security model only allows on loopback.
-const authImplemented = false
-
-// ErrExposed refuses a network-reachable listener while there is no sign-in.
-var ErrExposed = errors.New("this build has no sign-in yet, so it only listens on loopback addresses such as 127.0.0.1:8080")
+// ErrNoAuthExposed refuses --no-auth on an address other machines can reach.
+var ErrNoAuthExposed = errors.New("--no-auth only works on loopback addresses such as 127.0.0.1:8080")
 
 // contentSecurityPolicy allows only same-origin resources: no inline script
 // or style, no framing, no plugins. Solid templates must use classes, not
@@ -31,17 +30,61 @@ const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 
 	"img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; " +
 	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
 
-// Handler returns every route, mounted below cfg.BasePath, with security headers.
-func Handler(cfg config.Config) http.Handler {
+type Options struct {
+	Version string
+	// NoAuth turns sign-in off. Only allowed on loopback.
+	NoAuth bool
+}
+
+// Server is one web console: its configuration, sign-in and routes.
+type Server struct {
+	cfg      config.Config
+	opts     Options
+	log      *slog.Logger
+	users    *auth.Users
+	sessions *auth.Sessions
+	auth     *auth.Service
+	handler  http.Handler
+}
+
+func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) {
+	if opts.NoAuth && !cfg.Loopback() {
+		return nil, fmt.Errorf("listen %s: %w", cfg.Listen, ErrNoAuthExposed)
+	}
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	if opts.Version == "" {
+		opts.Version = "dev"
+	}
+	users, err := auth.OpenUsers(cfg.Auth.UsersFile)
+	if err != nil {
+		return nil, err
+	}
+	sessions, err := auth.OpenSessions(cfg.Auth.SessionsFile, cfg.Auth.SessionIdle.Std(), cfg.Auth.SessionMax.Std())
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{cfg: cfg, opts: opts, log: logger, users: users, sessions: sessions}
+	s.auth = auth.New(auth.Options{
+		Users: users, Sessions: sessions, Proxies: cfg.Proxies, TrustedHeader: cfg.Auth.TrustedHeader,
+		NoAuth: opts.NoAuth, BasePath: cfg.BasePath, SessionMax: cfg.Auth.SessionMax.Std(), Logger: logger,
+	})
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		io.WriteString(w, "ok\n")
 	})
+	s.auth.Routes(mux)
 	ui.Register(mux, cfg.BasePath)
-	return securityHeaders(mount(cfg.BasePath, mux))
+	s.handler = securityHeaders(mount(cfg.BasePath, mux))
+	return s, nil
 }
+
+// Handler returns every route, mounted below the base path, with security headers.
+func (s *Server) Handler() http.Handler { return s.handler }
 
 // mount serves inner below base. The bare base redirects to base + "/".
 func mount(base string, inner http.Handler) http.Handler {
@@ -77,65 +120,87 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// CheckListen reports whether Serve would refuse cfg.Listen.
-func CheckListen(cfg config.Config) error {
-	if !cfg.Loopback() && !authImplemented {
-		return fmt.Errorf("listen %s: %w", cfg.Listen, ErrExposed)
-	}
-	return nil
-}
-
-// Serve listens on cfg.Listen until ctx ends, then drains requests.
-func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
-	if err := CheckListen(cfg); err != nil {
+// Serve builds a Server and runs it until ctx ends.
+func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, opts Options) error {
+	server, err := New(cfg, logger, opts)
+	if err != nil {
 		return err
 	}
-	for _, warning := range cfg.Warnings() {
-		logger.Warn(warning)
+	return server.Run(ctx)
+}
+
+// Run listens on the configured address until ctx ends, then drains requests.
+func (s *Server) Run(ctx context.Context) error {
+	for _, warning := range s.cfg.Warnings() {
+		s.log.Warn(warning)
+	}
+	if s.opts.NoAuth {
+		s.log.Warn("sign-in is off (--no-auth); anyone who can reach this machine's loopback interface controls rtorrent")
 	}
 
 	var sockets net.ListenConfig
-	listener, err := sockets.Listen(ctx, "tcp", cfg.Listen)
+	listener, err := sockets.Listen(ctx, "tcp", s.cfg.Listen)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
 	server := &http.Server{
-		Handler:           Handler(cfg),
+		Handler:           s.handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
-		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
+		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelError),
 	}
 	scheme := "http"
-	if cfg.TLS.Enabled() {
+	if s.cfg.TLS.Enabled() {
 		scheme = "https"
 		server.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	}
 
-	logger.Info("HTTP server listening", "address", listener.Addr().String(),
-		"scheme", scheme, "base_path", cfg.BasePath+"/")
+	s.log.Info("HTTP server listening", "address", listener.Addr().String(),
+		"scheme", scheme, "base_path", s.cfg.BasePath+"/")
+	if token, ok, err := s.auth.SetupToken(); err != nil {
+		listener.Close()
+		return err
+	} else if ok {
+		s.log.Warn("no users yet: open the setup link to create the first account, or run `rstorrent-web user add NAME`",
+			"url", s.setupURL(scheme, listener.Addr(), token))
+	}
+
 	done := make(chan error, 1)
 	go func() {
-		if cfg.TLS.Enabled() {
-			done <- server.ServeTLS(listener, cfg.TLS.Cert, cfg.TLS.Key)
+		if s.cfg.TLS.Enabled() {
+			done <- server.ServeTLS(listener, s.cfg.TLS.Cert, s.cfg.TLS.Key)
 		} else {
 			done <- server.Serve(listener)
 		}
 	}()
 
+	var runErr error
 	select {
 	case err := <-done:
 		if !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("serve HTTP: %w", err)
+			runErr = fmt.Errorf("serve HTTP: %w", err)
 		}
 	case <-ctx.Done():
-		logger.Debug("draining HTTP requests")
+		s.log.Debug("draining HTTP requests")
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := server.Shutdown(shutdown); err != nil {
-			return fmt.Errorf("shut down HTTP server: %w", err)
+			runErr = fmt.Errorf("shut down HTTP server: %w", err)
 		}
 		<-done
 	}
-	logger.Info("HTTP server stopped")
-	return nil
+	if err := s.sessions.Flush(); err != nil {
+		s.log.Error("save sessions", "error", err)
+	}
+	s.log.Info("HTTP server stopped")
+	return runErr
+}
+
+func (s *Server) setupURL(scheme string, address net.Addr, token string) string {
+	host := address.String()
+	if addr, err := netip.ParseAddrPort(host); err == nil && addr.Addr().IsUnspecified() {
+		host = netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), addr.Port()).String()
+	}
+	link := url.URL{Scheme: scheme, Host: host, Path: s.cfg.BasePath + "/login", RawQuery: url.Values{"setup": {token}}.Encode()}
+	return link.String()
 }

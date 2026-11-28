@@ -12,3 +12,4 @@
 /web/ui/playwright-report/
 /web/ui/test-results/
 /docs/spikes/web/node_modules/
+/web/ui/e2e/.state/

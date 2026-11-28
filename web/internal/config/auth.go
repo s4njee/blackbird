@@ -11,11 +11,14 @@ import (
 	"time"
 )
 
-// Auth configures sign-in. E15.2 implements it; these are its settings.
+// Auth configures sign-in (ADR-0010).
 type Auth struct {
 	// UsersFile holds user records with argon2id hashes. Defaults to
 	// $XDG_DATA_HOME/rstorrent-web/users.toml.
 	UsersFile string `toml:"users_file"`
+	// SessionsFile keeps signed-in sessions across restarts (hashed ids only).
+	// Defaults to $XDG_STATE_HOME/rstorrent-web/sessions.json.
+	SessionsFile string `toml:"sessions_file"`
 	// SessionIdle ends a session after this long without requests.
 	SessionIdle Duration `toml:"session_idle"`
 	// SessionMax ends a session this long after sign-in, regardless of use.
@@ -42,6 +45,15 @@ func (a *Auth) configure(directory string, haveProxies bool) error {
 	} else {
 		a.UsersFile = resolve(directory, a.UsersFile)
 	}
+	if a.SessionsFile == "" {
+		state, err := StateHome()
+		if err != nil {
+			return fmt.Errorf("locate sessions_file: %w", err)
+		}
+		a.SessionsFile = filepath.Join(state, "rstorrent-web", "sessions.json")
+	} else {
+		a.SessionsFile = resolve(directory, a.SessionsFile)
+	}
 	if a.SessionIdle <= 0 || a.SessionMax <= 0 {
 		return errors.New("session_idle and session_max must be positive")
 	}
@@ -67,6 +79,18 @@ func validHeaderName(name string) bool {
 		}
 	}
 	return name != ""
+}
+
+// StateHome is $XDG_STATE_HOME, defaulting to ~/.local/state.
+func StateHome() (string, error) {
+	if dir := os.Getenv("XDG_STATE_HOME"); filepath.IsAbs(dir) {
+		return dir, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".local", "state"), nil
 }
 
 func dataHome() (string, error) {
