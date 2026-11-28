@@ -1,6 +1,10 @@
 package api
 
-import "net/http"
+import (
+	"net/http"
+
+	"rstorrent/web/internal/detail"
+)
 
 // routes mounts the REST API (web/protocol/protocol.md).
 func (s *Server) routes(mux *http.ServeMux) {
@@ -8,5 +12,11 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/torrents/actions", s.mutation(s.actions))
 	mux.Handle("POST /api/v1/torrents/remove", s.mutation(s.remove))
 	mux.Handle("POST /api/v1/torrents/move", s.mutation(s.move))
-	mux.Handle("GET /api/v1/fs/complete", s.auth.Require(http.HandlerFunc(s.complete)))
+	mux.Handle("GET /api/v1/fs/complete", s.read(s.complete))
+	for _, tab := range []detail.Tab{detail.FilesTab, detail.PeersTab, detail.TrackersTab, detail.TransferTab, detail.PiecesTab} {
+		mux.Handle("GET /api/v1/torrents/{hash}/"+string(tab), s.read(s.detailHandler(tab)))
+	}
+	mux.Handle("GET /api/v1/torrents/{hash}/magnet", s.read(s.magnet))
+	mux.Handle("POST /api/v1/torrents/{hash}/files/priority", s.mutation(s.filePriority))
+	mux.Handle("POST /api/v1/torrents/{hash}/trackers", s.mutation(s.trackerMutation))
 }

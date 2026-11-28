@@ -183,3 +183,8 @@ func (h *harness) post(path, body string) response {
 	h.t.Helper()
 	return h.do(http.MethodPost, path, strings.NewReader(body), nil)
 }
+
+func (h *harness) get(path string) response {
+	h.t.Helper()
+	return h.do(http.MethodGet, path, nil, nil)
+}

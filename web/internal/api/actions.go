@@ -21,6 +21,11 @@ func (s *Server) mutation(handler http.HandlerFunc) http.Handler {
 	return s.auth.RequireMutation(s.idempotent(handler))
 }
 
+// read wraps a read-only handler.
+func (s *Server) read(handler http.HandlerFunc) http.Handler {
+	return s.auth.Require(handler)
+}
+
 // audit records a mutation in the server log: who, what, how many, and the
 // first five hashes.
 func (s *Server) audit(r *http.Request, action string, hashes []string, attrs ...any) {

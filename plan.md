@@ -651,11 +651,14 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *`fsops` resolves symlinks in the existing part of every path, so a link inside a root can't lead a delete or move outside it. "Shared" means the same path, a parent or a child of another torrent's data, so a torrent nested in another's folder is refused too; the error names the other path. Data is erased from rtorrent first so the files are closed, then deleted, or moved into `trash_dir` (a new config key). Moves run in the background one at a time, report through `Engine.Record` events, and multi-file torrents are pointed at the moved folder with `d.directory_base.set`. `MoveRequest` gained `moveData` (default true) and `recheck`. A failed copy deletes its partial copy; a refused new directory moves the data back. The copy path is tested by forcing EXDEV. API tests add real torrents to a temporary root through the mock and check the files on disk.*
 
 
-**E15.7 — Detail endpoints** — in progress (story/E15.7-detail)
+**E15.7 — Detail endpoints**
 `Depends:` E14.2 · `Area:` `internal/api/detail.go`
-- [ ] Files (with tree paths, priorities, progress), peers, trackers (+ DHT/PEX pseudo-rows), pieces (bitfield, chunks_seen) for one hash; also pushed as `detail` frames for focused torrents
-- [ ] File priority (`f.priority.set` + `d.update_priorities`, by index list), tracker add (`d.tracker.insert`), enable/disable (`t.is_enabled.set`)
+- [x] Files (with tree paths, priorities, progress), peers, trackers (+ DHT/PEX pseudo-rows), pieces (bitfield, chunks_seen) for one hash; also pushed as `detail` frames for focused torrents
+- [x] File priority (`f.priority.set` + `d.update_priorities`, by index list), tracker add (`d.tracker.insert`), enable/disable (`t.is_enabled.set`)
 - Verify: `go test ./internal/api -run Detail` against shared fixtures
+
+*REST and the live `detail` frames share `internal/detail`, so both give identical data. Its tests decode the recorded 0.15.7 `t.multicall`, `f.multicall` and `p.multicall` fixtures. Per-file done bytes are estimated from completed chunks, since rtorrent reports none. Trackers count as scraped once they have scrape numbers or a success, and are `null` before that. DHT and PEX pseudo-rows come after the real trackers, so tracker indexes match `t.multicall`, and private torrents get neither. Enable and disable refuse indexes beyond the real trackers. `transfer.downloaded` is the completed byte count, because the per-torrent download total isn't polled. API tests against the mock validate every response against the schema, change file priorities and add then disable a tracker, and check a live `detail` frame for a focused torrent.*
+
 
 **E15.8 — Settings, stats and preferences endpoints**
 `Depends:` E15.4, W-S5 · `Area:` `internal/settings/`, `internal/api/settings.go`, `stats.go`, `prefs.go`
