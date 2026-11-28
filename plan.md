@@ -688,7 +688,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E16: App shell and theming (`web/ui`)
 
-**E16.1 — Tokens, fonts, base styles**
+**E16.1 — Tokens, fonts, base styles** — in progress (story/E16.1-tokens)
 `Depends:` E12.3, E12.4 · `Area:` `src/styles/`
 - [ ] `tokens.css` is the only place colors and sizes are defined; components use `var(--…)`; a lint rule forbids hex colors in component CSS
 - [ ] IBM Plex Sans 400/500/600 self-hosted as woff2 (OFL licence file included); `font-variant-numeric: tabular-nums` utility used on every numeric cell
