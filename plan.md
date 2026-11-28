@@ -1062,10 +1062,12 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Playwright verified persistent directory and label preferences and bulk relabelling. The move-on-complete destination is saved as a draft until E26.1 installs and reads the shared daemon rule.*
 
-**E21.5 — Interface — in progress (codex/story/E21.5-interface-settings)**
+**E21.5 — Interface**
 `Depends:` E21.1 · `Area:` `features/settings/sections/Interface.tsx`
-- [ ] Accent choice (4 swatches), reset columns, magnet handler registration, browser notifications on completion/errors (Notification API, permission requested on toggle)
+- [x] Accent choice (4 swatches), reset columns, magnet handler registration, browser notifications on completion/errors (Notification API, permission requested on toggle)
 - Verify: Playwright
+
+*Chromium verified accent and notification preferences after reload, the permission request on toggle, and column reset.*
 
 **E21.6 — Advanced and account**
 `Depends:` E21.1, E15.2 · `Area:` `features/settings/sections/`

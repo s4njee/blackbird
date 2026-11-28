@@ -113,7 +113,7 @@ test("interface preferences reset columns and request notification permission", 
   await expect(page.locator("html")).toHaveAttribute("data-accent", "blue");
   await page.getByRole("button", { name: "Reset columns" }).click();
   await expect(page.locator(".toast-message").getByText("Table columns reset")).toBeVisible();
-  await page.getByRole("checkbox", { name: "Notify on completion and errors" }).check();
+  await page.getByRole("checkbox", { name: "Notify on completion and errors" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-notification-requested", "true");
   await expect(page.getByRole("checkbox", { name: "Notify on completion and errors" })).toBeEnabled();
   await page.reload();
