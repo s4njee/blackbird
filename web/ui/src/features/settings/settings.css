@@ -80,3 +80,16 @@
 }
 .settings-failure { color: var(--text-name-error); }
 .settings-results { padding-inline-start: var(--space-20); }
+.settings-subsection {
+  margin-block-start: var(--space-16);
+}
+.settings-subsection h3 {
+  color: var(--text-primary);
+  font-size: var(--type-app-title);
+}
+.settings-subsection fieldset {
+  display: grid;
+  max-width: var(--width-settings-enum);
+  gap: var(--space-8);
+}
+.settings-inline-actions { display: flex; gap: var(--space-8); }

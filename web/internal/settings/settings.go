@@ -71,17 +71,18 @@ const (
 
 // Server-side keys.
 const (
-	AltEnabled  = "rstorrent.alt.enabled"
-	AltDown     = "rstorrent.alt.down"
-	AltUp       = "rstorrent.alt.up"
-	AltSchedule = "rstorrent.alt.schedule"
-	QueueOn     = "rstorrent.queue.enabled"
-	QueueDown   = "rstorrent.queue.max_downloads"
-	QueueSeeds  = "rstorrent.queue.max_seeds"
-	QueueSlow   = "rstorrent.queue.slow_kib"
-	QueueSlowM  = "rstorrent.queue.slow_minutes"
-	DownLimit   = "throttle.global_down.max_rate"
-	UpLimit     = "throttle.global_up.max_rate"
+	MoveCompleted = "rstorrent.move_completed"
+	AltEnabled    = "rstorrent.alt.enabled"
+	AltDown       = "rstorrent.alt.down"
+	AltUp         = "rstorrent.alt.up"
+	AltSchedule   = "rstorrent.alt.schedule"
+	QueueOn       = "rstorrent.queue.enabled"
+	QueueDown     = "rstorrent.queue.max_downloads"
+	QueueSeeds    = "rstorrent.queue.max_seeds"
+	QueueSlow     = "rstorrent.queue.slow_kib"
+	QueueSlowM    = "rstorrent.queue.slow_minutes"
+	DownLimit     = "throttle.global_down.max_rate"
+	UpLimit       = "throttle.global_up.max_rate"
 )
 
 // Catalogue lists the settings in the order PATCH applies them.
@@ -103,6 +104,7 @@ var Catalogue = []Key{
 	{ID: AltSchedule, Label: "Alternative limits schedule", Section: "bandwidth", Kind: Text, Server: true, Hint: `Days and hours, e.g. "mon-fri 09:00-18:00"; empty for none`},
 	{ID: AltEnabled, Label: "Alternative limits on", Section: "bandwidth", Kind: Boolean, Server: true},
 	{ID: "directory.default", Label: "Default download directory", Section: "directories", Getter: "directory.default", Setter: "directory.default.set", Kind: Text, Path: true},
+	{ID: MoveCompleted, Label: "Move completed to", Section: "directories", Kind: Text, Server: true, Hint: "Save a destination such as /downloads/completed/{label}. Daemon automation is pending."},
 	{ID: QueueOn, Label: "Download queue", Section: "queue", Kind: Boolean, Server: true, Hint: "Enforced only while this server holds the queue lease"},
 	{ID: QueueDown, Label: "Max active downloads", Section: "queue", Kind: Integer, Min: 0, Max: 100000, Server: true, Hint: "0 = unlimited"},
 	{ID: QueueSeeds, Label: "Max active seeds", Section: "queue", Kind: Integer, Min: 0, Max: 100000, Server: true, Hint: "0 = unlimited"},
@@ -159,6 +161,11 @@ func (k Key) Validate(value any) (any, error) {
 			return nil, errors.New("expected an absolute path")
 		case k.ID == "network.port_range":
 			return s, validPortRange(s)
+		case k.ID == MoveCompleted && s != "":
+			path := strings.ReplaceAll(s, "{label}", "label")
+			if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.ContainsAny(path, "{}") {
+				return nil, errors.New("expected a clean absolute path, optionally containing {label}")
+			}
 		case k.ID == AltSchedule && s != "":
 			if _, err := ParseSchedule(s); err != nil {
 				return nil, err

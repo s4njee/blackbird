@@ -43,6 +43,12 @@ export function validateSetting(key: SettingKey, input: SettingInput): Validated
   if (key.path && (!value.startsWith("/") || /\/\.{1,2}(\/|$)|\/\//.test(value))) {
     return { error: "Enter a clean absolute path." };
   }
+  if (key.id === "rstorrent.move_completed" && value) {
+    const path = value.replaceAll("{label}", "label");
+    if (!path.startsWith("/") || /\/\.{1,2}(\/|$)|\/\/|[{}]/.test(path) || (path.length > 1 && path.endsWith("/"))) {
+      return { error: "Enter a clean absolute path, optionally containing {label}." };
+    }
+  }
   if (key.id === "rstorrent.alt.schedule" && value && !validSchedule(value)) {
     return { error: "Enter days and hours such as mon-fri 09:00-18:00." };
   }

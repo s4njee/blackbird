@@ -16,6 +16,10 @@ export function defaultDirectory(): Promise<string> {
   return defaultDir;
 }
 
+export function setDefaultDirectory(path: string) {
+  defaultDir = Promise.resolve(path);
+}
+
 /** Whether a path is a folder or its descendant. */
 export function inside(path: string, root: string): boolean {
   const r = root.endsWith("/") ? root : `${root}/`;

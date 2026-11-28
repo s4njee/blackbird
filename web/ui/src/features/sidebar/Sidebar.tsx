@@ -123,7 +123,7 @@ export function Sidebar() {
                     label={entry()[0] || "unlabeled"}
                     count={entry()[1]}
                     title={entry()[0] ? `${entry()[0]} — drop torrents here to label them` : "No label — drop torrents here to clear their label"}
-                    marker={<span class={["label-swatch", entry()[0] ? `swatch-${labelTone(entry()[0])}` : "swatch-none"]} aria-hidden="true" />}
+                    marker={<span class={["label-swatch", entry()[0] ? `swatch-${labelTone(entry()[0], prefs().labelColors)}` : "swatch-none"]} aria-hidden="true" />}
                     onSelect={() => chooseLabel(entry()[0])}
                     onDropSelection={() => dropLabel(entry()[0])}
                   />

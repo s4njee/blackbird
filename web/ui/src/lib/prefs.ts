@@ -10,6 +10,23 @@ export { prefs };
 let pending: Preferences = {};
 let timer: ReturnType<typeof setTimeout> | undefined;
 let current: Preferences = {};
+let writes = Promise.resolve();
+
+function patchPrefs(body: Preferences) {
+  const request = writes.then(() => api<Preferences>("prefs", { method: "PATCH", body }));
+  writes = request.then(() => undefined, () => undefined);
+  return request;
+}
+
+/** Save a settings edit and wait for the server to confirm it. */
+export async function commitPrefs(change: Preferences) {
+  clearTimeout(timer);
+  const body = { ...pending, ...change };
+  pending = {};
+  await patchPrefs(body);
+  current = { ...current, ...change, ...pending };
+  setPrefs(current);
+}
 
 export async function loadPrefs(): Promise<Preferences> {
   try {
@@ -30,7 +47,7 @@ export function savePrefs(change: Preferences) {
   timer = setTimeout(() => {
     const body = pending;
     pending = {};
-    void api("prefs", { method: "PATCH", body }).catch(() => undefined);
+    void patchPrefs(body).catch(() => undefined);
   }, 500);
 }
 

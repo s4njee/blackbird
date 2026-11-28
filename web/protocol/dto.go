@@ -416,7 +416,8 @@ type Preferences struct {
 	// ConfirmRemove is false after "Don't ask again" on removing (data stays).
 	ConfirmRemove *bool `json:"confirmRemove,omitempty"`
 	// LabelPaths is each label's default save path.
-	LabelPaths *map[string]string `json:"labelPaths,omitempty"`
+	LabelPaths  *map[string]string `json:"labelPaths,omitempty"`
+	LabelColors *map[string]string `json:"labelColors,omitempty"`
 }
 
 type OK struct {

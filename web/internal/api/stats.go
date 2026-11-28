@@ -75,6 +75,13 @@ func validPrefs(p protocol.Preferences) error {
 			return err
 		}
 	}
+	if p.LabelColors != nil {
+		for label, color := range *p.LabelColors {
+			if len(label) == 0 || len(label) > 200 || !slices.Contains([]string{"accent", "up", "warn", "apps", "error", "neutral"}, color) {
+				return errors.New("invalid label color")
+			}
+		}
+	}
 	if p.LabelPaths != nil {
 		for label, path := range *p.LabelPaths {
 			if len(label) > 200 || !filepath.IsAbs(path) {
@@ -187,6 +194,9 @@ func mergePrefs(into *protocol.Preferences, from protocol.Preferences) {
 	}
 	if from.ConfirmRemove != nil {
 		into.ConfirmRemove = from.ConfirmRemove
+	}
+	if from.LabelColors != nil {
+		into.LabelColors = from.LabelColors
 	}
 	if from.LabelPaths != nil {
 		into.LabelPaths = from.LabelPaths

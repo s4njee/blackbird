@@ -1416,6 +1416,10 @@
         "confirmRemove": {
           "type": "boolean"
         },
+        "labelColors": {
+          "type": "object",
+          "additionalProperties": {"enum": ["accent", "up", "warn", "apps", "error", "neutral"]}
+        },
         "labelPaths": {
           "type": "object",
           "additionalProperties": {

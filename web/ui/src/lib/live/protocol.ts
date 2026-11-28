@@ -461,6 +461,9 @@ export interface Preferences {
   detailOpen?: boolean;
   facetedCounts?: boolean;
   confirmRemove?: boolean;
+  labelColors?: {
+    [k: string]: "accent" | "up" | "warn" | "apps" | "error" | "neutral";
+  };
   labelPaths?: {
     [k: string]: string;
   };

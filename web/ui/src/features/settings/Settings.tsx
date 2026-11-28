@@ -3,8 +3,11 @@ import { createMemo, createSignal, For, onSettled } from "solid-js";
 import { Button } from "../../components/Button";
 import { Checkbox, Input, Select } from "../../components/Field";
 import { api, ApiError, session } from "../../lib/api";
+import { setDefaultDirectory } from "../../lib/disk";
 import { href } from "../../lib/links";
 import type { SettingKey, Settings, SettingsResult, SettingValue } from "../../lib/live/protocol";
+import { Directories } from "./sections/Directories";
+import { Labels } from "./sections/Labels";
 import { Queue } from "./sections/Queue";
 import { Interface } from "./sections/Interface";
 import { StatusBar } from "../statusbar/StatusBar";
@@ -90,6 +93,8 @@ export function SettingsPage() {
       const result = await api<SettingsResult>("settings", { method: "PATCH", body: { values } });
       const failed = Object.fromEntries(result.failed.map((item) => [item.key, item.fault]));
       setData({ ...data(), values: result.values });
+      const directory = result.values["directory.default"];
+      if (Object.hasOwn(values, "directory.default") && !failed["directory.default"] && typeof directory === "string") setDefaultDirectory(directory);
       setFaults(failed);
       setDraft(Object.fromEntries(Object.entries(draft()).filter(([id]) => Object.hasOwn(failed, id))));
       setResults(submitted.map((key) => ({ key, error: failed[key.id] })));
@@ -148,6 +153,8 @@ export function SettingsPage() {
                 </For>
               </fieldset>
               {section() === "Queue" && <Queue />}
+              {section() === "Directories" && <Directories />}
+              {section() === "Labels" && <Labels />}
               {saveError() && <p role="alert" class="settings-failure">{saveError()}</p>}
               {results().length > 0 && <ul class="settings-results" aria-label="Save results" aria-live="polite">
                 <For each={results()} keyed={(result) => result.key.id}>

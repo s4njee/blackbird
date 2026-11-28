@@ -65,3 +65,36 @@ test("queue limits persist and the lease state is visible", async ({ page }) => 
   await expect(page.getByRole("checkbox", { name: "Download queue" })).toBeChecked();
   await expect(page.getByRole("textbox", { name: "Max active seeds" })).toHaveValue("4");
 });
+
+test("directory rules and label preferences persist, and rename relabels torrents", async ({ page }) => {
+  await signIn(page, "/settings/directories");
+  await expect(page.getByRole("heading", { name: "Download roots" })).toBeVisible();
+  await expect(page.getByText(/\/downloads$/, { exact: false }).first()).toBeVisible();
+  const rule = page.getByRole("textbox", { name: "Move completed to" });
+  await rule.fill("relative/{label}");
+  await expect(page.getByText("Enter a clean absolute path, optionally containing {label}.")).toBeVisible();
+  await rule.fill("/downloads/completed/{label}");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Save results" })).toContainText("Move completed to · Saved");
+  await page.reload();
+  await expect(rule).toHaveValue("/downloads/completed/{label}");
+
+  await page.getByRole("link", { name: "Labels", exact: true }).click();
+  const names = page.getByRole("combobox", { name: "Label", exact: true });
+  await expect(names.getByRole("option", { name: "Software", exact: true })).toHaveCount(1);
+  await names.selectOption("Software");
+  await page.getByRole("textbox", { name: "Label name" }).fill("Software e2e");
+  await page.getByRole("textbox", { name: "Default save path" }).fill("/downloads/software");
+  await page.getByRole("combobox", { name: "Label colour" }).selectOption("up");
+  await page.getByRole("button", { name: "Save label" }).click();
+  await expect(page.getByText("Label saved.")).toBeVisible();
+  await page.reload();
+  await names.selectOption("Software e2e");
+  await expect(page.getByRole("textbox", { name: "Default save path" })).toHaveValue("/downloads/software");
+  await expect(page.getByRole("combobox", { name: "Label colour" })).toHaveValue("up");
+
+  // Restore the fixture label for other specs sharing the daemon.
+  await page.getByRole("textbox", { name: "Label name" }).fill("Software");
+  await page.getByRole("button", { name: "Save label" }).click();
+  await expect(page.getByText("Label saved.")).toBeVisible();
+});

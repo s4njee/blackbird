@@ -107,7 +107,8 @@ const knownLabels: Record<string, ChipTone> = { iso: "accent", archive: "warn", 
 const palette: ChipTone[] = ["accent", "up", "warn", "apps", "error", "neutral"];
 
 /** The design's label colours, and a stable colour for any other label. */
-export function labelTone(label: string): ChipTone {
+export function labelTone(label: string, colors?: Record<string, ChipTone>): ChipTone {
+  if (colors && Object.hasOwn(colors, label)) return colors[label];
   const known = knownLabels[label.toLowerCase()];
   if (known) return known;
   let hash = 0;

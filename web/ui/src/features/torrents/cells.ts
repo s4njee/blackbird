@@ -1,3 +1,4 @@
+import { currentPrefs } from "../../lib/prefs";
 // How each column draws a cell. Cells are plain DOM in pooled rows: create
 // builds the cell's elements once, and the returned update fills them for
 // whichever torrent the row shows now.
@@ -99,7 +100,7 @@ export const cells: Record<ColumnId, (cell: HTMLElement) => Update> = {
       const label = store.labelOf(slot);
       chip.hidden = !label;
       if (chip.textContent !== label) chip.textContent = label;
-      setClass(chip, "chip", `chip-${format.labelTone(label)}`);
+      setClass(chip, "chip", `chip-${format.labelTone(label, currentPrefs().labelColors)}`);
     };
   },
   added: (cell) => text(cell, () => (s, slot) => format.added(s.added[slot])),
