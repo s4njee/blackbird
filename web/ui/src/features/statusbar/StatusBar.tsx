@@ -1,4 +1,5 @@
 import { createMemo } from "solid-js";
+import { A } from "../../lib/links";
 import { live, view } from "../../lib/app";
 import { groupOf } from "../../lib/table/filter";
 import { count, ratio } from "../../lib/table/format";
@@ -44,6 +45,7 @@ export function StatusBar() {
         </span>
       )}
       {live.global()?.uptime != null && <span class="statusbar-item">Uptime {uptime(live.global()!.uptime!)}</span>}
+      <A class="statusbar-link" href="/stats">Statistics</A>
     </footer>
   );
 }

@@ -37,3 +37,4 @@
   color: var(--text-primary);
   font-size: var(--type-control);
 }
+.statusbar-link { color: var(--text-muted); }
