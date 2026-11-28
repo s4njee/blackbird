@@ -651,7 +651,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *`fsops` resolves symlinks in the existing part of every path, so a link inside a root can't lead a delete or move outside it. "Shared" means the same path, a parent or a child of another torrent's data, so a torrent nested in another's folder is refused too; the error names the other path. Data is erased from rtorrent first so the files are closed, then deleted, or moved into `trash_dir` (a new config key). Moves run in the background one at a time, report through `Engine.Record` events, and multi-file torrents are pointed at the moved folder with `d.directory_base.set`. `MoveRequest` gained `moveData` (default true) and `recheck`. A failed copy deletes its partial copy; a refused new directory moves the data back. The copy path is tested by forcing EXDEV. API tests add real torrents to a temporary root through the mock and check the files on disk.*
 
 
-**E15.7 — Detail endpoints**
+**E15.7 — Detail endpoints** — in progress (story/E15.7-detail)
 `Depends:` E14.2 · `Area:` `internal/api/detail.go`
 - [ ] Files (with tree paths, priorities, progress), peers, trackers (+ DHT/PEX pseudo-rows), pieces (bitfield, chunks_seen) for one hash; also pushed as `detail` frames for focused torrents
 - [ ] File priority (`f.priority.set` + `d.update_priorities`, by index list), tracker add (`d.tracker.insert`), enable/disable (`t.is_enabled.set`)
