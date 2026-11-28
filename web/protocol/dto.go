@@ -201,7 +201,10 @@ type AddOptions struct {
 	Label         string `json:"label,omitempty"`
 	Start         *bool  `json:"start,omitempty"`
 	SkipHashCheck *bool  `json:"skipHashCheck,omitempty"`
-	Sequential    *bool  `json:"sequential,omitempty"`
+	Sequential    *bool  `json:"sequential,omitempty"` // rtorrent has none; true is refused
+	TopOfQueue    *bool  `json:"topOfQueue,omitempty"`
+	// MergeTrackers adds a duplicate's new trackers to the existing torrent.
+	MergeTrackers *bool `json:"mergeTrackers,omitempty"`
 }
 
 type AddLinks struct {

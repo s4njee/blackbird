@@ -629,13 +629,16 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *Queue moves are a new engine command, `QueueMove`. It takes a direction or a 1-based position, moves the targets as a block in queue order, and writes only the positions that change. It runs on the polling loop and, being a user action, needs no queue lease. The request schema gained `queueMove`, and `queuePosition` now starts at 1. Selectors use the sidebar's status groups (§4.5), exact label and tracker matches, and the search prefixes from E18.5, so the server picks the same rows the browser shows. An Idempotency-Key replays the first response for 60 s; the same key with a different body gets 422, and 5xx responses aren't cached. Tests run the real engine against the Rust mock: pause, a selector relabelling 11 of 12, priority, queue top, a partial failure, eight malformed requests, the CSRF check, the audit lines and idempotent retries.*
 
 
-**E15.5 — Add endpoint** — in progress (story/E15.5-add)
+**E15.5 — Add endpoint**
 `Depends:` E15.4 · `Area:` `internal/api/add.go`
-- [ ] Multipart `.torrent` upload: ≤ 10 MiB per file and ≤ 100 files per request; bencode validated; info-hash computed; duplicates reported as "already added" (with an option to merge trackers)
-- [ ] JSON `uris`: magnets validated (`magnet:?xt=urn:btih:` hex or base32, or `btmh`); http(s) URLs fetched by the server and sent as raw data, with an SSRF guard (no private, loopback or link-local targets unless `fetch.allow_private`), 10 s timeout, 10 MiB cap
-- [ ] Options: directory, label, start, skip hash check (only when data exists), top of queue. Sent as load commands (`load.raw_start` etc. with `d.directory.set`, `d.custom1.set`, `d.custom.set=addtime`) like the desktop
-- [ ] Per-item results; invalid lines named with their line number
+- [x] Multipart `.torrent` upload: ≤ 10 MiB per file and ≤ 100 files per request; bencode validated; info-hash computed; duplicates reported as "already added" (with an option to merge trackers)
+- [x] JSON `uris`: magnets validated (`magnet:?xt=urn:btih:` hex or base32, or `btmh`); http(s) URLs fetched by the server and sent as raw data, with an SSRF guard (no private, loopback or link-local targets unless `fetch.allow_private`), 10 s timeout, 10 MiB cap
+- [x] Options: directory, label, start, skip hash check (only when data exists), top of queue. Sent as load commands (`load.raw_start` etc. with `d.directory.set`, `d.custom1.set`, `d.custom.set=addtime`) like the desktop
+- [x] Per-item results; invalid lines named with their line number
 - Verify: `go test ./internal/api -run Add`; SSRF cases in the table test
+
+*New packages: `torrentfile` (bencode with exact info-dict bytes for hashing, path-traversal checks, magnet parsing, fast-resume data like the desktop's `with_fast_resume`) and `fetch` (SSRF guard). The guard checks the address actually dialed after DNS and every redirect, blocks private, loopback, link-local, CGNAT, multicast and reserved ranges, ignores proxy variables, and refuses URLs with credentials. Skip-hash-check only works when the destination is inside `download_roots` and every file is already there with the right size. `topOfQueue` and `mergeTrackers` are new `AddOptions`; `sequential` is refused (W-S5). An item already in rtorrent reports "already added" rather than "the same torrent as" another item in the request. `Engine.Refresh` polls at once after an add, so new rows appear in about a second. Adds use the CSRF check but not Idempotency-Key, since multipart bodies exceed its 1 MiB buffer. The parser ran 13.5 M fuzz executions without a crash and CI fuzzes it for 60 s.*
+
 
 **E15.6 — Remove and move with guarded file operations**
 `Depends:` E15.4 · `Area:` `internal/api/remove.go`, `internal/fsops/`

@@ -972,6 +972,12 @@
         },
         "sequential": {
           "type": "boolean"
+        },
+        "topOfQueue": {
+          "type": "boolean"
+        },
+        "mergeTrackers": {
+          "type": "boolean"
         }
       },
       "required": []

@@ -18,6 +18,7 @@ import (
 	"rstorrent/web/internal/auth"
 	"rstorrent/web/internal/config"
 	"rstorrent/web/internal/engine"
+	"rstorrent/web/internal/fsops"
 	"rstorrent/web/internal/httpx"
 	"rstorrent/web/internal/hub"
 	"rstorrent/web/internal/rpc"
@@ -53,6 +54,7 @@ type Server struct {
 	source   hub.Source
 	hub      *hub.Hub
 	idem     *idempotency
+	roots    fsops.Roots
 	handler  http.Handler
 }
 
@@ -74,7 +76,7 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: cfg, opts: opts, log: logger, users: users, sessions: sessions, idem: newIdempotency()}
+	s := &Server{cfg: cfg, opts: opts, log: logger, users: users, sessions: sessions, idem: newIdempotency(), roots: fsops.NewRoots(cfg.DownloadRoots)}
 	s.auth = auth.New(auth.Options{
 		Users: users, Sessions: sessions, Proxies: cfg.Proxies, TrustedHeader: cfg.Auth.TrustedHeader,
 		NoAuth: opts.NoAuth, BasePath: cfg.BasePath, SessionMax: cfg.Auth.SessionMax.Std(), Logger: logger,

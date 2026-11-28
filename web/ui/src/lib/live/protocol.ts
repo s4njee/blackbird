@@ -337,6 +337,8 @@ export interface AddOptions {
   start?: boolean;
   skipHashCheck?: boolean;
   sequential?: boolean;
+  topOfQueue?: boolean;
+  mergeTrackers?: boolean;
 }
 export interface AddResult {
   accepted: string[];

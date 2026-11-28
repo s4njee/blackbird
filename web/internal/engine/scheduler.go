@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"rstorrent/web/internal/rpc"
@@ -127,6 +128,14 @@ type Engine struct {
 	modelLoaded bool
 	queueConfig QueueConfig
 	queueLease  QueueLease
+	refresh     atomic.Bool
+}
+
+// Refresh asks for a full inventory poll now, e.g. after adding torrents
+// outside the command queue.
+func (e *Engine) Refresh() {
+	e.refresh.Store(true)
+	e.signal()
 }
 
 func New(transport *rpc.Transport, protocol rpc.Protocol, config Config) *Engine {
@@ -256,6 +265,9 @@ func (s *scheduler) run(ctx context.Context) error {
 		if changed := s.engine.idle(); changed != idle {
 			idle = changed
 			full, active, global, visible, detail = now, now, now, now, now
+		}
+		if s.engine.refresh.Swap(false) {
+			s.refreshFull, s.refreshStatic = true, true
 		}
 		pollFull := s.refreshFull || len(s.reconcile) > visibleLimit || !now.Before(full)
 		if pollFull {

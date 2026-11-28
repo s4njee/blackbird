@@ -91,6 +91,19 @@ curl -s -b jar -H "X-CSRF-Token: $token" -H 'Content-Type: application/json' \
 
 Actions are `start`, `pause`, `stop` (`d.stop` and `d.close`), `recheck`, `reannounce`, `force_start`, `set_label` (with `label`), `set_priority` (with `priority` 0–3: off, low, normal, high) and `queue_move` (with `queueMove` top/up/down/bottom, or a 1-based `queuePosition`). A selector's filter has the browser's meaning: `status` is a sidebar group, `label` and `tracker` match exactly (an empty label means unlabeled), and `search` terms must all match the name, or `label:`, `tracker:`, `path:`, `hash:` or `status:` with a value. A request with an `Idempotency-Key` that is retried within 60 seconds gets the first response again (with `Idempotent-Replayed: true`); the same key with a different body is refused with 422. Every change is written to the server log as an `audit` line with the user, address, action, count and first five hashes.
 
+## Adding torrents
+
+`POST /api/v1/torrents` takes either JSON `AddLinks` (one magnet link or http(s) URL per entry, as typed one per line) or `multipart/form-data` with repeated `files` parts (.torrent files) and an optional JSON `options` part. Up to 100 items, each .torrent up to 10 MiB.
+
+```sh
+curl -s -b jar -H "X-CSRF-Token: $token" -F 'files=@debian.torrent' \
+  -F 'options={"label":"iso","directory":"/mnt/data/iso","topOfQueue":true}' "$base/api/v1/torrents"
+```
+
+Every item gets a result; one bad item doesn't stop the rest. Bad links are reported by line (`line 2: not a magnet link or http(s) URL`). Magnets need `urn:btih:` with 40 hex or 32 base32 characters, or a `urn:btmh:` SHA-256 multihash. The server downloads http(s) URLs itself (10 s, 10 MiB) and refuses addresses on private, loopback or link-local networks unless `fetch.allow_private` is set; the check applies to the address actually dialed, after redirects. A torrent already in rtorrent fails with `already added as <name>`; with `mergeTrackers` its new trackers are added to the existing one.
+
+Options: `directory` (absolute), `label`, `start` (default true), `topOfQueue` (sets `rstorrent.qpos` to 0, like the desktop), and `skipHashCheck`, which needs a .torrent file and a directory inside `download_roots` where every file already exists with the right size; the server then adds libtorrent resume data. `sequential` is refused because rtorrent has no such mode. Torrents are sent with `load.raw*` or `load.start`/`load.normal` and the same load commands as the desktop (`d.directory.set`, `d.custom1.set`, `d.custom.set=addtime`).
+
 ## Working with the contract
 
 Run `pnpm -C web/ui gen:protocol` after changing the schema and `go test ./protocol` from `web` to validate the Go wire shapes. The fake server returns canned responses. Run `go run ./cmd/fakelive --torrents 10000 --churn 2500` from `web`. To inspect a full snapshot with the CLI, use `websocat -B 16777216 ws://127.0.0.1:8090/api/live`. To use it from Vite, set `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090`.

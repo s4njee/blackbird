@@ -44,6 +44,21 @@ func (d *daemon) Client(ctx context.Context) (*rpc.Client, error) {
 	return client, nil
 }
 
+// check forgets the client after a transport failure so the next call
+// reconnects, and passes err through.
+func (d *daemon) check(err error) error {
+	var transport *rpc.TransportError
+	if d != nil && errors.As(err, &transport) {
+		d.mu.Lock()
+		if d.client != nil {
+			d.client.CloseIdleConnections()
+		}
+		d.client = nil
+		d.mu.Unlock()
+	}
+	return err
+}
+
 // nullSource stands in for the engine when no daemon is configured, so the
 // console still loads and shows rtorrent as disconnected.
 type nullSource struct{}

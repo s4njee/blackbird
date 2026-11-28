@@ -1,0 +1,345 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"rstorrent/web/internal/fetch"
+	"rstorrent/web/internal/httpx"
+	"rstorrent/web/internal/rpc"
+	"rstorrent/web/internal/torrentfile"
+	"rstorrent/web/protocol"
+)
+
+const (
+	maxTorrentBytes = fetch.DefaultMaxBytes
+	maxAddItems     = 100
+	queuePosition   = "rstorrent.qpos"
+)
+
+// addItem is one .torrent file, magnet link or URL from an add request.
+type addItem struct {
+	source string // what the user sent: a file name or the link itself
+	raw    []byte // .torrent contents, for files and fetched URLs
+	magnet string
+	info   *torrentfile.Torrent
+	hash   string
+	fault  string
+}
+
+func (s *Server) add(w http.ResponseWriter, r *http.Request) {
+	options, items, ok := s.readAdd(w, r)
+	if !ok {
+		return
+	}
+	if options.Sequential != nil && *options.Sequential {
+		httpx.Error(w, http.StatusBadRequest, "rtorrent has no sequential download mode")
+		return
+	}
+	if options.Directory != "" && (!filepath.IsAbs(options.Directory) || strings.ContainsAny(options.Directory, "\x00\n\r")) {
+		httpx.Error(w, http.StatusBadRequest, "directory must be an absolute path")
+		return
+	}
+	if strings.ContainsAny(options.Label, "\x00\n\r") {
+		httpx.Error(w, http.StatusBadRequest, "the label has control characters")
+		return
+	}
+	client, err := s.daemon.Client(r.Context())
+	if err != nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "%v", s.daemon.check(err))
+		return
+	}
+
+	s.prepareItems(r.Context(), items, options)
+	result := protocol.AddResult{Accepted: []string{}, Failed: []protocol.AddFailure{}}
+	var calls []rpc.Call
+	var callers []int
+	var hashes []string
+	seen := map[string]int{}
+	for i := range items {
+		item := &items[i]
+		if item.fault == "" && item.hash != "" {
+			if existing, ok := s.source.Torrent(item.hash); ok {
+				item.fault = "already added as " + existing.Name
+				if options.MergeTrackers != nil && *options.MergeTrackers {
+					if added := s.mergeTrackers(r.Context(), client, existing.Hash, existing.TrackerURLs, item); added > 0 {
+						item.fault = fmt.Sprintf("already added as %s; added %d new trackers", existing.Name, added)
+					}
+				}
+			} else if first, dup := seen[item.hash]; dup {
+				item.fault = "the same torrent as " + items[first].source
+			} else {
+				seen[item.hash] = i
+			}
+		}
+		if item.fault != "" {
+			continue
+		}
+		calls = append(calls, s.loadCall(item, options))
+		callers = append(callers, i)
+		if item.hash != "" {
+			hashes = append(hashes, item.hash)
+		}
+	}
+	if len(calls) > 0 {
+		replies, err := client.Bulk(r.Context(), calls)
+		s.daemon.check(err)
+		for j, i := range callers {
+			switch {
+			case j < len(replies) && replies[j].Fault != nil:
+				items[i].fault = "rtorrent refused it: " + replies[j].Fault.Message
+			case j >= len(replies):
+				items[i].fault = fmt.Sprintf("rtorrent did not answer: %v", err)
+			}
+		}
+		s.daemon.engine.Refresh()
+	}
+	for _, item := range items {
+		if item.fault != "" {
+			result.Failed = append(result.Failed, protocol.AddFailure{Source: item.source, Fault: item.fault})
+		} else {
+			result.Accepted = append(result.Accepted, item.source)
+		}
+	}
+	s.audit(r, "add", hashes, "items", len(items), "accepted", len(result.Accepted))
+	httpx.WriteJSON(w, http.StatusOK, result)
+}
+
+// readAdd accepts JSON AddLinks or multipart with repeated "files" parts
+// and one JSON "options" part.
+func (s *Server) readAdd(w http.ResponseWriter, r *http.Request) (protocol.AddOptions, []addItem, bool) {
+	var options protocol.AddOptions
+	if s.daemon == nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "%v", errNoDaemon)
+		return options, nil, false
+	}
+	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if media != "multipart/form-data" {
+		var links protocol.AddLinks
+		if !httpx.DecodeJSON(w, r, &links) {
+			return options, nil, false
+		}
+		if len(links.URIs) == 0 || len(links.URIs) > maxAddItems {
+			httpx.Error(w, http.StatusBadRequest, "send 1 to %d links", maxAddItems)
+			return options, nil, false
+		}
+		var items []addItem
+		for i, uri := range links.URIs {
+			uri = strings.TrimSpace(uri)
+			if uri == "" {
+				continue
+			}
+			item := addItem{source: uri}
+			lower := strings.ToLower(uri)
+			switch {
+			case strings.HasPrefix(lower, "magnet:"):
+				item.magnet = uri
+			case strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://"):
+			default:
+				item.fault = fmt.Sprintf("line %d: not a magnet link or http(s) URL", i+1)
+			}
+			items = append(items, item)
+		}
+		if len(items) == 0 {
+			httpx.Error(w, http.StatusBadRequest, "no links to add")
+			return options, nil, false
+		}
+		return links.Options, items, true
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxAddItems*(maxTorrentBytes+1<<10)+1<<20)
+	reader, err := r.MultipartReader()
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "invalid multipart body")
+		return options, nil, false
+	}
+	var items []addItem
+	for {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			httpx.Error(w, http.StatusRequestEntityTooLarge, "the upload is too large")
+			return options, nil, false
+		}
+		if err != nil {
+			httpx.Error(w, http.StatusBadRequest, "invalid multipart body")
+			return options, nil, false
+		}
+		switch part.FormName() {
+		case "options":
+			data, err := io.ReadAll(io.LimitReader(part, httpx.MaxJSONBody))
+			if err != nil || httpx.Unmarshal(data, &options) != nil {
+				httpx.Error(w, http.StatusBadRequest, "the options part must be AddOptions JSON")
+				return options, nil, false
+			}
+		case "files":
+			if len(items) == maxAddItems {
+				httpx.Error(w, http.StatusBadRequest, "send at most %d files", maxAddItems)
+				return options, nil, false
+			}
+			name := part.FileName()
+			if name == "" {
+				name = "file " + strconv.Itoa(len(items)+1)
+			}
+			data, err := io.ReadAll(io.LimitReader(part, maxTorrentBytes+1))
+			item := addItem{source: name, raw: data}
+			switch {
+			case err != nil:
+				httpx.Error(w, http.StatusBadRequest, "could not read %s", name)
+				return options, nil, false
+			case len(data) > maxTorrentBytes:
+				item.raw, item.fault = nil, fmt.Sprintf("larger than %d MiB", maxTorrentBytes>>20)
+				io.Copy(io.Discard, part)
+			}
+			items = append(items, item)
+		default:
+			httpx.Error(w, http.StatusBadRequest, "unexpected form field %q", part.FormName())
+			return options, nil, false
+		}
+	}
+	if len(items) == 0 {
+		httpx.Error(w, http.StatusBadRequest, "no files to add")
+		return options, nil, false
+	}
+	return options, items, true
+}
+
+// prepareItems fetches URLs (four at a time), parses torrents and magnets,
+// and applies skip-hash-check.
+func (s *Server) prepareItems(ctx context.Context, items []addItem, options protocol.AddOptions) {
+	fetcher := fetch.New(s.cfg.Fetch.AllowPrivate, fetch.DefaultTimeout, maxTorrentBytes)
+	slots := make(chan struct{}, 4)
+	var wg sync.WaitGroup
+	for i := range items {
+		item := &items[i]
+		if item.fault != "" || item.raw != nil || item.magnet != "" {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			data, err := fetcher.Get(ctx, item.source)
+			if err != nil {
+				item.fault = err.Error()
+				return
+			}
+			item.raw = data
+		}()
+	}
+	wg.Wait()
+
+	skip := options.SkipHashCheck != nil && *options.SkipHashCheck
+	directory := options.Directory
+	if directory == "" {
+		directory = s.source.Snapshot().Global.DefaultDirectory
+	}
+	for i := range items {
+		item := &items[i]
+		switch {
+		case item.fault != "":
+		case item.magnet != "":
+			magnet, err := torrentfile.ParseMagnet(item.magnet)
+			if err != nil {
+				item.fault = err.Error()
+			} else if skip {
+				item.fault = "skip hash check needs a .torrent file, not a magnet link"
+			} else {
+				item.hash = magnet.Hash
+			}
+		default:
+			info, err := torrentfile.Parse(item.raw)
+			if err != nil {
+				item.fault = "not a valid .torrent file: " + err.Error()
+				continue
+			}
+			item.info, item.hash = &info, info.Hash
+			if skip {
+				item.raw, err = s.fastResume(info, directory)
+				if err != nil {
+					item.fault = "skip hash check: " + err.Error()
+				}
+			}
+		}
+	}
+}
+
+// fastResume adds resume data when the files already exist in a download
+// root the server can see.
+func (s *Server) fastResume(info torrentfile.Torrent, directory string) ([]byte, error) {
+	if directory == "" {
+		return nil, errors.New("choose a destination directory")
+	}
+	resolved, _, err := s.roots.Resolve(directory)
+	if err != nil {
+		return nil, err
+	}
+	return info.WithFastResume(resolved)
+}
+
+func (s *Server) loadCall(item *addItem, options protocol.AddOptions) rpc.Call {
+	load := []rpc.LoadOption{rpc.LoadCustom("addtime", strconv.FormatInt(time.Now().Unix(), 10))}
+	if options.Directory != "" {
+		load = append(load, rpc.LoadDirectory(options.Directory))
+	}
+	if options.Label != "" {
+		load = append(load, rpc.LoadLabel(options.Label))
+	}
+	if options.TopOfQueue != nil && *options.TopOfQueue {
+		// Position 0 sorts first; the queue renumbers positions afterwards.
+		load = append(load, rpc.LoadCustom(queuePosition, "0"))
+	}
+	start := options.Start == nil || *options.Start
+	if item.magnet != "" {
+		return rpc.LoadURI(item.magnet, start, load...)
+	}
+	return rpc.LoadRaw(item.raw, start, load...)
+}
+
+// mergeTrackers inserts the item's trackers that the existing torrent lacks.
+func (s *Server) mergeTrackers(ctx context.Context, client *rpc.Client, hash, existing string, item *addItem) int {
+	var trackers []string
+	switch {
+	case item.info != nil:
+		trackers = item.info.Trackers
+	case item.magnet != "":
+		magnet, _ := torrentfile.ParseMagnet(item.magnet)
+		trackers = magnet.Trackers
+	}
+	have := map[string]bool{}
+	for _, url := range strings.Split(existing, "|") {
+		have[url] = true
+	}
+	var calls []rpc.Call
+	for _, url := range trackers {
+		if !have[url] {
+			have[url] = true
+			calls = append(calls, rpc.Call{Method: "d.tracker.insert", Params: []any{hash, int64(0), url}})
+		}
+	}
+	if len(calls) == 0 {
+		return 0
+	}
+	replies, err := client.Bulk(ctx, calls)
+	s.daemon.check(err)
+	added := 0
+	for _, reply := range replies {
+		if reply.Fault == nil {
+			added++
+		}
+	}
+	return added
+}
