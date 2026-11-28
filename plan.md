@@ -1047,10 +1047,12 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Chromium against isolated rtorrent 0.15.7 saved and read back the listening port, normal and alternative limits, and schedule. The top-bar popover shows the configured schedule and follows the live alternative-limit state.*
 
-**E21.3 — Queue — in progress (codex/story/E21.3-queue-settings)**
+**E21.3 — Queue**
 `Depends:` E21.1, E14.8 · `Area:` `features/settings/sections/Queue.tsx`
-- [ ] Enable, max active downloads, max active seeds, slow-torrent rule; shows which client holds the queue lease (E26.3)
+- [x] Enable, max active downloads, max active seeds, slow-torrent rule; shows which client holds the queue lease (E26.3)
 - Verify: Playwright
+
+*Playwright saved and reloaded all five queue settings. The owner comes from the live queue lease field. The E26.3 coordinator will supply grants.*
 
 **E21.4 — Directories and Labels**
 `Depends:` E21.1 · `Area:` `features/settings/sections/`
