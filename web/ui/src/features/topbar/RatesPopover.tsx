@@ -3,6 +3,7 @@ import { A } from "../../lib/links";
 import { Button } from "../../components/Button";
 import { Checkbox, Input } from "../../components/Field";
 import { toast } from "../../components/Toast";
+import { live } from "../../lib/app";
 import { api, ApiError } from "../../lib/api";
 import type { Settings, SettingsResult } from "../../lib/live/protocol";
 
@@ -12,6 +13,7 @@ const keys = {
   altOn: "rstorrent.alt.enabled",
   altDown: "rstorrent.alt.down",
   altUp: "rstorrent.alt.up",
+  schedule: "rstorrent.alt.schedule",
 };
 
 /** Global caps and alternative limits, from the top bar's rates (E16.3). */
@@ -76,7 +78,8 @@ export function RatesPopover(props: { onClose: () => void }) {
             <Input label="Alternative upload, KiB/s" type="number" value={number(keys.altUp)} onInput={(v) => set(keys.altUp, v)} />
           </div>
           <p class="popover-note">0 means unlimited.</p>
-          <Checkbox label="Alternative limits on" checked={value(keys.altOn) === true} disabled={busy()} onChange={(on) => void save({ [keys.altOn]: on })} />
+          <Checkbox label="Alternative limits on" checked={(live.global()?.altLimits ?? value(keys.altOn)) === true} disabled={busy()} onChange={(on) => void save({ [keys.altOn]: on })} />
+          {value(keys.schedule) && <p class="popover-note">Schedule · {String(value(keys.schedule))}</p>}
           <div class="popover-actions">
             <A href="/settings/bandwidth" class="popover-link" onClick={() => props.onClose()}>
               Bandwidth settings

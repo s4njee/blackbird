@@ -29,3 +29,24 @@ test("settings validate edits, warn before leaving, and save changed keys", asyn
   await expect(page.getByRole("list", { name: "Save results" })).toContainText("Listening port · Saved");
   await expect(save).toBeDisabled();
 });
+
+test("bandwidth saves normal and alternative limits in catalogue order", async ({ page }) => {
+  await signIn(page, "/settings/bandwidth");
+  const normal = page.getByRole("textbox", { name: "Global download limit" });
+  await expect(normal).not.toHaveValue("");
+  const next = (await normal.inputValue()) === "1234" ? "1235" : "1234";
+  await normal.fill("-1");
+  await expect(page.getByText(/Enter a whole number from 0/)).toBeVisible();
+  await normal.fill(next);
+  await page.getByRole("textbox", { name: "Alternative download limit" }).fill("765");
+  await page.getByRole("textbox", { name: "Alternative limits schedule" }).fill("mon-fri 09:00-18:00");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Save results" }).getByRole("listitem")).toHaveText([
+    "Global download limit · Saved", "Alternative download limit · Saved", "Alternative limits schedule · Saved",
+  ]);
+  await page.reload();
+  await expect(normal).toHaveValue(next);
+  await expect(page.getByRole("textbox", { name: "Alternative download limit" })).toHaveValue("765");
+  await page.getByRole("button", { name: /speed limits/ }).click();
+  await expect(page.getByRole("dialog", { name: "Speed limits" })).toContainText("Schedule · mon-fri 09:00-18:00");
+});

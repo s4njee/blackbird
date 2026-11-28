@@ -1039,7 +1039,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *The form reads the ordered Go catalogue. Playwright verified port validation, discard cancellation, clearing edits and PATCH of only the changed key.*
 
-**E21.2 — Connection and Bandwidth**
+**E21.2 — Connection and Bandwidth — in progress (codex/story/E21.2-bandwidth)**
 `Depends:` E21.1 · `Area:` `features/settings/sections/`
 - [ ] The design's rows: listening port, global down/up limits (KB/s, 0 = unlimited), max peers, max uploads, encryption, DHT, peer exchange
 - [ ] Alt limits (down/up) and an optional weekly schedule, enforced by the server; the top-bar popover reflects them
