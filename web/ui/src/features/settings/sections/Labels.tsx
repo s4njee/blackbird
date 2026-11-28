@@ -1,8 +1,9 @@
-import { createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal, onSettled } from "solid-js";
 import { Button } from "../../../components/Button";
 import { Input, Select } from "../../../components/Field";
 import { api } from "../../../lib/api";
 import { live } from "../../../lib/app";
+import { bit } from "../../../lib/live/store";
 import type { BatchResult, Preferences } from "../../../lib/live/protocol";
 import { commitPrefs, prefs } from "../../../lib/prefs";
 import { knownLabels } from "../../torrents/ContextMenu";
@@ -22,8 +23,14 @@ export function Labels() {
   const [message, setMessage] = createSignal("", { ownedWrite: true });
   const [error, setError] = createSignal(false, { ownedWrite: true });
   const [busy, setBusy] = createSignal(false, { ownedWrite: true });
+  const [version, setVersion] = createSignal(0, { ownedWrite: true });
+  onSettled(() => live.store.subscribe((event) => {
+    if (event.type === "reset" || event.added.length || event.removed.length ||
+        Array.from(event.changed.values()).some((mask) => mask & bit.label)) setVersion((current) => current + 1);
+  }));
   const inUse = createMemo(() => {
     live.store.rowsVersion();
+    version();
     return knownLabels();
   });
   const options = createMemo(() => [...new Set([...inUse(), ...Object.keys(prefs().labelPaths ?? {}), ...Object.keys(prefs().labelColors ?? {})])].sort());
@@ -52,7 +59,7 @@ export function Labels() {
     setError(false);
     setMessage("");
     try {
-      if (old && old !== label && inUse().includes(old)) {
+      if (old && old !== label) {
         const result = await api<BatchResult>("torrents/actions", {
           method: "POST", body: { action: "set_label", label, selector: { filter: { label: old }, except: [] } },
         });

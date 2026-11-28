@@ -1054,11 +1054,13 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Playwright saved and reloaded all five queue settings. The owner comes from the live queue lease field. The E26.3 coordinator will supply grants.*
 
-**E21.4 — Directories and Labels — in progress (codex/story/E21.4-directories-labels)**
+**E21.4 — Directories and Labels**
 `Depends:` E21.1 · `Area:` `features/settings/sections/`
-- [ ] Default download directory (`directory.default.set`), move-completed rule (E26.1), download roots (read-only; set in `config.toml`)
-- [ ] Labels: rename (bulk relabel), delete (clears), color, default save path
+- [x] Default download directory (`directory.default.set`), move-completed rule (E26.1), download roots (read-only; set in `config.toml`)
+- [x] Labels: rename (bulk relabel), delete (clears), color, default save path
 - Verify: Playwright
+
+*Playwright verified persistent directory and label preferences and bulk relabelling. The move-on-complete destination is saved as a draft until E26.1 installs and reads the shared daemon rule.*
 
 **E21.5 — Interface**
 `Depends:` E21.1 · `Area:` `features/settings/sections/Interface.tsx`
