@@ -395,9 +395,32 @@ export interface Magnet {
   uri: string;
 }
 export interface Settings {
+  catalogue?: SettingKey[];
+  polling?: PollingSettings;
   values: {
     [k: string]: SettingValue;
   };
+}
+export interface SettingKey {
+  id: string;
+  label: string;
+  section: string;
+  kind: "integer" | "boolean" | "text" | "choice";
+  unit?: string;
+  hint?: string;
+  min: number;
+  max: number;
+  path?: boolean;
+  options?: SettingOption[];
+}
+export interface SettingOption {
+  value: string;
+  label: string;
+}
+export interface PollingSettings {
+  activeMs: number;
+  fullMs: number;
+  backoff: number;
 }
 export interface RCSnippet {
   text: string;

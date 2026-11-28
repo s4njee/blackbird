@@ -314,7 +314,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | done (2026-11-28) |
 | **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | done (2026-11-28) |
 | **M16 Web detail panel** | W-front | Files, Peers, Trackers, Transfer, Pieces | E20 | All five tabs live for the focused torrent | done (2026-11-28) |
-| **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | not started |
+| **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | in progress |
 | **M18 Web hardening & release** | W | Perf, load, security, a11y, packaging | E23 | `rstorrent-web` 2.0.0-rc: static binary, Docker image, AUR | not started |
 | **M19 Desktop v2 look** | D | Restyle to frames 2a | E24 | Desktop matches 2a side by side; desktop NFRs unchanged | not started |
 | **M20 Desktop v2 features** | D | Servers, SSH, Connect sheet, Preferences, tray, notifications | E25 | Two servers connected at once, one over SSH | not started |
@@ -1030,7 +1030,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E21: Settings route
 
-**E21.1 — Settings shell**
+**E21.1 — Settings shell — in progress (codex/story/E21.1-settings-shell)**
 `Depends:` E15.8, E16.8 · `Area:` `features/settings/`
 - [ ] Frame 1d: 180px nav (General, Connection, Bandwidth, Queue, Directories, Labels, Interface, Advanced), content with rows on a 230px / 1fr grid; each row shows the label and, under it, the real rtorrent key
 - [ ] Dirty tracking: Save and Revert disabled until something changes; leaving with unsaved changes asks first

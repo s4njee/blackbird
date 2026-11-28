@@ -330,7 +330,33 @@ type Magnet struct {
 }
 
 type Settings struct {
-	Values map[string]any `json:"values"`
+	Values    map[string]any   `json:"values"`
+	Catalogue []SettingKey     `json:"catalogue,omitempty"`
+	Polling   *PollingSettings `json:"polling,omitempty"`
+}
+
+type SettingOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+type SettingKey struct {
+	ID      string          `json:"id"`
+	Label   string          `json:"label"`
+	Section string          `json:"section"`
+	Kind    string          `json:"kind"`
+	Unit    string          `json:"unit,omitempty"`
+	Hint    string          `json:"hint,omitempty"`
+	Min     int64           `json:"min"`
+	Max     int64           `json:"max"`
+	Path    bool            `json:"path,omitempty"`
+	Options []SettingOption `json:"options,omitempty"`
+}
+
+type PollingSettings struct {
+	ActiveMS int64 `json:"activeMs"`
+	FullMS   int64 `json:"fullMs"`
+	Backoff  uint8 `json:"backoff"`
 }
 
 type RCSnippet struct {

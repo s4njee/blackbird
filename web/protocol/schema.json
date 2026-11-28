@@ -1184,6 +1184,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "catalogue": {"type": "array", "items": {"$ref": "#/definitions/SettingKey"}},
+        "polling": {"$ref": "#/definitions/PollingSettings"},
         "values": {
           "type": "object",
           "additionalProperties": {
@@ -1194,6 +1196,42 @@
       "required": [
         "values"
       ]
+    },
+    "SettingOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "label"],
+      "properties": {
+        "value": {"type": "string"},
+        "label": {"type": "string"}
+      }
+    },
+    "SettingKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "section", "kind", "min", "max"],
+      "properties": {
+        "id": {"type": "string"},
+        "label": {"type": "string"},
+        "section": {"type": "string"},
+        "kind": {"enum": ["integer", "boolean", "text", "choice"]},
+        "unit": {"type": "string"},
+        "hint": {"type": "string"},
+        "min": {"type": "integer"},
+        "max": {"type": "integer"},
+        "path": {"type": "boolean"},
+        "options": {"type": "array", "items": {"$ref": "#/definitions/SettingOption"}}
+      }
+    },
+    "PollingSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activeMs", "fullMs", "backoff"],
+      "properties": {
+        "activeMs": {"type": "integer"},
+        "fullMs": {"type": "integer"},
+        "backoff": {"type": "integer"}
+      }
     },
     "RCSnippet": {
       "type": "object",

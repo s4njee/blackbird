@@ -1,0 +1,82 @@
+.settings-page {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-panel {
+  display: grid;
+  grid-template-columns: var(--width-settings-nav) minmax(0, 1fr);
+  width: 100%;
+  max-width: var(--width-settings-panel);
+  height: var(--height-settings-panel);
+  min-height: 0;
+  border: var(--space-1) solid var(--border-default);
+  background: var(--bg-app);
+  border-radius: var(--radius-window);
+  overflow: hidden;
+}
+
+.settings-nav {
+  padding-block: var(--space-10);
+  border-inline-end: var(--space-1) solid var(--border-default);
+  background: var(--bg-panel);
+}
+
+.settings-nav a {
+  display: flex;
+  align-items: center;
+  height: var(--height-control);
+  padding-inline: var(--space-12);
+  border-inline-start: var(--space-2) solid transparent;
+  color: var(--text-secondary);
+  font-size: var(--type-table-text);
+  text-decoration: none;
+}
+
+.settings-nav a:hover { background: var(--bg-control); }
+.settings-nav a[aria-current="page"] {
+  border-inline-start-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--text-primary);
+}
+
+.settings-content {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-18) var(--space-20);
+}
+
+.settings-scroll h2 {
+  margin: 0 0 var(--space-18);
+  color: var(--text-primary);
+  font-size: var(--type-settings-title);
+}
+
+.settings-scroll fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.settings-row { margin-bottom: var(--space-12); }
+.settings-key { color: var(--text-faint); font-size: var(--type-meta); overflow-wrap: anywhere; }
+.settings-control { min-width: 0; display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--space-6); }
+.settings-control .settings-number { width: var(--width-settings-number); }
+.settings-control .settings-text, .settings-control .select { width: min(100%, var(--width-settings-enum)); }
+.settings-footer {
+  display: flex;
+  justify-content: end;
+  gap: var(--space-8);
+  border-top: var(--space-1) solid var(--border-default);
+  padding: var(--space-12) var(--space-20);
+}
+.settings-failure { color: var(--text-name-error); }
+.settings-results { padding-inline-start: var(--space-20); }
