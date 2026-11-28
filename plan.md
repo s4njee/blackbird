@@ -582,7 +582,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E15: Server API, live protocol and auth (`web/internal/api`, `hub`, `auth`)
 
-**E15.1 — HTTP server and config**
+**E15.1 — HTTP server and config** — in progress (story/E15.1-http-server)
 `Depends:` E12.3 · `Area:` `internal/api/server.go`, `internal/config/`
 - [ ] `config.toml`: `listen`, `base_path` (for `/rtorrent/` behind a proxy), `tls.cert`/`tls.key`, `[daemon] url`, auth settings, `download_roots`, `[[volumes]]`, `fetch.allow_private`, polling overrides. `config check` validates and explains errors
 - [ ] Security headers: strict CSP (self only, no inline script), `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`
