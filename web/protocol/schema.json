@@ -1226,11 +1226,12 @@
     "PollingSettings": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["activeMs", "fullMs", "backoff"],
+      "required": ["activeMs", "fullMs", "backoff", "overrides"],
       "properties": {
         "activeMs": {"type": "integer"},
         "fullMs": {"type": "integer"},
-        "backoff": {"type": "integer"}
+        "backoff": {"type": "integer"},
+        "overrides": {"type": "object", "additionalProperties": {"type": "string"}}
       }
     },
     "RCSnippet": {

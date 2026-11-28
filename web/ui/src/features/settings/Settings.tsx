@@ -2,10 +2,12 @@ import { useBeforeLeave, useParams } from "@solidjs/router";
 import { createMemo, createSignal, For, onSettled } from "solid-js";
 import { Button } from "../../components/Button";
 import { Checkbox, Input, Select } from "../../components/Field";
-import { api, ApiError, session } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 import { setDefaultDirectory } from "../../lib/disk";
 import { href } from "../../lib/links";
 import type { SettingKey, Settings, SettingsResult, SettingValue } from "../../lib/live/protocol";
+import { Account } from "./sections/Account";
+import { Advanced } from "./sections/Advanced";
 import { Directories } from "./sections/Directories";
 import { Labels } from "./sections/Labels";
 import { Queue } from "./sections/Queue";
@@ -47,9 +49,10 @@ export function SettingsPage() {
   };
   useBeforeLeave((event) => {
     if (event.defaultPrevented) return;
+    if (typeof event.to === "string" && /^\/settings(?:\/|$)/.test(event.to)) return;
     if (busy() || (dirty() && !window.confirm("Discard your unsaved settings changes?"))) {
       event.preventDefault();
-    } else if (dirty() && (typeof event.to !== "string" || !/^\/settings(?:\/|$)/.test(event.to))) {
+    } else if (dirty()) {
       discard();
     }
   });
@@ -118,7 +121,8 @@ export function SettingsPage() {
           <form class="settings-content" novalidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
             <div class="settings-scroll">
               <h2>{section()}</h2>
-              {section() === "General" && <p>Signed in as {session()?.user.name}.</p>}
+              {section() === "General" && <Account />}
+              {section() === "Advanced" && <Advanced settings={data()} />}
               {section() === "Interface" && <Interface />}
               {editable().length === 0 && ["Connection", "Bandwidth", "Queue", "Directories"].includes(section()) && (
                 loadError() ? <div role="alert">{loadError()} <Button onClick={load}>Retry</Button></div> : <p role="status">Loading settings…</p>

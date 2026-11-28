@@ -11,6 +11,7 @@ interface InputProps {
   hideLabel?: boolean;
   icon?: IconName;
   type?: string;
+  autocomplete?: string;
   disabled?: boolean;
   class?: string;
   invalid?: string;
@@ -32,6 +33,7 @@ export function Input(props: InputProps) {
           id={id}
           ref={props.ref}
           type={props.type ?? "text"}
+          autocomplete={props.autocomplete}
           value={props.value ?? ""}
           placeholder={props.placeholder}
           disabled={props.disabled}

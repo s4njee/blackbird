@@ -100,3 +100,28 @@
   background-color: var(--settings-swatch);
   border-radius: var(--radius-chip);
 }
+.settings-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-6) var(--space-16);
+}
+.settings-facts dd { margin: 0; }
+.settings-facts dt, .settings-facts dd, .settings-session { overflow-wrap: anywhere; }
+.settings-section-title { display: flex; align-items: center; gap: var(--space-12); }
+.settings-subsection pre {
+  overflow: auto;
+  max-height: var(--height-traffic-graph);
+  border: var(--space-1) solid var(--border-default);
+  background: var(--bg-panel);
+  padding: var(--space-12);
+}
+.settings-sessions { padding: 0; list-style: none; }
+.settings-sessions li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-12);
+  border-block-start: var(--space-1) solid var(--border-default);
+  padding-block: var(--space-8);
+}
+.settings-session { display: flex; flex-direction: column; }

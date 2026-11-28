@@ -203,7 +203,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	polls := s.daemon.engine.PollStats()
 	httpx.WriteJSON(w, http.StatusOK, protocol.Settings{Values: values, Catalogue: catalogue, Polling: &protocol.PollingSettings{
-		ActiveMS: polls.ActiveInterval.Milliseconds(), FullMS: polls.FullInterval.Milliseconds(), Backoff: polls.BackoffLevel,
+		ActiveMS: polls.ActiveInterval.Milliseconds(), FullMS: polls.FullInterval.Milliseconds(), Backoff: polls.BackoffLevel, Overrides: s.cfg.Polling.Overrides(),
 	}})
 }
 

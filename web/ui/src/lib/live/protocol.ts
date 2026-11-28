@@ -421,6 +421,9 @@ export interface PollingSettings {
   activeMs: number;
   fullMs: number;
   backoff: number;
+  overrides: {
+    [k: string]: string;
+  };
 }
 export interface RCSnippet {
   text: string;

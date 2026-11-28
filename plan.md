@@ -1069,7 +1069,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Chromium verified accent and notification preferences after reload, the permission request on toggle, and column reset.*
 
-**E21.6 — Advanced and account**
+**E21.6 — Advanced and account — in progress (codex/story/E21.6-account)**
 `Depends:` E21.1, E15.2 · `Area:` `features/settings/sections/`
 - [ ] Generated `.rtorrent.rc` snippet with a copy button; read-only list of every catalogue key and its current value; server and daemon versions; polling overrides
 - [ ] General › Account: change password, list and revoke sessions

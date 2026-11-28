@@ -58,3 +58,14 @@ func (p Polling) Intervals() engine.PollIntervals {
 		IdleFull: p.IdleFull.Std(), IdleGlobal: p.IdleGlobal.Std(),
 	}
 }
+
+// Overrides reports the configured intervals using their TOML key names.
+func (p Polling) Overrides() map[string]string {
+	overrides := make(map[string]string)
+	for _, field := range p.fields() {
+		if *field.value != 0 {
+			overrides[field.name] = field.value.Std().String()
+		}
+	}
+	return overrides
+}

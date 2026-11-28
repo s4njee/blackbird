@@ -354,9 +354,10 @@ type SettingKey struct {
 }
 
 type PollingSettings struct {
-	ActiveMS int64 `json:"activeMs"`
-	FullMS   int64 `json:"fullMs"`
-	Backoff  uint8 `json:"backoff"`
+	Overrides map[string]string `json:"overrides"`
+	ActiveMS  int64             `json:"activeMs"`
+	FullMS    int64             `json:"fullMs"`
+	Backoff   uint8             `json:"backoff"`
 }
 
 type RCSnippet struct {
