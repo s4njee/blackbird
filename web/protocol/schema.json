@@ -1543,6 +1543,12 @@
             },
             "directory": {
               "type": "string"
+            },
+            "moveData": {
+              "type": "boolean"
+            },
+            "recheck": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -1559,6 +1565,12 @@
             },
             "directory": {
               "type": "string"
+            },
+            "moveData": {
+              "type": "boolean"
+            },
+            "recheck": {
+              "type": "boolean"
             }
           },
           "required": [

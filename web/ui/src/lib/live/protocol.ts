@@ -122,10 +122,14 @@ export type MoveRequest =
        */
       hashes: [Hash, ...Hash[]];
       directory: string;
+      moveData?: boolean;
+      recheck?: boolean;
     }
   | {
       selector: Selector;
       directory: string;
+      moveData?: boolean;
+      recheck?: boolean;
     };
 export type RemoveRequest =
   | {

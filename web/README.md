@@ -31,6 +31,7 @@ session_max = "30d"
 trusted_header = "Remote-User"     # user name from an authenticating proxy; needs trusted_proxies
 
 download_roots = ["/mnt/data/downloads"]   # where the server may move or delete torrent data
+trash_dir = "/mnt/data/.trash"     # optional: deleted data goes here instead
 
 [[volumes]]                        # filesystems shown on the stats page
 path = "/mnt/data"

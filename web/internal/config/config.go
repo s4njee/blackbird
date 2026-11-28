@@ -35,10 +35,13 @@ type Config struct {
 	// DownloadRoots are the directories the server may move or delete torrent
 	// data in. Empty disables those actions.
 	DownloadRoots []string `toml:"download_roots"`
-	Volumes       []Volume `toml:"volumes"`
-	Fetch         Fetch    `toml:"fetch"`
-	Polling       Polling  `toml:"polling"`
-	Live          Live     `toml:"live"`
+	// TrashDir, when set, receives deleted torrent data instead of it being
+	// removed outright.
+	TrashDir string   `toml:"trash_dir"`
+	Volumes  []Volume `toml:"volumes"`
+	Fetch    Fetch    `toml:"fetch"`
+	Polling  Polling  `toml:"polling"`
+	Live     Live     `toml:"live"`
 }
 
 // Live limits WebSocket connections to /api/live. Zero keeps the default.
@@ -131,6 +134,13 @@ func (c *Config) configure(directory string) error {
 	}
 	if err := c.configureRoots(directory); err != nil {
 		return fmt.Errorf("download_roots: %w", err)
+	}
+	if c.TrashDir != "" {
+		dir, err := absoluteDirectory(directory, c.TrashDir, true)
+		if err != nil {
+			return fmt.Errorf("trash_dir: %q: %w", c.TrashDir, err)
+		}
+		c.TrashDir = dir
 	}
 	if err := c.configureVolumes(directory); err != nil {
 		return fmt.Errorf("volumes: %w", err)

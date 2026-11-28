@@ -179,6 +179,8 @@ type ActionRequest struct {
 type MoveRequest struct {
 	Targets
 	Directory string `json:"directory"`
+	MoveData  *bool  `json:"moveData,omitempty"` // default true; false only changes where rtorrent looks
+	Recheck   *bool  `json:"recheck,omitempty"`  // hash-check after moving
 }
 
 type RemoveRequest struct {

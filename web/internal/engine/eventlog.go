@@ -225,6 +225,15 @@ func (l *eventLog) pruneTorrents(store *Store) {
 // torrent's log, in chronological order.
 func (e *Engine) Events(hash string) []Event { return e.events.events(rowHash(hash)) }
 
+// EventFiles marks events from file operations the web server performs.
+const EventFiles EventKind = "files"
+
+// Record adds an event that happened outside the polling loop, such as a
+// data move, to the torrent's log and the live feed.
+func (e *Engine) Record(level EventLevel, hash, userID, message string) {
+	e.record(Event{At: time.Now(), Kind: EventFiles, Level: level, Hash: rowHash(hash), Message: message, UserID: userID})
+}
+
 func (e *Engine) record(event Event) {
 	e.mu.RLock()
 	_, known := e.store.ID(event.Hash)

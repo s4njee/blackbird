@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"sync"
 	"time"
 
 	"rstorrent/web/internal/auth"
@@ -55,6 +56,7 @@ type Server struct {
 	hub      *hub.Hub
 	idem     *idempotency
 	roots    fsops.Roots
+	moveMu   sync.Mutex
 	handler  http.Handler
 }
 

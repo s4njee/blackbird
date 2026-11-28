@@ -104,6 +104,14 @@ Every item gets a result; one bad item doesn't stop the rest. Bad links are repo
 
 Options: `directory` (absolute), `label`, `start` (default true), `topOfQueue` (sets `rstorrent.qpos` to 0, like the desktop), and `skipHashCheck`, which needs a .torrent file and a directory inside `download_roots` where every file already exists with the right size; the server then adds libtorrent resume data. `sequential` is refused because rtorrent has no such mode. Torrents are sent with `load.raw*` or `load.start`/`load.normal` and the same load commands as the desktop (`d.directory.set`, `d.custom1.set`, `d.custom.set=addtime`).
 
+## Removing and moving data
+
+`POST /torrents/remove` with `"withData":false` calls `d.erase` and leaves the files. With `"withData":true` the server deletes the data itself, never through rtorrent's `execute`, and only when `download_roots` is configured and the server sees the same files as rtorrent (otherwise 409). Each torrent's data (its folder, or its single file) must be inside a root, must not be a root, the filesystem root or a home directory, and must not overlap the data of any torrent that stays. A refused torrent stays in rtorrent and is listed in `failed`. The torrent is erased first so rtorrent closes its files; with `trash_dir` set the data is moved there instead of deleted.
+
+`POST /torrents/move` takes `directory`, `moveData` (default true) and `recheck`. Validation failures come back at once in `failed`; accepted torrents are listed in `ok` and moved in the background, one at a time across the server. Each is stopped, its data moved (renamed, or copied, size-checked and the source deleted across filesystems), rtorrent pointed at the new place, optionally rechecked, and restarted if it was running. Progress and the outcome arrive as `event` frames and in the torrent's log (`Moving to …`, `Copying data: 40%`, `Moved to …`, or `Move failed, nothing changed: …`). If rtorrent refuses the new directory the data is moved back. Moving data needs the source and destination inside the roots; with `moveData:false` only rtorrent's directory changes.
+
+`GET /fs/complete?path=` lists up to 50 subdirectories for autocompletion, only inside the roots and never through a symlink that leads out of them. An empty path lists the roots.
+
 ## Working with the contract
 
 Run `pnpm -C web/ui gen:protocol` after changing the schema and `go test ./protocol` from `web` to validate the Go wire shapes. The fake server returns canned responses. Run `go run ./cmd/fakelive --torrents 10000 --churn 2500` from `web`. To inspect a full snapshot with the CLI, use `websocat -B 16777216 ws://127.0.0.1:8090/api/live`. To use it from Vite, set `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090`.
