@@ -111,6 +111,16 @@ RSTORRENT_LOADGEN_PASSWORD=... go run ./cmd/loadgen --url http://127.0.0.1:8080 
 
 It prints per-browser wire traffic, frames per second by type, sequence gaps, and the server's CPU and peak resident memory.
 
+## Browser tests
+
+`pnpm -C web/ui e2e` builds the console (with the component gallery at `/dev/gallery`), starts the Rust mock daemon with 300 torrents and a fresh server, and runs the Playwright specs in Chromium. Build the mock first with `cargo build --release -p rstorrent-testkit`. Screenshot baselines live in `web/ui/e2e/screens.spec.ts-snapshots`; refresh them with `--update-snapshots` after an intended visual change. The scrolling and sorting check runs in Chromium and Firefox at a larger size:
+
+```sh
+RSTORRENT_E2E_TORRENTS=10000 pnpm -C web/ui e2e --grep perf-scroll
+```
+
+`pnpm -C web/ui bench` times the live store's delta and snapshot handling.
+
 ## Health and metrics
 
 `/healthz` answers `ok` while the process runs. `/readyz` answers `ready` while rtorrent is connected, and 503 with the reason otherwise. `/metrics` is in Prometheus text format: torrents, RPC busy time and ratio, polling intervals and back-off, RPC time and polls per tier, connection state and reconnects, live browsers, frames, bytes, dropped deltas and snapshots, and process CPU and memory. It answers scrapers on this machine without signing in; requests relayed by a proxy or from other machines must be signed in.

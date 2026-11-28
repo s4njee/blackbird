@@ -1,0 +1,109 @@
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  height: var(--height-top-bar);
+  padding: 0 var(--space-12);
+  background: var(--bg-chrome);
+  border-bottom: var(--space-1) solid var(--border-default);
+  flex: none;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  text-decoration: none;
+}
+.logo-mark {
+  width: var(--space-16);
+  height: var(--space-16);
+  border: var(--space-2) solid var(--accent);
+  border-radius: var(--radius-chip);
+}
+.wordmark {
+  font-size: var(--type-app-title);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--letter-app-title);
+  color: var(--text-primary);
+}
+.topbar-divider {
+  width: var(--space-1);
+  height: 22px;
+  background: var(--border-default);
+}
+.topbar-spacer {
+  flex: 1;
+}
+.topbar-filter {
+  width: var(--width-filter);
+  min-width: 120px;
+  flex-shrink: 1;
+}
+.rates-anchor {
+  position: relative;
+}
+.rates {
+  /* Wide enough for "999 MiB/s" both ways, so changing rates don't shift the bar. */
+  min-width: 212px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--type-control);
+  cursor: pointer;
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+}
+.rates:hover {
+  background: var(--bg-control);
+}
+.rate-glyph-down {
+  color: var(--accent);
+}
+.rate-glyph-up {
+  color: var(--rate-up);
+  margin-left: var(--space-6);
+}
+.rate-alt {
+  color: var(--accent);
+}
+.popover {
+  position: absolute;
+  top: calc(100% + var(--space-6));
+  left: 0;
+  z-index: 45;
+  width: 320px;
+  padding: var(--space-14);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  border: var(--space-1) solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-menu);
+}
+.popover-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-12);
+}
+.popover-note {
+  margin: 0;
+  color: var(--text-fainter);
+  font-size: var(--type-meta);
+}
+.popover-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.popover-link {
+  font-size: var(--type-control);
+}
+@media (max-width: 1100px) {
+  .sparkline {
+    display: none;
+  }
+}

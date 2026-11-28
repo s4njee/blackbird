@@ -37,18 +37,21 @@ export interface ColumnDef {
   narrow?: number;
 }
 
+// Widths follow frame 1a, except Status, Seeds/Peers, Down, Up, ETA and Added:
+// IBM Plex's tabular figures and the IEC units ("MiB/s") need more room
+// than the design's "MB/s" sample text.
 export const columnDefs: readonly ColumnDef[] = [
   { id: "name", label: "Name", width: 240, min: 160, align: "left", fluid: true },
   { id: "size", label: "Size", width: 74, min: 56, align: "right" },
   { id: "done", label: "Done", width: 112, min: 72, align: "left" },
-  { id: "status", label: "Status", width: 96, min: 72, align: "left" },
-  { id: "swarm", label: "Seeds/Peers", width: 66, min: 56, align: "right" },
-  { id: "down", label: "Down", width: 78, min: 60, align: "right" },
-  { id: "up", label: "Up", width: 78, min: 60, align: "right" },
-  { id: "eta", label: "ETA", width: 64, min: 48, align: "right" },
+  { id: "status", label: "Status", width: 108, min: 72, align: "left" },
+  { id: "swarm", label: "Seeds/Peers", width: 112, min: 64, align: "right" },
+  { id: "down", label: "Down", width: 88, min: 60, align: "right" },
+  { id: "up", label: "Up", width: 88, min: 60, align: "right" },
+  { id: "eta", label: "ETA", width: 74, min: 48, align: "right" },
   { id: "ratio", label: "Ratio", width: 54, min: 44, align: "right", narrow: 3 },
   { id: "label", label: "Label", width: 88, min: 56, align: "left" },
-  { id: "added", label: "Added", width: 86, min: 64, align: "right", narrow: 2 },
+  { id: "added", label: "Added", width: 100, min: 64, align: "right", narrow: 2 },
   { id: "tracker", label: "Tracker", width: 120, min: 72, align: "left", narrow: 1 },
   { id: "downloaded", label: "Downloaded", width: 84, min: 60, align: "right", optional: true },
   { id: "uploaded", label: "Uploaded", width: 84, min: 60, align: "right", optional: true },

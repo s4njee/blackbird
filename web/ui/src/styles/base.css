@@ -71,6 +71,11 @@ a {
   scrollbar-width: thin;
 }
 
+/* Components set display; the hidden attribute must still win. */
+[hidden] {
+  display: none !important;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

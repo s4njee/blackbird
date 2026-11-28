@@ -1,0 +1,39 @@
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-18);
+  height: var(--height-status-bar);
+  padding: 0 var(--space-12);
+  background: var(--bg-chrome);
+  border-top: var(--space-1) solid var(--border-default);
+  color: var(--text-faint);
+  font-size: var(--type-meta);
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.statusbar-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.statusbar-spacer {
+  flex: 1;
+}
+.conn-dot {
+  width: var(--size-status-dot);
+  height: var(--size-status-dot);
+  border-radius: var(--radius-status-dot);
+  background: var(--accent);
+}
+.conn-down {
+  background: var(--status-error);
+}
+.banner {
+  flex: none;
+  padding: var(--space-6) var(--space-12);
+  background: var(--label-media-tint);
+  border-bottom: var(--space-1) solid var(--status-error);
+  color: var(--text-primary);
+  font-size: var(--type-control);
+}

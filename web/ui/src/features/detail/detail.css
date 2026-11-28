@@ -1,0 +1,25 @@
+.detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-panel);
+  flex: none;
+}
+.detail-name {
+  max-width: var(--width-detail-name);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+}
+.detail-empty {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--type-table-text);
+}

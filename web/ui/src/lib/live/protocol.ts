@@ -414,6 +414,7 @@ export interface Preferences {
   filters?: Filter;
   detailTab?: DetailTab;
   sidebarWidth?: number;
+  detailOpen?: boolean;
 }
 export interface OK {
   ok: boolean;

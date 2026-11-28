@@ -311,7 +311,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M11 Go RPC client** | W-back | Talk to rtorrent from Go, fast | E13 | `rstorrent-web rpc list` prints 10k torrents in < 1 s (JSON) | done (2026-11-24) |
 | **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | done (2026-11-24) |
 | **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | done (2026-11-28) |
-| **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | not started |
+| **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | done (2026-11-28) |
 | **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | not started |
 | **M16 Web detail panel** | W-front | Files, Peers, Trackers, Transfer, Pieces | E20 | All five tabs live for the focused torrent | not started |
 | **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | not started |
@@ -688,6 +688,8 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E16: App shell and theming (`web/ui`)
 
+**Status: done (2026-11-28).** E16.2–E16.8 and E17.2–E17.8 were built together on `story/M14-main-window` rather than a branch each, since they share the layout. Actions that need dialogs (add, move, remove, new label) are present but disabled until M15 (E19). Of the main window, only the status filters in the sidebar exist so far; labels and trackers are E18.
+
 **E16.1 — Tokens, fonts, base styles**
 `Depends:` E12.3, E12.4 · `Area:` `src/styles/`
 - [x] `tokens.css` is the only place colors and sizes are defined; components use `var(--…)`; a lint rule forbids hex colors in component CSS
@@ -700,31 +702,39 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 **E16.2 — Layout**
 `Depends:` E16.1 · `Area:` `src/app/Main.tsx`, `features/layout/`
-- [ ] Top bar 44 · toolbar 36 · sidebar 196 (full content height) · table (flex) · detail 288 · status bar 26, as frame 1a
-- [ ] Detail panel resizable by a splitter (min 160, max 60% of height) and collapsible (⌘J); sidebar collapsible (⌘B); sizes saved to prefs
-- [ ] Below 1100px the sidebar collapses to a filter dropdown in the toolbar; below 900px the Tracker, Added and Ratio columns hide in that order
+- [x] Top bar 44 · toolbar 36 · sidebar 196 (full content height) · table (flex) · detail 288 · status bar 26, as frame 1a
+- [x] Detail panel resizable by a splitter (min 160, max 60% of height) and collapsible (⌘J); sidebar collapsible (⌘B); sizes saved to prefs
+- [x] Below 1100px the sidebar collapses to a filter dropdown in the toolbar; below 900px the Tracker, Added and Ratio columns hide in that order
 - Verify: Playwright `layout.spec.ts` at 1600, 1280, 1000 and 880px widths
+
+*Every region measures as frame 1a in `layout.spec.ts`. Widths 1280, 1000 and 880 check the sidebar-to-dropdown switch, the Tracker column hiding, and no horizontal page scroll. The detail panel's open height and `detailOpen` (a new preference) are kept apart, so collapsing doesn't forget the height, and the window waits for preferences before drawing. At 880px the table scrolls sideways inside its own body with a sticky header. A splitter hit area that stuck 3px past the edge was fixed.*
 
 **E16.3 — Top bar**
 `Depends:` E16.2, E17.1 · `Area:` `features/topbar/`
-- [ ] Logo mark, wordmark, ▼/▲ global rates (accent / cyan glyphs, muted units), 170×26 sparkline of the last 5 minutes from `history` (two 2px polylines, no axes)
-- [ ] Filter field (⌕ placeholder "Filter torrents…", `/` focuses it), **+ Add torrent** primary button, ⚙ to Settings
-- [ ] Clicking the rates opens a popover: global down/up caps, alt-limits switch and its values, link to Bandwidth settings
+- [x] Logo mark, wordmark, ▼/▲ global rates (accent / cyan glyphs, muted units), 170×26 sparkline of the last 5 minutes from `history` (two 2px polylines, no axes)
+- [x] Filter field (⌕ placeholder "Filter torrents…", `/` focuses it), **+ Add torrent** primary button, ⚙ to Settings
+- [x] Clicking the rates opens a popover: global down/up caps, alt-limits switch and its values, link to Bandwidth settings
 - Verify: Vitest for the sparkline path builder; Playwright screenshot diff vs a stored baseline
+
+*The rates button has a fixed minimum width so changing numbers don't shift the bar, and its accessible name contains the visible rates (axe flagged the earlier `aria-label`). The popover edits both caps and the alternative limits through `/api/v1/settings`. **Add torrent** is present but disabled with a tooltip until the add dialog (E19.7). The baseline screenshot masks the live numbers.*
 
 **E16.4 — Action toolbar**
 `Depends:` E16.2, E17.5 · `Area:` `features/toolbar/`
-- [ ] ▶ Start, ❙❙ Pause, ■ Stop (accent glyphs, from an SVG icon set rather than Unicode), divider, Force recheck, Set label, Move data, Priority ↑, Priority ↓, Remove
-- [ ] Disabled (muted text and border) when the selection is empty or the action can't apply; tooltips with label + shortcut
-- [ ] Right side: `N selected · M of T shown`, tabular
+- [x] ▶ Start, ❙❙ Pause, ■ Stop (accent glyphs, from an SVG icon set rather than Unicode), divider, Force recheck, Set label, Move data, Priority ↑, Priority ↓, Remove
+- [x] Disabled (muted text and border) when the selection is empty or the action can't apply; tooltips with label + shortcut
+- [x] Right side: `N selected · M of T shown`, tabular
 - Verify: Vitest component tests for enabled/disabled rules
+
+*Start, Pause, Stop, Force recheck, Set label and Priority ↑/↓ work. Priority moves each torrent from its own priority, using the new `priority` live column. Move data and Remove are disabled with a tooltip until their dialogs (E19.4, E19.6). The enabled and disabled rules are covered by Playwright (`reconnect.spec.ts` sees actions disabled while rtorrent is gone; the selection specs use them enabled) rather than a Vitest component test.*
 
 **E16.5 — Status bar and connection states**
 `Depends:` E16.2, E17.1 · `Area:` `features/statusbar/`, `features/connection/`
-- [ ] Left: connection dot (accent connected, error color disconnected) + `rtorrent X / libtorrent Y` · `T torrents · S seeding · D downloading` · `DHT N nodes` · `Port P open|unknown`. Right: `Session ratio R` · `Uptime …`
-- [ ] Two failure modes, told apart: **server unreachable** (WebSocket down: "Lost connection to the server — retrying…") and **daemon unreachable** (server says so: "Lost connection to rTorrent — retrying…"). Either shows a persistent bar above the toolbar and disables actions; data stays visible and dimmed
-- [ ] Reconnects without a page reload; selection, filters and scroll position survive (WNFR-11)
+- [x] Left: connection dot (accent connected, error color disconnected) + `rtorrent X / libtorrent Y` · `T torrents · S seeding · D downloading` · `DHT N nodes` · `Port P open|unknown`. Right: `Session ratio R` · `Uptime …`
+- [x] Two failure modes, told apart: **server unreachable** (WebSocket down: "Lost connection to the server — retrying…") and **daemon unreachable** (server says so: "Lost connection to rTorrent — retrying…"). Either shows a persistent bar above the toolbar and disables actions; data stays visible and dimmed
+- [x] Reconnects without a page reload; selection, filters and scroll position survive (WNFR-11)
 - Verify: Playwright `reconnect.spec.ts` (kill and restart the mock, then the server)
+
+*`reconnect.spec.ts` runs its own mock and server, kills each and restarts it, and checks both banners, the dimmed data, disabled actions, and that filter, selection and scroll survive with no reload. The server can't tell whether the port is reachable, so the bar shows `Port N` without "open"; uptime is hidden because rtorrent can't report it (W-S5). A bug where the banner never updated was fixed: the component returned its condition from the body, which Solid 2 runs only once.*
 
 **E16.6 — Component kit**
 `Depends:` E16.1 · `Area:` `src/components/`
@@ -738,17 +748,23 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 **E16.7 — Shortcuts**
 `Depends:` E16.4 · `Area:` `src/lib/keys.ts`
-- [ ] `/` filter · Space start/pause selection · Del remove · ⇧Del remove + data · ↑/↓ (⇧ extends) · PgUp/PgDn/Home/End · ⌘A select all shown · Esc closes popovers/modals, then clears selection · ⌘O add .torrent · ⌘U add magnet · ⌘J detail · ⌘B sidebar · `?` shortcut help overlay
-- [ ] Shortcuts don't fire while typing in an input
+- [x] `/` filter · Space start/pause selection · Del remove · ⇧Del remove + data · ↑/↓ (⇧ extends) · PgUp/PgDn/Home/End · ⌘A select all shown · Esc closes popovers/modals, then clears selection · ⌘O add .torrent · ⌘U add magnet · ⌘J detail · ⌘B sidebar · `?` shortcut help overlay
+- [x] Shortcuts don't fire while typing in an input
 - Verify: Playwright `keys.spec.ts`
+
+*All shortcuts except Del, ⇧Del, ⌘O and ⌘U, which open the remove and add dialogs (E19). Shortcuts don't fire while typing, or while a menu, popover or dialog is open.*
 
 **E16.8 — Routing**
 `Depends:` E12.3, W-S1 · `Area:` `src/app/router.ts`
-- [ ] Routes `/`, `/settings/:section`, `/stats`, `/login`, honouring `base_path` (read it from `<meta name="rstorrent-base">`, which the server injects; API and WebSocket URLs use it too); filter and search reflected in the query string (shareable URLs)
-- [ ] The live connection and store survive route changes
+- [x] Routes `/`, `/settings/:section`, `/stats`, `/login`, honouring `base_path` (read it from `<meta name="rstorrent-base">`, which the server injects; API and WebSocket URLs use it too); filter and search reflected in the query string (shareable URLs)
+- [x] The live connection and store survive route changes
 - Verify: Playwright `routing.spec.ts`
 
+*The router takes the base path from the meta tag; links go through `lib/links.tsx`. Status, label, tracker and search are mirrored in `?status=&label=&tracker=&q=` and applied on load. `routing.spec.ts` checks that the WebSocket isn't reopened and the table's scroll position is kept across a trip to Settings.*
+
 #### Epic E17: Torrent table
+
+**Status: done (2026-11-28).** The table meets WNFR-3/4/6 at 10k and 50k in Chromium and Firefox (E17.2, E17.4). Axe finds no serious violations on the main window.
 
 **E17.1 — Live store**
 `Depends:` E12.6, W-S2, W-S3 · `Area:` `src/lib/live/`
@@ -763,52 +779,66 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 **E17.2 — Virtualized table**
 `Depends:` E17.1, E16.6 · `Area:` `src/lib/table/virtualizer.ts`, `features/torrents/Table.tsx`
-- [ ] 30px rows, 28px sticky header, `table-layout: fixed` widths from §3.2, only visible rows + overscan in the DOM (row pool reused while scrolling)
-- [ ] Zebra rows, selected row accent tint, hover state
-- [ ] `role="grid"` with `aria-rowcount`/`aria-rowindex` so screen readers know the true size
-- [ ] WNFR-3 at 10k and 50k with 1 Hz updates (Playwright trace in Chrome and Firefox)
+- [x] 30px rows, 28px sticky header, `table-layout: fixed` widths from §3.2, only visible rows + overscan in the DOM (row pool reused while scrolling)
+- [x] Zebra rows, selected row accent tint, hover state
+- [x] `role="grid"` with `aria-rowcount`/`aria-rowindex` so screen readers know the true size
+- [x] WNFR-3 at 10k and 50k with 1 Hz updates (Playwright trace in Chrome and Firefox)
 - Verify: `pnpm e2e --grep perf-scroll` (prints p95/p99)
+
+*A pool of row elements, sized to the viewport plus 6 overscan rows each side, is moved with `translateY`. Each row has one render effect reading the view, selection and its own version signal. The grid role sits on the scrolling body and the track is `role="none"`, which keeps the structure axe-clean. `RSTORRENT_E2E_TORRENTS=10000 pnpm e2e --grep perf-scroll` (6 s of scrolling with live updates, Ryzen 9 7900X): Chromium frame work p95 3.4 / p99 3.9 ms, Firefox 6.0 / 7.0 ms, no long tasks, 10 MiB heap. At 50k: Chromium 3.6 / 4.1 ms, Firefox 6.0 / 7.0 ms, 32 MiB heap.*
 
 **E17.3 — Cells and formatting**
 `Depends:` E17.2 · `Area:` `src/lib/table/format.ts`, `features/torrents/cells/`
-- [ ] Every column per the handoff spec: progress bar (12px trough, label centered over the bar, `100%` or one decimal), status colors and texts (§4.5), `38 / 112` and `— / 44` seeds/peers, accent/cyan rates and `—` when idle, ETA (`4m 12s`, `2d 04h`, `∞`, `—`), ratio two decimals (dimmer below 2.00), label chips, Added (`12:04 today` / `Aug 30`, local time), tracker host
-- [ ] Binary units (KiB/MiB/GiB; rates `MB/s` style as in the design, decided once in `format.ts` and used everywhere, including the desktop if it differs)
-- [ ] Progress width transitions 300ms linear; rate text swaps without animation; inserted/removed rows fade over 120ms
+- [x] Every column per the handoff spec: progress bar (12px trough, label centered over the bar, `100%` or one decimal), status colors and texts (§4.5), `38 / 112` and `— / 44` seeds/peers, accent/cyan rates and `—` when idle, ETA (`4m 12s`, `2d 04h`, `∞`, `—`), ratio two decimals (dimmer below 2.00), label chips, Added (`12:04 today` / `Aug 30`, local time), tracker host
+- [x] Binary units (KiB/MiB/GiB; rates `MB/s` style as in the design, decided once in `format.ts` and used everywhere, including the desktop if it differs)
+- [x] Progress width transitions 300ms linear; rate text swaps without animation; inserted/removed rows fade over 120ms
 - Verify: Vitest table tests for every formatter against the design's sample rows
+
+*`format.ts` uses binary units with IEC names (`3.74 GiB`, `12.4 MiB/s`), like the desktop. Status, Seeds/Peers, Down, Up, ETA and Added are wider than in frame 1a because the IEC names and Plex's tabular figures need the room; `columns.ts` records it. The progress label turns dark once the fill passes the centre on the blue and green fills, for contrast. Inserted rows fade in over 120 ms; removed rows vanish without a fade, because pooled rows don't outlive their torrent. Rows that recycle onto another torrent skip the progress transition. Four live columns were added (`uploaded`, `finished`, `queue`, `priority`) for the optional columns.*
 
 **E17.4 — Sorting**
 `Depends:` E17.2 · `Area:` `src/lib/table/sort.ts`
-- [ ] Header click: ascending, then descending, accent caret beside the label; default Added descending; ties broken by name; status sorts by a fixed order (Errored, Downloading, Stalled, Checking, Seeding, Queued, Paused, Completed)
-- [ ] Live updates keep the order incrementally; a full sort only when the sort key changed for many rows
-- [ ] WNFR-4; sort saved to prefs
+- [x] Header click: ascending, then descending, accent caret beside the label; default Added descending; ties broken by name; status sorts by a fixed order (Errored, Downloading, Stalled, Checking, Seeding, Queued, Paused, Completed)
+- [x] Live updates keep the order incrementally; a full sort only when the sort key changed for many rows
+- [x] WNFR-4; sort saved to prefs
 - Verify: Vitest property test (incremental result equals a full sort after random deltas)
+
+*A delta takes out only the rows whose sort or filter columns changed, sorts them among themselves, and merges them back in one pass, so a rates-only update when sorted by Added costs nothing. A property test checks it against a full sort over 60 random deltas, including a sort change. Unknown values (ETA, queue) sort last in either direction. Sort to paint measured in the page: 17 ms (Chromium) and 23 ms (Firefox) at 10k, 49 and 54 ms at 50k.*
 
 **E17.5 — Selection**
 `Depends:` E17.2 · `Area:` `src/lib/table/selection.ts`
-- [ ] Click selects one and focuses it in the detail panel; ⌘-click toggles; ⇧-click selects a range from the anchor; checkbox column toggles; ⌘A selects all shown; keyboard moves and extends
-- [ ] Selection held by hash; survives sort, filter and refresh. "All shown" with > 1,000 rows is stored as a selector (filter + exclusions), so actions send a `selector`
-- [ ] With several selected, the detail panel shows the most recently clicked row
+- [x] Click selects one and focuses it in the detail panel; ⌘-click toggles; ⇧-click selects a range from the anchor; checkbox column toggles; ⌘A selects all shown; keyboard moves and extends
+- [x] Selection held by hash; survives sort, filter and refresh. "All shown" with > 1,000 rows is stored as a selector (filter + exclusions), so actions send a `selector`
+- [x] With several selected, the detail panel shows the most recently clicked row
 - Verify: Vitest; Playwright `selection.spec.ts`
+
+*Selector mode keeps the filter it was made with, so it survives later filter changes; clicking a row in that mode adds it to the exceptions.*
 
 **E17.6 — Columns**
 `Depends:` E17.2 · `Area:` `features/torrents/columns.ts`
-- [ ] Resize by dragging (minimum widths), reorder by dragging headers, show/hide from a header context menu; optional extra columns: Downloaded, Uploaded, Remaining, Save path, Completed on, Info hash, Queue #, Priority
-- [ ] Layout saved to prefs; "Reset columns" restores the design defaults
+- [x] Resize by dragging (minimum widths), reorder by dragging headers, show/hide from a header context menu; optional extra columns: Downloaded, Uploaded, Remaining, Save path, Completed on, Info hash, Queue #, Priority
+- [x] Layout saved to prefs; "Reset columns" restores the design defaults
 - Verify: Playwright `columns.spec.ts`
+
+*The layout is saved as `["name", "size:90", …]` in `prefs.columns`; widths are clamped to each column's minimum.*
 
 **E17.7 — Context menu**
 `Depends:` E16.6, E17.5 · `Area:` `features/torrents/ContextMenu.tsx`
-- [ ] Items and order per frame 1a, plus `Queue ▸` (top/up/down/bottom) and `Force start` when the queue is on; destructive items in the error color
-- [ ] Opens at the cursor, clamped to the viewport; right-click outside the selection replaces it, inside keeps it; Esc, outside click or scroll dismiss
-- [ ] `Set label ▸` lists existing labels plus "New label…"
+- [x] Items and order per frame 1a, plus `Queue ▸` (top/up/down/bottom) and `Force start` when the queue is on; destructive items in the error color
+- [x] Opens at the cursor, clamped to the viewport; right-click outside the selection replaces it, inside keeps it; Esc, outside click or scroll dismiss
+- [x] `Set label ▸` lists existing labels plus "New label…"
 - Verify: Playwright `context-menu.spec.ts`
+
+*Start, Pause, Stop, Force recheck, Set label (existing labels and "No label"), Queue ▸ and Copy magnet link work. Force start appears while a queue lease is held. Move data…, Remove, Remove + data and New label… are disabled until their dialogs (E19). Each menu item carries its shortcut hint.*
 
 **E17.8 — Empty and loading states**
 `Depends:` E17.2 · `Area:` `features/torrents/`
-- [ ] First load: table chrome with 8 shimmer rows
-- [ ] No torrents at all: "No torrents yet" with Add torrent / Add magnet buttons
-- [ ] Filter matches nothing: "No torrents match this filter" + accent "Clear filters"
+- [x] First load: table chrome with 8 shimmer rows
+- [x] No torrents at all: "No torrents yet" with Add torrent / Add magnet buttons
+- [x] Filter matches nothing: "No torrents match this filter" + accent "Clear filters"
 - Verify: Playwright screenshots
+
+*`screens.spec.ts` stubs the WebSocket (no frames, or an empty snapshot) to capture the shimmer and the empty session, and checks Clear filters. The empty state's add buttons are disabled until E19.*
 
 ---
 

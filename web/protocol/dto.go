@@ -352,6 +352,7 @@ type Preferences struct {
 	Descending   *bool     `json:"descending,omitempty"`
 	Sidebar      *bool     `json:"sidebar,omitempty"`
 	DetailHeight *uint32   `json:"detailHeight,omitempty"`
+	DetailOpen   *bool     `json:"detailOpen,omitempty"`
 	SidebarWidth *uint32   `json:"sidebarWidth,omitempty"`
 	DetailTab    *string   `json:"detailTab,omitempty"`
 	Filters      *Filter   `json:"filters,omitempty"`

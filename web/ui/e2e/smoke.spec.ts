@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./auth";
 
-test("serves the embedded console and supports direct entry and navigation", async ({ page }) => {
+test("serves the console and navigates between routes", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   // The strict CSP (E15.1) reports blocked inline script or style as console errors.
@@ -9,14 +9,12 @@ test("serves the embedded console and supports direct entry and navigation", asy
     // The signed-out session check answers 401 by design; browsers log it.
     if (message.type() === "error" && !message.text().includes("status of 401")) errors.push(message.text());
   });
-
   await signIn(page, "/settings/general");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("link", { name: "rTorrent" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { name: "Torrents" })).toBeVisible();
-  await page.getByRole("button", { name: "Check server" }).click();
-  await expect(page.getByRole("status")).toHaveText("Server is reachable.");
+  await expect(page.getByRole("grid", { name: "Torrents" })).toBeVisible();
+  await expect(page.getByRole("row").nth(1)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

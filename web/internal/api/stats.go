@@ -172,6 +172,9 @@ func mergePrefs(into *protocol.Preferences, from protocol.Preferences) {
 	if from.DetailHeight != nil {
 		into.DetailHeight = from.DetailHeight
 	}
+	if from.DetailOpen != nil {
+		into.DetailOpen = from.DetailOpen
+	}
 	if from.SidebarWidth != nil {
 		into.SidebarWidth = from.SidebarWidth
 	}

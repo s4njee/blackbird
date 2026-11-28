@@ -26,7 +26,7 @@ export function ProgressBar(props: {
         `progress-${props.size ?? "row"}`,
         `progress-${progressState(fraction(), !!props.stopped)}`,
         // The centred label sits on the fill from half way, so it turns dark there.
-        { "progress-over": fraction() >= 0.5 },
+        { "progress-over": fraction() >= 0.5 && progressState(fraction(), !!props.stopped) !== "stopped" },
       ]}
       role="progressbar"
       aria-label={props.name ?? "Progress"}

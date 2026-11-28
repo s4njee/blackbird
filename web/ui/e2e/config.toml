@@ -1,5 +1,12 @@
 listen = "127.0.0.1:18082"
+state_file = ".state/state.json"
+
+[daemon]
+url = "scgi://127.0.0.1:15600"
 
 [auth]
 users_file = ".state/users.toml"
 sessions_file = ".state/sessions.json"
+
+[polling]
+full = "1s"
