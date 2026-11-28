@@ -4,13 +4,13 @@
 
 ## WebSocket `/api/live`
 
-Send one UTF-8 JSON object per text message. Negotiate permessage-deflate. The production endpoint requires the session cookie and a matching Origin. The development fake is loopback-only and checks the request origin.
+Send one UTF-8 JSON object per text message. Negotiate permessage-deflate. The production endpoint requires the session cookie (or proxy header) and an Origin matching the server's own address. An invalid client frame closes the connection with status 1008. The development fake is loopback-only and checks the request origin.
 
 | Direction | Frame | Example or shape |
 |---|---|---|
 | S → C | `hello` | `{"t":"hello","version":0,"serverVersion":"dev","epoch":"e1","daemon":{"version":"0.15.7","libtorrent":"0.15.7","rpc":"json"},"columns":["hash","name","down"],"user":{"name":"demo","role":"admin"}}` |
 | S → C | `snapshot` | `{"t":"snapshot","epoch":"e1","seq":10,"ids":[7],"cols":[["0000000000000000000000000000000000000007"],["debian.iso"],[10000]],"dict":{"labels":["","iso"],"trackers":[""],"directories":["/mnt/data"],"messages":[""]}}` |
-| S → C | `delta` | `{"t":"delta","seq":11,"added":{"ids":[],"cols":[[],[],[]]},"removed":[],"changed":[[7,2,12000]],"dict":{"labels":[],"trackers":[],"directories":[],"messages":[]}}` |
+| S → C | `delta` | `{"t":"delta","seq":11,"added":{"ids":[],"cols":[[],[],[]]},"removed":[],"changed":[[7,2,12000]],"dict":{"labels":["kernel"],"trackers":[],"directories":[],"messages":[]},"dictBase":{"labels":2,"trackers":1,"directories":1,"messages":1}}` |
 | S → C | `global` | `{"t":"global","point":{"ts":1795500000,"down":12000,"up":9000},"data":{"down":12000,"up":9000,"downLimit":0,"upLimit":0,"altLimits":false,"downloaded":123456,"uploaded":456789,"dhtNodes":1204,"port":51413,"uptime":null,"connected":true,"queueLease":null}}` |
 | S → C | `history` | `{"t":"history","points":[{"ts":1795500000,"down":12000,"up":9000}]}` |
 | S → C | `detail` | `{"t":"detail","hash":"0000000000000000000000000000000000000007","tab":"files","data":[{"path":"debian.iso","size":100000,"done":50000,"priority":"normal"}]}` |
@@ -23,11 +23,15 @@ Send one UTF-8 JSON object per text message. Negotiate permessage-deflate. The p
 
 The abbreviated column list in the examples shows the encoding. A real `hello` sends the full ordered list. It is followed by an initial snapshot under the same epoch. By default the client receives torrent updates and global points. A `sub` replaces these subscriptions. History is a one-time snapshot of up to 3,600 ascending points; subsequent points arrive in `global`.
 
-Rows use parallel columns in `hello` order, each with exactly one entry per id. IDs are u32s stable for a row's life in an epoch and can be reused after removal. Hashes and names are strings. Size, completed bytes, rates and added time are nonnegative numbers. Status is a canonical status string from the schema. Seeds, peers and ETA are nullable. Labels, trackers, directories, and messages are zero-based indices into their corresponding string dictionaries. `dict` on a snapshot replaces all dictionaries and on a delta appends entries before any rows are applied. Index and sequence constraints span fields and are verified by the client.
+Rows use parallel columns in `hello` order, each with exactly one entry per id. IDs are u32s stable for a row's life in an epoch and can be reused after removal. Hashes and names are strings. Size, completed bytes, rates and added time are nonnegative numbers. Status is a canonical status string from the schema. Seeds and peers are connected counts. ETA is nullable. Ratio is uploaded over completed bytes. Labels, trackers, directories, and messages are zero-based indices into their corresponding string dictionaries. Index and sequence constraints span fields and are verified by the client.
 
-Each `changed` run is `[id, columnIndex, value, ...]` with one or more column/value pairs. Within a delta, process dictionary additions, removals, new rows, then change runs. There is at most one delta per second per client. Deltas advance the sequence by one. A detected gap requires a new snapshot; the client can reconnect if a fresh snapshot has not arrived. `resync` announces an imminent replacement snapshot. Clear decoded rows on resync or epoch change and restore selection by hash.
+`dict` on a snapshot replaces all dictionaries. On a delta, `dict` holds additions and `dictBase` gives the index of the first addition in each list. Entries below the client's current length are ones it already has, from a snapshot taken between deltas; skip them and append the rest. A base above the client's length is a gap and needs a new snapshot. Dictionaries only grow within an epoch.
 
-A hidden connection can stop receiving deltas. On return the server may send the missing consecutive deltas or a replacement snapshot. The server treats `visible` ids as polling hints and caps their number at 200. `focus` with a null hash clears detail delivery. The `detail` payload maps `files`, `peers`, `trackers`, `transfer`, and `pieces` to the same DTO as the corresponding HTTP GET. Pieces use an MSB-first bitfield and one hex byte per availability entry.
+Each `changed` run is `[id, columnIndex, value, ...]` with one or more column/value pairs. Within a delta, process dictionary additions, removals, new rows, then change runs. An added id that already exists replaces the row, and removing an unknown id does nothing: a snapshot can already include changes that the next delta repeats. There is at most one delta per second per client. Deltas advance the sequence by one. A detected gap requires a new snapshot; the client can reconnect if a fresh snapshot has not arrived. `resync` announces an imminent replacement snapshot. Clear decoded rows on resync or epoch change and restore selection by hash.
+
+`hello.daemon` is null until the server has talked to rtorrent. A browser that falls behind by more than 8 MiB of queued frames has its pending deltas dropped and gets `resync` and a fresh snapshot once it catches up. The server pings every 30 seconds. It allows 100 connections, 20 per user, by default (`[live]` in the config); more get HTTP 429. Engine events become `event` frames; audit records of commands stay in the server log.
+
+A hidden connection receives nothing. On return the server sends `resync` and a replacement snapshot. The server treats `visible` ids as polling hints and caps their number at 200. `focus` with a null hash clears detail delivery. The `detail` payload maps `files`, `peers`, `trackers`, `transfer`, and `pieces` to the same DTO as the corresponding HTTP GET. Pieces use an MSB-first bitfield and one hex byte per availability entry.
 
 ## REST `/api/v1`
 

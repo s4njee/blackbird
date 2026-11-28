@@ -17,6 +17,11 @@ import (
 
 	"rstorrent/web/internal/auth"
 	"rstorrent/web/internal/config"
+	"rstorrent/web/internal/engine"
+	"rstorrent/web/internal/httpx"
+	"rstorrent/web/internal/hub"
+	"rstorrent/web/internal/rpc"
+	"rstorrent/web/protocol"
 	"rstorrent/web/ui"
 )
 
@@ -44,6 +49,9 @@ type Server struct {
 	users    *auth.Users
 	sessions *auth.Sessions
 	auth     *auth.Service
+	daemon   *daemon // nil without [daemon] url
+	source   hub.Source
+	hub      *hub.Hub
 	handler  http.Handler
 }
 
@@ -71,7 +79,16 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 		NoAuth: opts.NoAuth, BasePath: cfg.BasePath, SessionMax: cfg.Auth.SessionMax.Std(), Logger: logger,
 	})
 
+	if err := s.connectDaemon(); err != nil {
+		return nil, err
+	}
+	s.hub = hub.New(s.source, hub.Config{
+		ServerVersion: opts.Version, MaxBrowsers: cfg.Live.MaxBrowsers,
+		MaxPerUser: cfg.Live.MaxBrowsersPerUser, Logger: logger,
+	})
+
 	mux := http.NewServeMux()
+	mux.Handle("GET /api/live", s.auth.Require(http.HandlerFunc(s.live)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -81,6 +98,39 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	ui.Register(mux, cfg.BasePath)
 	s.handler = securityHeaders(mount(cfg.BasePath, mux))
 	return s, nil
+}
+
+// connectDaemon prepares the engine; Run starts it.
+func (s *Server) connectDaemon() error {
+	if s.cfg.Daemon.URL == "" {
+		s.source = nullSource{}
+		return nil
+	}
+	transport, err := s.cfg.Daemon.Transport("")
+	if err != nil {
+		return fmt.Errorf("daemon: %w", err)
+	}
+	protocol, err := rpc.ParseProtocol(s.cfg.Daemon.Protocol)
+	if err != nil {
+		return fmt.Errorf("daemon: %w", err)
+	}
+	d := &daemon{transport: transport, protocol: protocol, log: s.log}
+	d.engine = engine.New(transport, protocol, engine.Config{
+		Intervals: s.cfg.Polling.Intervals(), Logger: s.log,
+		// The hub exists before Run starts the engine.
+		OnUpdate: func(update engine.Update) { s.hub.Handle(update) },
+	})
+	s.daemon, s.source = d, d.engine
+	return nil
+}
+
+func (s *Server) live(w http.ResponseWriter, r *http.Request) {
+	if !s.auth.SameOrigin(r) {
+		httpx.Error(w, http.StatusForbidden, "cross-origin request refused")
+		return
+	}
+	principal, _ := auth.PrincipalFrom(r.Context())
+	s.hub.Serve(w, r, protocol.User{Name: principal.Name, Role: principal.Role})
 }
 
 // Handler returns every route, mounted below the base path, with security headers.
@@ -165,6 +215,19 @@ func (s *Server) Run(ctx context.Context) error {
 			"url", s.setupURL(scheme, listener.Addr(), token))
 	}
 
+	background, stopBackground := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopBackground()
+	go s.hub.Run(background)
+	if s.daemon != nil {
+		go func() {
+			if err := s.daemon.engine.Run(background); err != nil && !errors.Is(err, context.Canceled) {
+				s.log.Error("rtorrent engine stopped", "error", err)
+			}
+		}()
+	} else {
+		s.log.Warn("no [daemon] url configured; the console shows rtorrent as disconnected")
+	}
+
 	done := make(chan error, 1)
 	go func() {
 		if s.cfg.TLS.Enabled() {
@@ -189,6 +252,7 @@ func (s *Server) Run(ctx context.Context) error {
 		}
 		<-done
 	}
+	stopBackground()
 	if err := s.sessions.Flush(); err != nil {
 		s.log.Error("save sessions", "error", err)
 	}

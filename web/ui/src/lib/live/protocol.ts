@@ -236,7 +236,7 @@ export interface Hello {
   version: 0;
   serverVersion: string;
   epoch: string;
-  daemon: Daemon;
+  daemon: Daemon | null;
   columns: ColumnName[];
   user: User;
 }
@@ -255,6 +255,13 @@ export interface Delta {
   removed: number[];
   changed: [Cell, Cell, Cell, ...Cell[]][];
   dict: Dictionary;
+  dictBase: DictionaryBase;
+}
+export interface DictionaryBase {
+  labels: number;
+  trackers: number;
+  directories: number;
+  messages: number;
 }
 export interface Global {
   t: "global";

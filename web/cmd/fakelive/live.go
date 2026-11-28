@@ -62,7 +62,7 @@ func (m *model) live(w http.ResponseWriter, r *http.Request) {
 	last := m.sequence(now)
 	if !write(protocol.Hello{
 		T: "hello", Version: protocol.Version, ServerVersion: "fake", Epoch: m.epoch,
-		Daemon:  protocol.Daemon{Version: "0.15.7", LibTorrent: "0.15.7", RPC: "json"},
+		Daemon:  &protocol.Daemon{Version: "0.15.7", LibTorrent: "0.15.7", RPC: "json"},
 		Columns: protocol.Columns, User: mockUser,
 	}) || !write(m.snapshot(last)) {
 		return

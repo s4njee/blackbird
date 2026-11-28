@@ -607,14 +607,17 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *Sessions persist across restarts in `sessions.json`, which stores only SHA-256 ids. Each session carries a password-hash fingerprint, so `user passwd` or `user remove` from the CLI ends it at once. A missing Origin is accepted on mutations (curl), while a mismatched one is refused; the CSRF token is always required. Three failed sign-ins are free, then waits double from 1 s to 5 minutes per address and per user. Proxy-header and `--no-auth` users get HMAC-derived CSRF tokens. The Origin check (`auth.Service.SameOrigin`) also guards the WebSocket upgrade, which arrives with E15.3. Session listing, revoking and password change have endpoints now (`/api/v1/sessions`, `/api/v1/password`); their UI is E21.6. The login page also handles the setup link. The TypeScript generator now emits every schema definition (REST DTOs were missing before). Auth tests, the server tests and five Playwright specs pass.*
 
 
-**E15.3 — Live hub** — in progress (story/E15.3-live-hub)
+**E15.3 — Live hub**
 `Depends:` E14.3, E12.6 · `Area:` `internal/hub/`, `internal/api/live.go`
-- [ ] `/api/live` implements the protocol spec: `hello`, `snapshot`, coalesced `delta` (≤ 1/s per browser), `global` 1 Hz, `history`, `detail`, `event`, `resync`; consumes `sub`, `focus`, `visible`, `visibility`
-- [ ] Backpressure: if a browser's outgoing queue passes a size limit, pending deltas are dropped and it gets a fresh snapshot
-- [ ] Hidden tabs get nothing until visible again; ping every 30 s; max browsers per user and per server configurable
-- [ ] Messages validate against the JSON Schema in tests
-- [ ] 20 scripted browsers on 10k mock torrents: server CPU and RSS within WNFR-7, per-browser traffic within WNFR-9
+- [x] `/api/live` implements the protocol spec: `hello`, `snapshot`, coalesced `delta` (≤ 1/s per browser), `global` 1 Hz, `history`, `detail`, `event`, `resync`; consumes `sub`, `focus`, `visible`, `visibility`
+- [x] Backpressure: if a browser's outgoing queue passes a size limit, pending deltas are dropped and it gets a fresh snapshot
+- [x] Hidden tabs get nothing until visible again; ping every 30 s; max browsers per user and per server configurable
+- [x] Messages validate against the JSON Schema in tests
+- [x] 20 scripted browsers on 10k mock torrents: server CPU and RSS within WNFR-7, per-browser traffic within WNFR-9
 - Verify: `go test ./internal/hub -race -run 'Hub|Backpressure'`; `go run ./cmd/loadgen --clients 20` (written in this story)
+
+*The hub encodes one shared delta and one global frame per tick, so cost per browser is mostly the socket write. Deltas carry a new `dictBase` (dictionary additions start there), which lets a browser that joined between deltas skip entries it already has. Added ids replace rows and removing an unknown id does nothing. `hello.daemon` is now null before the first connection. A model test churns rows, labels and messages for 60 ticks while browsers join at different times, then checks each browser's rebuilt table against the source. Every frame in the tests is validated against the schema, and 15 repeated race runs pass. Measured with 20 browsers on 10,000 mock torrents (Ryzen 9 7900X): 11.2 KiB/s wire traffic per browser (22.6 KiB/s decompressed), server CPU 0.98% of one core, peak RSS 130.9 MiB, no gaps or resyncs. Argon2's 64 MiB work area stayed resident after each sign-in (about +128 MiB), so the server now returns it to the OS after hashing; RSS after a sign-in went from 199 to 39 MiB. The mock produced about 22 event frames per second per browser from simulated state changes; E16 should batch toasts. Hidden tabs get nothing, and on return they get a resync and a snapshot rather than a replay of missed deltas.*
+
 
 **E15.4 — Torrent action endpoints**
 `Depends:` E14.4, E15.2 · `Area:` `internal/api/actions.go`

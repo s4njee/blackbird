@@ -558,7 +558,14 @@
           "type": "string"
         },
         "daemon": {
-          "$ref": "#/definitions/Daemon"
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Daemon"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "columns": {
           "type": "array",
@@ -660,6 +667,9 @@
         },
         "dict": {
           "$ref": "#/definitions/Dictionary"
+        },
+        "dictBase": {
+          "$ref": "#/definitions/DictionaryBase"
         }
       },
       "required": [
@@ -668,7 +678,8 @@
         "added",
         "removed",
         "changed",
-        "dict"
+        "dict",
+        "dictBase"
       ]
     },
     "Global": {
@@ -1772,6 +1783,38 @@
       },
       "required": [
         "sessions"
+      ]
+    },
+    "DictionaryBase": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "trackers": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "directories": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "messages": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "labels",
+        "trackers",
+        "directories",
+        "messages"
       ]
     }
   }

@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"runtime/debug"
 	"strings"
 	"sync"
 
@@ -50,8 +51,14 @@ func VerifyPassword(hash, password string) bool {
 
 func derive(password string, salt []byte, memory, iterations uint32, threads uint8, length uint32) []byte {
 	hashSlots <- struct{}{}
-	defer func() { <-hashSlots }()
-	return argon2.IDKey([]byte(password), salt, iterations, memory, threads, length)
+	key := argon2.IDKey([]byte(password), salt, iterations, memory, threads, length)
+	<-hashSlots
+	// The 64 MiB work area is garbage now. Without this the runtime keeps it
+	// (plus GC headroom) resident long after a sign-in, about 128 MiB.
+	if len(hashSlots) == 0 {
+		debug.FreeOSMemory()
+	}
+	return key
 }
 
 func parseHash(hash string) (memory, iterations uint32, threads uint8, salt, key []byte, err error) {

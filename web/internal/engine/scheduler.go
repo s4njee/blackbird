@@ -517,3 +517,37 @@ func (e *Engine) tick(now time.Time) {
 	e.mu.Unlock()
 	e.publishDelta(delta)
 }
+
+// Rows copies the live rows for ids, skipping ids that no longer exist.
+func (e *Engine) Rows(ids []ID) []Torrent {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	rows := make([]Torrent, 0, len(ids))
+	for _, id := range ids {
+		if row, ok := e.store.Get(id); ok {
+			rows = append(rows, row)
+		}
+	}
+	return rows
+}
+
+// Epoch identifies the store; ids are only meaningful within one epoch.
+func (e *Engine) Epoch() string {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.store.Epoch()
+}
+
+// GeneralFields lists the columns of Detail.Fields for the General tab.
+func GeneralFields() []rpc.DownloadField { return slices.Clone(generalFields) }
+
+// Torrent copies one live row by info hash.
+func (e *Engine) Torrent(hash string) (Torrent, bool) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	id, ok := e.store.ID(rowHash(hash))
+	if !ok {
+		return Torrent{}, false
+	}
+	return e.store.Get(id)
+}

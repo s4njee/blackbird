@@ -39,6 +39,10 @@ name = "data"
 [fetch]
 allow_private = false              # let .torrent URL downloads reach private and loopback addresses
 
+[live]
+max_browsers = 100                 # open /api/live connections in total
+max_browsers_per_user = 20
+
 [polling]                          # override polling intervals; omit a key to keep its default
 full = "20s"                       # also: visible, active, static, swarm, global, detail,
                                    #       idle_active, idle_full, idle_global (minimum 250ms)
@@ -90,6 +94,20 @@ web/bin/rstorrent-web rpc bench --url scgi://127.0.0.1:15000 --fields 25
 The CLI uses `[daemon]` from the config when `--url` is omitted. Supply a target as the first RPC argument where the [calling conventions](../docs/field-mapping.md#calling-conventions) require it. The JSON listing prints one torrent per line, and connection metadata goes to stderr. The 10,000-torrent benchmark uses the [Docker fixture-loading procedure](../README.md#real-rtorrent-015-in-docker).
 
 From `web`, `go run ./cmd/fakelive --torrents 10000 --churn 2500` serves synthetic live data on port 8090. For client development, run Vite with `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090` to proxy its health and API requests there. See the [wire contract](protocol/protocol.md) for example requests and frames.
+
+## Live updates and load testing
+
+Browsers follow the daemon over the WebSocket at `/api/live` (see the [wire contract](protocol/protocol.md)). The server polls rtorrent once, however many browsers are open, and sends each browser at most one delta and one global frame per second. `[live] max_browsers` (default 100) and `max_browsers_per_user` (default 20) cap connections.
+
+`cmd/loadgen` measures many browsers at once. With the mock daemon and a server whose `[daemon] url` points at it:
+
+```sh
+cargo run --release -p rstorrent-testkit --bin testkit -- mock --torrents 10000 --tcp 127.0.0.1:15500
+RSTORRENT_LOADGEN_PASSWORD=... go run ./cmd/loadgen --url http://127.0.0.1:8080 --user admin \
+  --clients 20 --duration 60s --pid "$(pgrep -f 'rstorrent-web serve')"
+```
+
+It prints per-browser wire traffic, frames per second by type, sequence gaps, and the server's CPU and peak resident memory.
 
 ## Go engine integration tests
 

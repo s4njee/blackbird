@@ -31,7 +31,7 @@ type Hello struct {
 	Version       int      `json:"version"`
 	ServerVersion string   `json:"serverVersion"`
 	Epoch         string   `json:"epoch"`
-	Daemon        Daemon   `json:"daemon"`
+	Daemon        *Daemon  `json:"daemon"` // nil until the daemon first answers
 	Columns       []string `json:"columns"`
 	User          User     `json:"user"`
 }
@@ -56,13 +56,23 @@ type Snapshot struct {
 	Dict Dictionary `json:"dict"`
 }
 
+// DictionaryBase gives the index of the first entry in each of a delta's
+// dictionary additions. A client skips entries it already has.
+type DictionaryBase struct {
+	Labels      uint64 `json:"labels"`
+	Trackers    uint64 `json:"trackers"`
+	Directories uint64 `json:"directories"`
+	Messages    uint64 `json:"messages"`
+}
+
 type Delta struct {
-	T       string     `json:"t"`
-	Seq     uint64     `json:"seq"`
-	Added   Rows       `json:"added"`
-	Removed []uint32   `json:"removed"`
-	Changed [][]any    `json:"changed"`
-	Dict    Dictionary `json:"dict"`
+	T        string         `json:"t"`
+	Seq      uint64         `json:"seq"`
+	Added    Rows           `json:"added"`
+	Removed  []uint32       `json:"removed"`
+	Changed  [][]any        `json:"changed"`
+	Dict     Dictionary     `json:"dict"`
+	DictBase DictionaryBase `json:"dictBase"`
 }
 
 type HistoryPoint struct {

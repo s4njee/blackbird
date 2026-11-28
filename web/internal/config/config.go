@@ -38,6 +38,13 @@ type Config struct {
 	Volumes       []Volume `toml:"volumes"`
 	Fetch         Fetch    `toml:"fetch"`
 	Polling       Polling  `toml:"polling"`
+	Live          Live     `toml:"live"`
+}
+
+// Live limits WebSocket connections to /api/live. Zero keeps the default.
+type Live struct {
+	MaxBrowsers        int `toml:"max_browsers"`          // default 100
+	MaxBrowsersPerUser int `toml:"max_browsers_per_user"` // default 20
 }
 
 // TLS serves HTTPS directly. Set both files or neither.
@@ -130,6 +137,9 @@ func (c *Config) configure(directory string) error {
 	}
 	if err := c.Polling.validate(); err != nil {
 		return fmt.Errorf("polling: %w", err)
+	}
+	if c.Live.MaxBrowsers < 0 || c.Live.MaxBrowsersPerUser < 0 {
+		return errors.New("live: limits can't be negative")
 	}
 	return nil
 }
