@@ -54,11 +54,11 @@ Use JSON unless otherwise specified. In production the session cookie identifies
 | GET `/torrents/{hash}/magnet` | — | `Magnet`, e.g. `{"uri":"magnet:?xt=urn:btih:0000000000000000000000000000000000000007"}` |
 | POST `/torrents/{hash}/files/priority` | `FilePriority`, e.g. `{"indexes":[0],"priority":"high"}` | `OK` |
 | POST `/torrents/{hash}/trackers` | `TrackerMutation`, e.g. `{"action":"enable","index":0}` or `{"action":"add","url":"https://tracker.invalid/announce","group":0}` | `OK` |
-| GET, PATCH `/settings` | For PATCH, `Settings` with only changed keys, e.g. `{"values":{"protocol.pex":true}}` | `Settings` |
+| GET, PATCH `/settings` | For PATCH, `Settings` with only changed keys, e.g. `{"values":{"protocol.pex":true}}` | GET: `Settings`; PATCH: `SettingsResult` with every value and the keys that failed |
 | GET `/settings/rc-snippet` | — | `RCSnippet`, e.g. `{"text":"protocol.pex.set = yes\n"}` |
 | GET `/stats` | — | `Stats`, e.g. `{"volumes":[{"path":"/mnt/data","total":8000000,"free":4900000}],"labels":[{"label":"iso","bytes":100000}]}` |
 | GET `/fs/complete?path=` | URL-encoded path prefix | `CompletePath`, e.g. `{"paths":["/mnt/data/iso"]}` |
-| GET, PATCH `/prefs` | For PATCH, changed `Preferences` fields, e.g. `{"sort":"down","descending":true}` | `Preferences` |
+| GET, PATCH, PUT `/prefs` | For PATCH, changed `Preferences` fields, e.g. `{"sort":"down","descending":true}`; PUT replaces them all | `Preferences` |
 
 `Targets` is exactly one nonempty `hashes` array or a `selector`, with duplicates disallowed. Empty filters select all locally visible records and `except` subtracts hashes. `set_label` requires `label`, `set_priority` requires `priority` in 0–3, and `queue_move` requires `queuePosition`. A partial result looks like `{"ok":[],"failed":[{"hash":"0000000000000000000000000000000000000007","fault":"torrent disappeared"}]}`. The production server treats unsupported add options as input errors.
 
@@ -111,6 +111,14 @@ Options: `directory` (absolute), `label`, `start` (default true), `topOfQueue` (
 `POST /torrents/move` takes `directory`, `moveData` (default true) and `recheck`. Validation failures come back at once in `failed`; accepted torrents are listed in `ok` and moved in the background, one at a time across the server. Each is stopped, its data moved (renamed, or copied, size-checked and the source deleted across filesystems), rtorrent pointed at the new place, optionally rechecked, and restarted if it was running. Progress and the outcome arrive as `event` frames and in the torrent's log (`Moving to …`, `Copying data: 40%`, `Moved to …`, or `Move failed, nothing changed: …`). If rtorrent refuses the new directory the data is moved back. Moving data needs the source and destination inside the roots; with `moveData:false` only rtorrent's directory changes.
 
 `GET /fs/complete?path=` lists up to 50 subdirectories for autocompletion, only inside the roots and never through a symlink that leads out of them. An empty path lists the roots.
+
+## Settings, stats and preferences
+
+`/settings` values are keyed by rtorrent's own key names (`network.port_range`, `throttle.global_down.max_rate`, `protocol.encryption`, …) or `rstorrent.*` for settings the server keeps: alternative limits (`rstorrent.alt.enabled`, `.down`, `.up`, `.schedule`) and the queue (`rstorrent.queue.enabled`, `.max_downloads`, `.max_seeds`, `.slow_kib`, `.slow_minutes`). The catalogue in `internal/settings` lists every key with its section, unit, range and hint. Rates are KiB/s. PATCH validates every key, applies the valid ones in catalogue order one at a time, and reports the others in `failed`, so a partial failure is a normal 200. `protocol.encryption` and `dht.mode` can't be read back from rtorrent 0.15, so GET shows the last value the console set, or null.
+
+Alternative limits are enforced by the server. Turning them on remembers the normal limits and applies the alternative ones; turning them off restores the normal limits exactly. While they are on, the two limit keys show and edit the normal limits. A schedule such as `mon-fri 09:00-18:00` (or `daily`, or a range across midnight) switches them at the start and end of the window; a manual change holds until the next edge. If rtorrent restarts while they are on, the server applies them again. The `global` frame's `altLimits` follows them. The queue settings reach the engine, which enforces them only while it holds the queue lease (E26.3).
+
+`/settings/rc-snippet` renders rtorrent's values as `.rtorrent.rc` lines. `/stats` reports each configured volume (`total` and `free` are null when the server can't see it), bytes per label, and this rtorrent session's totals; `uptime` is null because rtorrent can't report its start time. `/prefs` holds per-user console preferences.
 
 ## Working with the contract
 

@@ -307,10 +307,12 @@ type RCSnippet struct {
 	Text string `json:"text"`
 }
 
+// Volume is a configured filesystem; sizes are null when the server can't see it.
 type Volume struct {
-	Path  string `json:"path"`
-	Total uint64 `json:"total"`
-	Free  uint64 `json:"free"`
+	Path  string  `json:"path"`
+	Name  string  `json:"name"`
+	Total *uint64 `json:"total"`
+	Free  *uint64 `json:"free"`
 }
 
 type LabelUsage struct {
@@ -319,8 +321,23 @@ type LabelUsage struct {
 }
 
 type Stats struct {
-	Volumes []Volume     `json:"volumes"`
-	Labels  []LabelUsage `json:"labels"`
+	Volumes    []Volume     `json:"volumes"`
+	Labels     []LabelUsage `json:"labels"`
+	Downloaded uint64       `json:"downloaded"` // this rtorrent session
+	Uploaded   uint64       `json:"uploaded"`
+	Uptime     *uint64      `json:"uptime"` // rtorrent can't report it (W-S5)
+}
+
+type SettingFailure struct {
+	Key   string `json:"key"`
+	Fault string `json:"fault"`
+}
+
+// SettingsResult answers PATCH /settings: every value afterwards, and the
+// keys that could not be changed.
+type SettingsResult struct {
+	Values map[string]any   `json:"values"`
+	Failed []SettingFailure `json:"failed"`
 }
 
 type CompletePath struct {
@@ -334,6 +351,9 @@ type Preferences struct {
 	Descending   *bool     `json:"descending,omitempty"`
 	Sidebar      *bool     `json:"sidebar,omitempty"`
 	DetailHeight *uint32   `json:"detailHeight,omitempty"`
+	SidebarWidth *uint32   `json:"sidebarWidth,omitempty"`
+	DetailTab    *string   `json:"detailTab,omitempty"`
+	Filters      *Filter   `json:"filters,omitempty"`
 }
 
 type OK struct {

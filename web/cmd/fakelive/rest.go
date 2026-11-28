@@ -51,9 +51,11 @@ func (m *model) routes() http.Handler {
 		return r
 	}))
 	mux.HandleFunc("GET "+api+"settings/rc-snippet", response(protocol.RCSnippet{Text: "protocol.pex.set = yes\n"}))
+	total, free := uint64(8000000000000), uint64(4900000000000)
 	mux.HandleFunc("GET "+api+"stats", response(protocol.Stats{
-		Volumes: []protocol.Volume{{Path: "/mnt/data", Total: 8000000000000, Free: 4900000000000}},
-		Labels:  []protocol.LabelUsage{{Label: "iso", Bytes: 4100000000000}},
+		Volumes:  []protocol.Volume{{Path: "/mnt/data", Name: "data", Total: &total, Free: &free}},
+		Labels:   []protocol.LabelUsage{{Label: "iso", Bytes: 4100000000000}},
+		Uploaded: 18400000000000, Downloaded: 7600000000000,
 	}))
 	mux.HandleFunc("GET "+api+"fs/complete", func(w http.ResponseWriter, r *http.Request) {
 		var results = []string{}

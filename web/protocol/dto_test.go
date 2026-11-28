@@ -34,6 +34,7 @@ func TestDTOsMatchSchema(t *testing.T) {
 	hashes := Targets{Hashes: []string{hash}}
 	selector := Targets{Selector: &Selector{Filter: Filter{Status: "stopped"}, Except: []string{hash}}}
 	label, high, zero, one, top := "iso", uint8(3), uint32(0), uint32(1), "top"
+	total, free, width, tab := uint64(100), uint64(80), uint32(196), "peers"
 	point := HistoryPoint{TS: 1795500000, Down: 512, Up: 16}
 	files := []File{{Path: "file.iso", Size: 4096, Done: 512, Priority: "normal"}}
 	peers := []Peer{{Address: "192.0.2.12", Port: 51413, Have: 0.5, Client: "rTorrent"}}
@@ -89,7 +90,9 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"TrackerMutation", TrackerMutation{Action: "add", URL: "https://tracker.invalid/announce", Group: &zero}},
 		{"Settings", Settings{Values: map[string]any{"protocol.pex": true, "throttle.global_down.rate": 0}}},
 		{"RCSnippet", RCSnippet{Text: "protocol.pex.set = yes\n"}},
-		{"Stats", Stats{Volumes: []Volume{{Path: "/mnt/data", Total: 100, Free: 80}}, Labels: []LabelUsage{{Label: "iso", Bytes: 20}}}},
+		{"Stats", Stats{Volumes: []Volume{{Path: "/mnt/data", Name: "data", Total: &total, Free: &free}, {Path: "/gone", Name: "gone"}}, Labels: []LabelUsage{{Label: "iso", Bytes: 20}}, Uploaded: 5}},
+		{"SettingsResult", SettingsResult{Values: map[string]any{"protocol.pex": true}, Failed: []SettingFailure{{Key: "dht.mode", Fault: "refused"}}}},
+		{"Preferences", Preferences{Filters: &Filter{Status: "seeding"}, DetailTab: &tab, SidebarWidth: &width}},
 		{"CompletePath", CompletePath{Paths: []string{"/mnt/data"}}},
 		{"Preferences", Preferences{Sort: &label}},
 		{"ErrorResponse", ErrorResponse{Error: "invalid request"}},

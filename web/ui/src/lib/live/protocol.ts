@@ -379,8 +379,9 @@ export interface RCSnippet {
 }
 export interface Volume {
   path: string;
-  total: number;
-  free: number;
+  total: number | null;
+  free: number | null;
+  name: string;
 }
 export interface LabelUsage {
   label: string;
@@ -389,17 +390,26 @@ export interface LabelUsage {
 export interface Stats {
   volumes: Volume[];
   labels: LabelUsage[];
+  downloaded: number;
+  uploaded: number;
+  uptime: number | null;
 }
 export interface CompletePath {
   paths: string[];
 }
 export interface Preferences {
+  /**
+   * @maxItems 40
+   */
   columns?: string[];
   accent?: string;
   sort?: string;
   descending?: boolean;
   sidebar?: boolean;
   detailHeight?: number;
+  filters?: Filter;
+  detailTab?: DetailTab;
+  sidebarWidth?: number;
 }
 export interface OK {
   ok: boolean;
@@ -430,6 +440,16 @@ export interface SessionInfo {
 }
 export interface SessionList {
   sessions: SessionInfo[];
+}
+export interface SettingFailure {
+  key: string;
+  fault: string;
+}
+export interface SettingsResult {
+  values: {
+    [k: string]: SettingValue;
+  };
+  failed: SettingFailure[];
 }
 
 export type LiveFrame = ServerFrame | ClientFrame;

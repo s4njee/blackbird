@@ -660,13 +660,16 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *REST and the live `detail` frames share `internal/detail`, so both give identical data. Its tests decode the recorded 0.15.7 `t.multicall`, `f.multicall` and `p.multicall` fixtures. Per-file done bytes are estimated from completed chunks, since rtorrent reports none. Trackers count as scraped once they have scrape numbers or a success, and are `null` before that. DHT and PEX pseudo-rows come after the real trackers, so tracker indexes match `t.multicall`, and private torrents get neither. Enable and disable refuse indexes beyond the real trackers. `transfer.downloaded` is the completed byte count, because the per-torrent download total isn't polled. API tests against the mock validate every response against the schema, change file priorities and add then disable a tracker, and check a live `detail` frame for a focused torrent.*
 
 
-**E15.8 — Settings, stats and preferences endpoints** — in progress (story/E15.8-settings)
+**E15.8 — Settings, stats and preferences endpoints**
 `Depends:` E15.4, W-S5 · `Area:` `internal/settings/`, `internal/api/settings.go`, `stats.go`, `prefs.go`
-- [ ] A key catalogue: label, rtorrent getter and setter, type, unit (KiB/s vs bytes confirmed by S1), range; covers every key in the design's Settings frame plus directory default, max downloads/uploads global, alt limits and schedule (server-enforced)
-- [ ] `PATCH /settings` applies changed keys in order and reports per-key results (partial failure is normal); `GET /settings/rc-snippet` renders `.rtorrent.rc` lines
-- [ ] `GET /stats`: volumes (server `statfs` on configured `[[volumes]]`; marked "unknown" when not visible), space per label, session totals, uptime
-- [ ] `GET/PUT /prefs`: per-user UI preferences (columns, sort, filters, detail tab, accent, panel sizes)
+- [x] A key catalogue: label, rtorrent getter and setter, type, unit (KiB/s vs bytes confirmed by S1), range; covers every key in the design's Settings frame plus directory default, max downloads/uploads global, alt limits and schedule (server-enforced)
+- [x] `PATCH /settings` applies changed keys in order and reports per-key results (partial failure is normal); `GET /settings/rc-snippet` renders `.rtorrent.rc` lines
+- [x] `GET /stats`: volumes (server `statfs` on configured `[[volumes]]`; marked "unknown" when not visible), space per label, session totals, uptime
+- [x] `GET/PUT /prefs`: per-user UI preferences (columns, sort, filters, detail tab, accent, panel sizes)
 - Verify: `go test ./internal/settings ./internal/api -run 'Settings|Stats|Prefs'`
+
+*Settings use rtorrent's own key names, plus `rstorrent.*` for server settings: alt limits (enabled, down, up, schedule) and the queue. Encryption presets match the desktop. `protocol.encryption` and `dht.mode` have no getter, so the server remembers the last value it set (null until then). The server enforces alt limits: turning them on saves the normal limits, turning them off restores them exactly, and while they're on, the limit keys edit the saved normal values. The schedule switches only at the start and end of its window, so a manual toggle holds until the next edge, and the limits are reapplied if rtorrent restarts. That state lives in a new `state_file` (0600). PATCH returns a new `SettingsResult` with per-key failures. Stats volumes gained `name` and nullable sizes, plus session totals and a null `uptime` (W-S5). Preferences gained filters, detail tab and sidebar width, and PUT replaces them. Queue settings reach `Engine.SetQueue`, but enforcement still waits for the lease (E26.3). Tests run against the mock, including alt limits across a simulated day and a server restart.*
+
 
 **E15.9 — Observability**
 `Depends:` E15.3 · `Area:` `internal/api/metrics.go`

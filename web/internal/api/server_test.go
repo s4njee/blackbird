@@ -214,7 +214,7 @@ func TestServerLogsWarnings(t *testing.T) {
 func testConfig(t *testing.T) config.Config {
 	t.Helper()
 	dir := t.TempDir()
-	return config.Config{Listen: "127.0.0.1:0", Auth: config.Auth{
+	return config.Config{Listen: "127.0.0.1:0", StateFile: filepath.Join(dir, "state.json"), Auth: config.Auth{
 		UsersFile: filepath.Join(dir, "users.toml"), SessionsFile: filepath.Join(dir, "sessions.json"),
 		SessionIdle: config.Duration(time.Hour), SessionMax: config.Duration(24 * time.Hour),
 	}}

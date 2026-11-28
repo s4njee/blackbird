@@ -188,3 +188,7 @@ func (h *harness) get(path string) response {
 	h.t.Helper()
 	return h.do(http.MethodGet, path, nil, nil)
 }
+
+func jsonDecode(r *http.Response, value any) error {
+	return json.NewDecoder(r.Body).Decode(value)
+}

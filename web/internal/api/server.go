@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -57,6 +58,8 @@ type Server struct {
 	idem     *idempotency
 	roots    fsops.Roots
 	moveMu   sync.Mutex
+	state    *stateStore
+	prefs    *prefsStore
 	handler  http.Handler
 }
 
@@ -78,7 +81,15 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: cfg, opts: opts, log: logger, users: users, sessions: sessions, idem: newIdempotency(), roots: fsops.NewRoots(cfg.DownloadRoots)}
+	state, err := openState(cfg.StateFile)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{
+		cfg: cfg, opts: opts, log: logger, users: users, sessions: sessions, idem: newIdempotency(),
+		roots: fsops.NewRoots(cfg.DownloadRoots), state: state,
+		prefs: &prefsStore{path: filepath.Join(filepath.Dir(cfg.Auth.UsersFile), "prefs.json")},
+	}
 	s.auth = auth.New(auth.Options{
 		Users: users, Sessions: sessions, Proxies: cfg.Proxies, TrustedHeader: cfg.Auth.TrustedHeader,
 		NoAuth: opts.NoAuth, BasePath: cfg.BasePath, SessionMax: cfg.Auth.SessionMax.Std(), Logger: logger,
@@ -86,6 +97,9 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 
 	if err := s.connectDaemon(); err != nil {
 		return nil, err
+	}
+	if s.daemon != nil {
+		s.daemon.engine.SetQueue(state.queueConfig())
 	}
 	s.hub = hub.New(s.source, hub.Config{
 		ServerVersion: opts.Version, MaxBrowsers: cfg.Live.MaxBrowsers,
@@ -230,6 +244,7 @@ func (s *Server) Run(ctx context.Context) error {
 				s.log.Error("rtorrent engine stopped", "error", err)
 			}
 		}()
+		go s.runAltSchedule(background)
 	} else {
 		s.log.Warn("no [daemon] url configured; the console shows rtorrent as disconnected")
 	}

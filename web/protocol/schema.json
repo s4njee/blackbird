@@ -1132,18 +1132,36 @@
           "type": "string"
         },
         "total": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "free": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
         }
       },
       "required": [
         "path",
+        "name",
         "total",
         "free"
       ]
@@ -1181,11 +1199,36 @@
           "items": {
             "$ref": "#/definitions/LabelUsage"
           }
+        },
+        "downloaded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "uploaded": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "uptime": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "volumes",
-        "labels"
+        "labels",
+        "downloaded",
+        "uploaded",
+        "uptime"
       ]
     },
     "CompletePath": {
@@ -1211,10 +1254,12 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "maxItems": 40
         },
         "accent": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
         },
         "sort": {
           "type": "string"
@@ -1226,6 +1271,17 @@
           "type": "boolean"
         },
         "detailHeight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "filters": {
+          "$ref": "#/definitions/Filter"
+        },
+        "detailTab": {
+          "$ref": "#/definitions/DetailTab"
+        },
+        "sidebarWidth": {
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
@@ -1851,6 +1907,44 @@
         "trackers",
         "directories",
         "messages"
+      ]
+    },
+    "SettingFailure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "fault": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "fault"
+      ]
+    },
+    "SettingsResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/SettingValue"
+          }
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SettingFailure"
+          }
+        }
+      },
+      "required": [
+        "values",
+        "failed"
       ]
     }
   }

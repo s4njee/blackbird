@@ -35,6 +35,10 @@ type Config struct {
 	// DownloadRoots are the directories the server may move or delete torrent
 	// data in. Empty disables those actions.
 	DownloadRoots []string `toml:"download_roots"`
+	// StateFile keeps the server's own settings (alternative limits, their
+	// schedule, the queue, write-only rtorrent values). Defaults to
+	// $XDG_STATE_HOME/rstorrent-web/state.json.
+	StateFile string `toml:"state_file"`
 	// TrashDir, when set, receives deleted torrent data instead of it being
 	// removed outright.
 	TrashDir string   `toml:"trash_dir"`
@@ -134,6 +138,15 @@ func (c *Config) configure(directory string) error {
 	}
 	if err := c.configureRoots(directory); err != nil {
 		return fmt.Errorf("download_roots: %w", err)
+	}
+	if c.StateFile == "" {
+		state, err := StateHome()
+		if err != nil {
+			return fmt.Errorf("state_file: %w", err)
+		}
+		c.StateFile = filepath.Join(state, "rstorrent-web", "state.json")
+	} else {
+		c.StateFile = resolve(directory, c.StateFile)
 	}
 	if c.TrashDir != "" {
 		dir, err := absoluteDirectory(directory, c.TrashDir, true)
