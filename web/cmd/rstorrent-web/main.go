@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/term"
 
+	"rstorrent/web/internal/api"
 	"rstorrent/web/internal/config"
 )
 
@@ -66,10 +67,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		if flags.NArg() != 0 {
 			return errors.New("config check takes no positional arguments")
 		}
-		if _, err := config.Load(*path); err != nil {
+		cfg, err := config.Load(*path)
+		if err != nil {
 			return err
 		}
-		_, err := fmt.Fprintln(stdout, "Configuration is valid.")
+		if err := api.CheckListen(cfg); err != nil {
+			return err
+		}
+		for _, warning := range cfg.Warnings() {
+			fmt.Fprintf(stdout, "warning: %s\n", warning)
+		}
+		_, err = fmt.Fprintln(stdout, "Configuration is valid.")
 		return err
 	case "serve":
 		flags := flag.NewFlagSet("serve", flag.ContinueOnError)
@@ -87,7 +95,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return err
 		}
 
-		return serve(ctx, cfg.Listen, newLogger(stderr, *dev))
+		return api.Serve(ctx, cfg, newLogger(stderr, *dev))
 	case "rpc":
 		return runRPC(ctx, args[1:], stdout, stderr)
 	default:

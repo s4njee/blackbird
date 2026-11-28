@@ -3,6 +3,10 @@ import { expect, test } from "@playwright/test";
 test("serves the embedded console and supports direct entry and navigation", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // The strict CSP (E15.1) reports blocked inline script or style as console errors.
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
 
   await page.goto("/settings/general");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
@@ -12,4 +16,14 @@ test("serves the embedded console and supports direct entry and navigation", asy
   await page.getByRole("button", { name: "Check server" }).click();
   await expect(page.getByRole("status")).toHaveText("Server is reachable.");
   expect(errors).toEqual([]);
+});
+
+test("sends the security headers with the console", async ({ request }) => {
+  const response = await request.get("/");
+  const headers = response.headers();
+  expect(headers["content-security-policy"]).toContain("script-src 'self'");
+  expect(headers["content-security-policy"]).not.toContain("unsafe-inline");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["referrer-policy"]).toBe("no-referrer");
+  expect(await response.text()).toContain('<meta name="rstorrent-base" content="/">');
 });

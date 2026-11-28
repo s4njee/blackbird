@@ -2,6 +2,7 @@
 package config
 
 import (
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -9,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -16,14 +18,53 @@ import (
 )
 
 type Config struct {
+	// Listen is an IP:port. An empty host listens on every interface.
 	Listen string `toml:"listen"`
+	// BasePath serves the console below a prefix such as /rtorrent behind a
+	// reverse proxy. Load normalizes it to "" or "/name" without a trailing slash.
+	BasePath string `toml:"base_path"`
+	// TrustedProxies lists the reverse proxies (CIDRs or IPs) allowed to
+	// forward client details and, with auth.trusted_header, the user name.
+	TrustedProxies []string       `toml:"trusted_proxies"`
+	Proxies        []netip.Prefix `toml:"-"`
+
+	TLS    TLS    `toml:"tls"`
 	Daemon Daemon `toml:"daemon"`
+	Auth   Auth   `toml:"auth"`
+
+	// DownloadRoots are the directories the server may move or delete torrent
+	// data in. Empty disables those actions.
+	DownloadRoots []string `toml:"download_roots"`
+	Volumes       []Volume `toml:"volumes"`
+	Fetch         Fetch    `toml:"fetch"`
+	Polling       Polling  `toml:"polling"`
+}
+
+// TLS serves HTTPS directly. Set both files or neither.
+type TLS struct {
+	Cert string `toml:"cert"`
+	Key  string `toml:"key"`
+}
+
+func (t TLS) Enabled() bool { return t.Cert != "" }
+
+// Volume is a filesystem whose usage the stats page reports.
+type Volume struct {
+	Path string `toml:"path"`
+	Name string `toml:"name"`
+}
+
+// Fetch controls server-side downloads of .torrent URLs.
+type Fetch struct {
+	// AllowPrivate permits URLs that resolve to private, loopback or
+	// link-local addresses. Off by default to prevent request forgery.
+	AllowPrivate bool `toml:"allow_private"`
 }
 
 // Load applies defaults, the TOML file, and environment overrides in that order.
 // A missing default file is normal on the first run.
 func Load(path string) (Config, error) {
-	cfg := Config{Listen: "127.0.0.1:8080"}
+	cfg := Config{Listen: "127.0.0.1:8080", Auth: defaultAuth()}
 	implicit := path == ""
 	if implicit {
 		dir, err := os.UserConfigDir()
@@ -36,19 +77,87 @@ func Load(path string) (Config, error) {
 	if err := readFile(path, &cfg); err != nil && !(implicit && errors.Is(err, fs.ErrNotExist)) {
 		return Config{}, fmt.Errorf("load config %q: %w", path, err)
 	}
-
-	source := "listen"
-	if value, ok := os.LookupEnv("RSTORRENT_WEB_LISTEN"); ok {
-		cfg.Listen = value
-		source = "RSTORRENT_WEB_LISTEN"
-	}
-	if err := validateListen(cfg.Listen); err != nil {
-		return Config{}, fmt.Errorf("%s: %w", source, err)
-	}
-	if err := cfg.Daemon.configure(filepath.Dir(path)); err != nil {
-		return Config{}, fmt.Errorf("daemon: %w", err)
+	if err := cfg.configure(filepath.Dir(path)); err != nil {
+		return Config{}, err
 	}
 	return cfg, nil
+}
+
+func (c *Config) configure(directory string) error {
+	source := "listen"
+	if value, ok := os.LookupEnv("RSTORRENT_WEB_LISTEN"); ok {
+		c.Listen = value
+		source = "RSTORRENT_WEB_LISTEN"
+	}
+	if err := validateListen(c.Listen); err != nil {
+		return fmt.Errorf("%s: %w", source, err)
+	}
+
+	source = "base_path"
+	if value, ok := os.LookupEnv("RSTORRENT_WEB_BASE_PATH"); ok {
+		c.BasePath = value
+		source = "RSTORRENT_WEB_BASE_PATH"
+	}
+	base, err := normalizeBasePath(c.BasePath)
+	if err != nil {
+		return fmt.Errorf("%s: %w", source, err)
+	}
+	c.BasePath = base
+
+	c.Proxies = c.Proxies[:0]
+	for _, entry := range c.TrustedProxies {
+		prefix, err := parsePrefix(entry)
+		if err != nil {
+			return fmt.Errorf("trusted_proxies: %q: %w", entry, err)
+		}
+		c.Proxies = append(c.Proxies, prefix)
+	}
+
+	if err := c.TLS.configure(directory); err != nil {
+		return fmt.Errorf("tls: %w", err)
+	}
+	if err := c.Daemon.configure(directory); err != nil {
+		return fmt.Errorf("daemon: %w", err)
+	}
+	if err := c.Auth.configure(directory, len(c.Proxies) > 0); err != nil {
+		return fmt.Errorf("auth: %w", err)
+	}
+	if err := c.configureRoots(directory); err != nil {
+		return fmt.Errorf("download_roots: %w", err)
+	}
+	if err := c.configureVolumes(directory); err != nil {
+		return fmt.Errorf("volumes: %w", err)
+	}
+	if err := c.Polling.validate(); err != nil {
+		return fmt.Errorf("polling: %w", err)
+	}
+	return nil
+}
+
+// Warnings describes valid but risky settings, for `config check` and startup.
+func (c Config) Warnings() []string {
+	var warnings []string
+	if !c.Loopback() && !c.TLS.Enabled() && len(c.Proxies) == 0 {
+		warnings = append(warnings, fmt.Sprintf(
+			"listen %s accepts connections from other machines over plain HTTP; "+
+				"set [tls] cert and key, or put a TLS reverse proxy in front and list it in trusted_proxies",
+			c.Listen))
+	}
+	if c.Fetch.AllowPrivate {
+		warnings = append(warnings,
+			"fetch.allow_private lets anyone signed in make the server request addresses on your local network")
+	}
+	return warnings
+}
+
+// Loopback reports whether Listen only accepts connections from this machine.
+func (c Config) Loopback() bool {
+	host, _, err := net.SplitHostPort(c.Listen)
+	if err != nil {
+		return false
+	}
+	addr, err := netip.ParseAddr(host)
+	return err == nil && addr.IsLoopback()
 }
 
 func readFile(path string, cfg *Config) error {
@@ -73,14 +182,126 @@ func readFile(path string, cfg *Config) error {
 func validateListen(listen string) error {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
-		return errors.New("expected an address like 127.0.0.1:8080 or [::1]:8080")
+		return errors.New("expected an address like 127.0.0.1:8080, [::1]:8080 or :8080")
 	}
-	addr, err := netip.ParseAddr(host)
-	if err != nil || !addr.IsLoopback() || addr.Zone() != "" {
-		return errors.New("expected a loopback IP address")
+	if host != "" {
+		addr, err := netip.ParseAddr(host)
+		if err != nil {
+			return fmt.Errorf("%q is not an IP address; use an IP such as 127.0.0.1 or 0.0.0.0, or leave it empty for every interface", host)
+		}
+		if addr.Zone() != "" {
+			return errors.New("IPv6 zones are not supported")
+		}
 	}
 	if _, err := strconv.ParseUint(port, 10, 16); err != nil {
 		return errors.New("expected a numeric port between 0 and 65535")
 	}
 	return nil
+}
+
+var basePathSegment = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
+
+func normalizeBasePath(value string) (string, error) {
+	trimmed := strings.Trim(value, "/")
+	if trimmed == "" {
+		return "", nil
+	}
+	if !strings.HasPrefix(value, "/") {
+		return "", errors.New(`must start with "/", like "/rtorrent"`)
+	}
+	for segment := range strings.SplitSeq(trimmed, "/") {
+		if segment == "." || segment == ".." || !basePathSegment.MatchString(segment) {
+			return "", fmt.Errorf("%q: use letters, digits and . _ ~ - separated by single slashes", value)
+		}
+	}
+	return "/" + trimmed, nil
+}
+
+func parsePrefix(entry string) (netip.Prefix, error) {
+	if strings.Contains(entry, "/") {
+		prefix, err := netip.ParsePrefix(entry)
+		if err != nil {
+			return netip.Prefix{}, errors.New("expected a CIDR such as 10.0.0.0/8 or an IP address")
+		}
+		return prefix.Masked(), nil
+	}
+	addr, err := netip.ParseAddr(entry)
+	if err != nil {
+		return netip.Prefix{}, errors.New("expected a CIDR such as 10.0.0.0/8 or an IP address")
+	}
+	return netip.PrefixFrom(addr, addr.BitLen()), nil
+}
+
+func (t *TLS) configure(directory string) error {
+	if (t.Cert == "") != (t.Key == "") {
+		return errors.New("set both cert and key, or neither")
+	}
+	if t.Cert == "" {
+		return nil
+	}
+	t.Cert = resolve(directory, t.Cert)
+	t.Key = resolve(directory, t.Key)
+	if _, err := tls.LoadX509KeyPair(t.Cert, t.Key); err != nil {
+		return fmt.Errorf("load certificate and key: %w", err)
+	}
+	return nil
+}
+
+func (c *Config) configureRoots(directory string) error {
+	for i, root := range c.DownloadRoots {
+		path, err := absoluteDirectory(directory, root, true)
+		if err != nil {
+			return fmt.Errorf("%q: %w", root, err)
+		}
+		if path == filepath.Dir(path) {
+			return fmt.Errorf("%q: a filesystem root can't be a download root", root)
+		}
+		c.DownloadRoots[i] = path
+	}
+	return nil
+}
+
+func (c *Config) configureVolumes(directory string) error {
+	for i := range c.Volumes {
+		volume := &c.Volumes[i]
+		if volume.Path == "" {
+			return fmt.Errorf("entry %d: path is required", i+1)
+		}
+		path, err := absoluteDirectory(directory, volume.Path, false)
+		if err != nil {
+			return fmt.Errorf("%q: %w", volume.Path, err)
+		}
+		volume.Path = path
+		if volume.Name == "" {
+			volume.Name = path
+		}
+	}
+	return nil
+}
+
+// absoluteDirectory cleans a configured directory. Download roots must exist,
+// because the server acts on them; volumes may be absent (shown as unknown).
+func absoluteDirectory(directory, value string, mustExist bool) (string, error) {
+	if !filepath.IsAbs(value) {
+		return "", errors.New("must be an absolute path")
+	}
+	path := resolve(directory, value)
+	if !mustExist {
+		return path, nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", fmt.Errorf("can't be read: %w", err)
+	}
+	if !info.IsDir() {
+		return "", errors.New("is not a directory")
+	}
+	return path, nil
+}
+
+func resolve(directory, path string) string {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(directory, path)
+	}
+	return filepath.Clean(path)
 }

@@ -63,7 +63,6 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 		{"malformed TOML", `listen =`, "load config"},
 		{"missing port", `listen = "127.0.0.1"`, "expected an address"},
 		{"invalid port", `listen = "[::1]:65536"`, "expected a numeric port"},
-		{"wildcard address", `listen = "0.0.0.0:8080"`, "loopback IP address"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Load(writeConfig(t, t.TempDir(), tc.contents))

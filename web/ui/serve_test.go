@@ -3,6 +3,7 @@ package ui
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -16,7 +17,7 @@ func TestEmbeddedAssetNegotiation(t *testing.T) {
 		asset + ".br":  {Data: []byte("brotli")},
 		asset + ".gz":  {Data: []byte("gzip")},
 		"assets/a.css": {Data: []byte("opaque")},
-	})
+	}, "")
 	for _, tc := range []struct {
 		name, accept, encoding, body string
 		status                       int
@@ -61,6 +62,24 @@ func TestEmbeddedAssetNegotiation(t *testing.T) {
 		mux.ServeHTTP(response, httptest.NewRequest("GET", tc.path, nil))
 		if response.Code != tc.status || response.Header().Get("Cache-Control") != tc.cache {
 			t.Errorf("%s: got %d (%q)", tc.path, response.Code, response.Header().Get("Cache-Control"))
+		}
+	}
+}
+
+func TestIndexBasePath(t *testing.T) {
+	page := []byte(`<head>
+    <script type="module" crossorigin src="/assets/index-6SQeParo.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BpghQ5eW.css">
+  </head>`)
+	for _, tc := range []struct{ base, script, css, meta string }{
+		{"", `src="/assets/index-6SQeParo.js"`, `href="/assets/index-BpghQ5eW.css"`, `content="/"`},
+		{"/rtorrent", `src="/rtorrent/assets/index-6SQeParo.js"`, `href="/rtorrent/assets/index-BpghQ5eW.css"`, `content="/rtorrent/"`},
+	} {
+		got := string(rewriteIndex(append([]byte(nil), page...), tc.base))
+		for _, want := range []string{tc.script, tc.css, `<meta name="rstorrent-base" ` + tc.meta + `>`} {
+			if !strings.Contains(got, want) {
+				t.Errorf("base %q: %q lacks %q", tc.base, got, want)
+			}
 		}
 	}
 }

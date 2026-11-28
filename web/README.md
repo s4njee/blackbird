@@ -15,10 +15,39 @@ Open [the local console](http://127.0.0.1:8080) after starting the server. Its l
 On Linux the default config is `${XDG_CONFIG_HOME:-$HOME/.config}/rstorrent-web/config.toml`. Pass `--config PATH` to `serve` or `config check` to select a different file.
 
 ```toml
-listen = "127.0.0.1:8080"
+listen = "127.0.0.1:8080"          # IP:port; ":8080" or "0.0.0.0:8080" for every interface
+base_path = "/rtorrent"            # serve below a prefix behind a reverse proxy; default "/"
+trusted_proxies = ["10.0.0.0/8"]   # reverse proxies (CIDRs or IPs) allowed to forward client details
+
+[tls]                              # serve HTTPS directly; set both or neither
+cert = "cert.pem"
+key = "key.pem"
+
+[auth]
+users_file = "users.toml"          # default ${XDG_DATA_HOME:-~/.local/share}/rstorrent-web/users.toml
+session_idle = "7d"                # durations: "90s", "15m", "12h", "7d"
+session_max = "30d"
+trusted_header = "Remote-User"     # user name from an authenticating proxy; needs trusted_proxies
+
+download_roots = ["/mnt/data/downloads"]   # where the server may move or delete torrent data
+
+[[volumes]]                        # filesystems shown on the stats page
+path = "/mnt/data"
+name = "data"
+
+[fetch]
+allow_private = false              # let .torrent URL downloads reach private and loopback addresses
+
+[polling]                          # override polling intervals; omit a key to keep its default
+full = "20s"                       # also: visible, active, static, swarm, global, detail,
+                                   #       idle_active, idle_full, idle_global (minimum 250ms)
 ```
 
-`RSTORRENT_WEB_LISTEN` takes precedence over `listen`. The scaffold accepts IPv4 and IPv6 loopback addresses.
+`RSTORRENT_WEB_LISTEN` and `RSTORRENT_WEB_BASE_PATH` take precedence over `listen` and `base_path`. Relative file paths resolve next to the config file. `download_roots` must be existing absolute directories other than `/`. `config check` explains each error and prints warnings, for example when the server accepts plain HTTP from other machines.
+
+The server has no sign-in yet, so `serve` and `config check` refuse addresses other than loopback. The `[auth]` keys are read and validated now so configs keep working once sign-in lands.
+
+Every response carries a strict Content Security Policy (same-origin only, no inline script or style), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `frame-ancestors 'none'`. Console markup must use classes rather than literal `style=""` attributes. HTTPS responses also carry HSTS.
 
 ## Daemon connection settings
 

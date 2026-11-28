@@ -16,18 +16,29 @@ import (
 var hashedAsset = regexp.MustCompile(`-[a-zA-Z0-9_-]{8,}\.[a-zA-Z0-9]+$`)
 
 // Register mounts the SPA paths and Vite's assets without hiding missing API routes.
-func Register(mux *http.ServeMux) {
+// basePath is "" or a normalized prefix such as "/rtorrent"; the mux itself
+// sees paths with the prefix already stripped.
+func Register(mux *http.ServeMux, basePath string) {
 	files, err := fs.Sub(bundle, bundleDir)
 	if err != nil {
 		panic(err)
 	}
-	register(mux, files)
+	register(mux, files, basePath)
 }
 
-func register(mux *http.ServeMux, files fs.FS) {
+func register(mux *http.ServeMux, files fs.FS, basePath string) {
+	page, pageErr := fs.ReadFile(files, "index.html")
+	if pageErr == nil {
+		page = rewriteIndex(page, basePath)
+	}
 	index := func(w http.ResponseWriter, r *http.Request) {
+		if pageErr != nil {
+			http.Error(w, "Could not read embedded UI", http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("Cache-Control", "no-cache")
-		serveFile(files, w, r, "index.html", "index.html")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(page))
 	}
 	for _, route := range []string{"/{$}", "/login", "/stats", "/settings", "/settings/{section}"} {
 		mux.HandleFunc("GET "+route, index)
@@ -62,6 +73,19 @@ func register(mux *http.ServeMux, files fs.FS) {
 		}
 		serveFile(files, w, r, encoded, original)
 	})
+}
+
+// rewriteIndex points Vite's root-relative asset URLs below basePath and
+// tells the app its base with a meta tag (no inline script, for the CSP).
+func rewriteIndex(page []byte, basePath string) []byte {
+	base := basePath + "/"
+	if basePath != "" {
+		for _, attr := range []string{`src="/`, `href="/`} {
+			page = bytes.ReplaceAll(page, []byte(attr), []byte(attr+strings.TrimPrefix(base, "/")))
+		}
+	}
+	meta := []byte(`<meta name="rstorrent-base" content="` + base + `">` + "\n  </head>")
+	return bytes.Replace(page, []byte("</head>"), meta, 1)
 }
 
 func serveFile(files fs.FS, w http.ResponseWriter, r *http.Request, file, original string) {

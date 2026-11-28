@@ -582,12 +582,14 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E15: Server API, live protocol and auth (`web/internal/api`, `hub`, `auth`)
 
-**E15.1 — HTTP server and config** — in progress (story/E15.1-http-server)
+**E15.1 — HTTP server and config**
 `Depends:` E12.3 · `Area:` `internal/api/server.go`, `internal/config/`
-- [ ] `config.toml`: `listen`, `base_path` (for `/rtorrent/` behind a proxy), `tls.cert`/`tls.key`, `[daemon] url`, auth settings, `download_roots`, `[[volumes]]`, `fetch.allow_private`, polling overrides. `config check` validates and explains errors
-- [ ] Security headers: strict CSP (self only, no inline script), `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`
-- [ ] Warns at start if bound to a non-loopback address without TLS or a trusted proxy
+- [x] `config.toml`: `listen`, `base_path` (for `/rtorrent/` behind a proxy), `tls.cert`/`tls.key`, `[daemon] url`, auth settings, `download_roots`, `[[volumes]]`, `fetch.allow_private`, polling overrides. `config check` validates and explains errors
+- [x] Security headers: strict CSP (self only, no inline script), `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`
+- [x] Warns at start if bound to a non-loopback address without TLS or a trusted proxy
 - Verify: `go test ./internal/api -run Server`
+
+*Config adds `base_path`, `trusted_proxies`, `[tls]`, `[auth]` (users file, session lengths, trusted header), `download_roots`, `[[volumes]]`, `[fetch]` and `[polling]`, each validated with the key named in the error. `config check` prints warnings, and `RSTORRENT_WEB_BASE_PATH` overrides `base_path`. The server code moved to `internal/api`. Every response carries the headers, errors included, and HTTPS adds HSTS. The CSP also forbids inline style, so Solid markup must use classes. The Chromium smoke found no CSP violations in the built console. Below a base path, `index.html` gets prefixed asset URLs and a `rstorrent-base` meta tag for E16.8. The warning covers non-loopback without TLS or `trusted_proxies`. Until E15.2 adds sign-in, `serve` and `config check` refuse non-loopback addresses (§4.6 allows no-auth only on loopback), so the warning can't yet appear at start. `config check` shows it, and tests cover the logic. Go vet, staticcheck 0.8.2, govulncheck, race tests, the `ui_dist` tests and the Playwright smoke pass.*
 
 **E15.2 — Authentication and sessions → ADR-0010**
 `Depends:` E15.1 · `Area:` `internal/auth/`, `web/ui/src/app/login/`
@@ -598,6 +600,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [ ] Login rate limit per IP and per user with backoff; failed logins logged
 - [ ] Optional reverse-proxy auth: trust a configured header only from configured proxy CIDRs
 - [ ] `--no-auth` refuses to start unless bound to loopback
+- [ ] Remove the interim loopback-only guard from E15.1 (`authImplemented` in `internal/api/server.go`); the E15.1 exposure warning then appears at start
 - [ ] Login page in the design's tokens: centered 360px card, wordmark, username, password, accent "Sign in", inline error
 - Verify: `go test ./internal/auth/...`; Playwright `login.spec.ts`
 
@@ -709,7 +712,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 **E16.8 — Routing**
 `Depends:` E12.3, W-S1 · `Area:` `src/app/router.ts`
-- [ ] Routes `/`, `/settings/:section`, `/stats`, `/login`, honouring `base_path`; filter and search reflected in the query string (shareable URLs)
+- [ ] Routes `/`, `/settings/:section`, `/stats`, `/login`, honouring `base_path` (read it from `<meta name="rstorrent-base">`, which the server injects; API and WebSocket URLs use it too); filter and search reflected in the query string (shareable URLs)
 - [ ] The live connection and store survive route changes
 - Verify: Playwright `routing.spec.ts`
 
