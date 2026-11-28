@@ -1088,11 +1088,13 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Vitest covered live rates, session ratio, unfiltered torrent counts and volumes with unavailable usage.*
 
-**E22.2 — Throughput graph — in progress (codex/story/E22.2-throughput)**
+**E22.2 — Throughput graph**
 `Depends:` E22.1, E14.5 · `Area:` `features/stats/Throughput.tsx`
-- [ ] "Throughput — last 60 min": three gridlines, download area + line in the accent, upload line in cyan, legend, peak; hover readout of the time and both rates
-- [ ] Appends a point per second without re-rendering the whole path more than once per second
+- [x] "Throughput — last 60 min": three gridlines, download area + line in the accent, upload line in cyan, legend, peak; hover readout of the time and both rates
+- [x] Appends a point per second without re-rendering the whole path more than once per second
 - Verify: Vitest geometry; Playwright screenshot
+
+*Vitest checked the 3,600-second window and peak geometry. Chromium rendered the hour-long fixture, verified pointer and keyboard readouts, and passed the chart screenshot and axe checks.*
 
 **E22.3 — Volumes and space by label**
 `Depends:` E22.1 · `Area:` `features/stats/`
