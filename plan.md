@@ -726,7 +726,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [ ] Reconnects without a page reload; selection, filters and scroll position survive (WNFR-11)
 - Verify: Playwright `reconnect.spec.ts` (kill and restart the mock, then the server)
 
-**E16.6 — Component kit**
+**E16.6 — Component kit** — in progress (story/E16.6-components)
 `Depends:` E16.1 · `Area:` `src/components/`
 - [ ] Button (primary, secondary, icon, danger), Input, Select, Checkbox, SegmentedControl, Menu with submenus (viewport clamping, typeahead, arrow keys), Modal (focus trap, Esc, return focus), Tabs, Chip, ProgressBar (centered label, blue/green/grey rule), Toast stack, Tooltip, Splitter, Sparkline
 - [ ] Sizes from the handoff spec (buttons 24–28, inputs 26–28, menu items 26, radii 2/3/4/6)
