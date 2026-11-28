@@ -12,7 +12,8 @@
     "check": "tsc --noEmit && eslint . && node scripts/check-css.mjs",
     "test": "vitest run",
     "e2e": "playwright test",
-    "gen:protocol": "node scripts/gen-protocol.mjs"
+    "gen:protocol": "node scripts/gen-protocol.mjs",
+    "bench": "RSTORRENT_BENCH=1 vitest run src/lib/live/store.perf.test.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "5.3.0",

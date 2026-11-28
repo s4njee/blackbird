@@ -747,13 +747,16 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E17: Torrent table
 
-**E17.1 — Live store** — in progress (story/E17.1-live-store)
+**E17.1 — Live store**
 `Depends:` E12.6, W-S2, W-S3 · `Area:` `src/lib/live/`
-- [ ] WebSocket client with reconnect backoff (1 s → 15 s), `hello` / `snapshot` / `delta` / `resync` handling, epoch and seq checks
-- [ ] Columnar store per ADR-0007: typed arrays, slot map, per-row and per-column version signals, dictionary-decoded strings
-- [ ] Applying a 2.5k-change delta at 10k torrents ≤ 4 ms; a 50k snapshot decode + load ≤ 400 ms (reference laptop)
-- [ ] Sends `visible` (debounced 250 ms) and `focus`; sends `visibility` on `visibilitychange`
+- [x] WebSocket client with reconnect backoff (1 s → 15 s), `hello` / `snapshot` / `delta` / `resync` handling, epoch and seq checks
+- [x] Columnar store per ADR-0007: typed arrays, slot map, per-row and per-column version signals, dictionary-decoded strings
+- [x] Applying a 2.5k-change delta at 10k torrents ≤ 4 ms; a 50k snapshot decode + load ≤ 400 ms (reference laptop)
+- [x] Sends `visible` (debounced 250 ms) and `focus`; sends `visibility` on `visibilitychange`
 - Verify: Vitest with recorded frames from `fakelive`; benchmark in `pnpm bench`
+
+*`lib/live/store.ts` keeps typed columns, a slot map with reuse, the four dictionaries (honouring `dictBase`, and treating a base beyond the current length as a gap), upserted adds, and one version signal per row. It emits `reset`/`delta` events with changed-column masks for incremental sorting, plus a `rowsVersion` signal. `lib/live/connection.ts` reconnects with backoff from 1 s to 15 s (reset by `hello`), checks the session before each retry and reports sign-out, and treats a gap or malformed frame as a reason to reconnect. It resends `sub`, focus and visible ids after reconnecting, debounces `visible` (250 ms), sends `visibility`, keeps the last 3,600 history points, and only accepts `detail` for the current focus. The fixture is 200 torrents recorded from `fakelive`. `pnpm bench` measured in Node on the development machine (not yet a browser): 1.0 ms for a 2,500-change delta at 10k, 25 ms for a 10k snapshot and 161 ms for a 50k snapshot including JSON.parse.*
+
 
 **E17.2 — Virtualized table**
 `Depends:` E17.1, E16.6 · `Area:` `src/lib/table/virtualizer.ts`, `features/torrents/Table.tsx`
