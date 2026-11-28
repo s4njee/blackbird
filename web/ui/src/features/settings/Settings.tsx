@@ -5,6 +5,7 @@ import { Checkbox, Input, Select } from "../../components/Field";
 import { api, ApiError, session } from "../../lib/api";
 import { href } from "../../lib/links";
 import type { SettingKey, Settings, SettingsResult, SettingValue } from "../../lib/live/protocol";
+import { Queue } from "./sections/Queue";
 import { Interface } from "./sections/Interface";
 import { StatusBar } from "../statusbar/StatusBar";
 import { type SettingInput, validateSetting } from "./validation";
@@ -146,6 +147,7 @@ export function SettingsPage() {
                   }}
                 </For>
               </fieldset>
+              {section() === "Queue" && <Queue />}
               {saveError() && <p role="alert" class="settings-failure">{saveError()}</p>}
               {results().length > 0 && <ul class="settings-results" aria-label="Save results" aria-live="polite">
                 <For each={results()} keyed={(result) => result.key.id}>

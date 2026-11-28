@@ -50,3 +50,18 @@ test("bandwidth saves normal and alternative limits in catalogue order", async (
   await page.getByRole("button", { name: /speed limits/ }).click();
   await expect(page.getByRole("dialog", { name: "Speed limits" })).toContainText("Schedule · mon-fri 09:00-18:00");
 });
+
+test("queue limits persist and the lease state is visible", async ({ page }) => {
+  await signIn(page, "/settings/queue");
+  await expect(page.getByText("No client holds the queue lease.")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Download queue" }).check();
+  await page.getByRole("textbox", { name: "Max active downloads" }).fill("7");
+  await page.getByRole("textbox", { name: "Max active seeds" }).fill("4");
+  await page.getByRole("textbox", { name: "Don't count torrents slower than" }).fill("30");
+  await page.getByRole("textbox", { name: /for at least/ }).fill("3");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Save results" }).getByRole("listitem")).toHaveCount(5);
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "Download queue" })).toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Max active seeds" })).toHaveValue("4");
+});
