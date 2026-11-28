@@ -69,6 +69,7 @@ func downloadRequest(view string, fields ...rpc.DownloadField) rpc.RowRequest {
 }
 
 func (s *scheduler) pollFull(ctx context.Context) error {
+	defer s.tier("T2")()
 	rows, err := s.fetchFull(ctx)
 	if err == nil {
 		s.engine.applySlim(rows, Full)
@@ -86,6 +87,7 @@ func (s *scheduler) fetchFull(ctx context.Context) ([]SlimRow, error) {
 }
 
 func (s *scheduler) pollActive(ctx context.Context) error {
+	defer s.tier("T1")()
 	var rows []SlimRow
 	calls := []rpc.Call{rpc.ViewFilterAll(activeView), activeRequest.Call()}
 	sink := activeRequest.RowSink(func(cells []rpc.Cell) error {
@@ -106,6 +108,7 @@ func (s *scheduler) pollActive(ctx context.Context) error {
 }
 
 func (s *scheduler) pollStatic(ctx context.Context, all bool) error {
+	defer s.tier("T3")()
 	var needed map[string]struct{}
 	capacity := s.engine.count()
 	if !all {
@@ -182,6 +185,7 @@ func staticFilter(needed map[string]struct{}) string {
 }
 
 func (s *scheduler) pollSwarm(ctx context.Context) error {
+	defer s.tier("T4")()
 	rows := make([]SwarmRow, 0, s.engine.count())
 	err := s.readRows(ctx, swarmRequest, func(cells []rpc.Cell) error {
 		rows = append(rows, SwarmRow{Hash: rowHash(textAt(cells, 0)), Scrape: textAt(cells, 1)})
@@ -210,6 +214,7 @@ func downloadCalls(hash string, fields []rpc.DownloadField) []rpc.Call {
 }
 
 func (s *scheduler) pollVisible(ctx context.Context, hashes []string) error {
+	defer s.tier("T0")()
 	if len(hashes) == 0 {
 		return nil
 	}
@@ -270,6 +275,7 @@ func resultCell(value any) (rpc.Cell, bool) {
 }
 
 func (s *scheduler) pollGlobal(ctx context.Context) error {
+	defer s.tier("Global")()
 	results, err := s.batch(ctx, globalCalls, nil)
 	if err != nil {
 		return err
@@ -305,6 +311,7 @@ func (s *scheduler) pollGlobal(ctx context.Context) error {
 }
 
 func (s *scheduler) pollDetail(ctx context.Context, focus Focus) error {
+	defer s.tier("Detail")()
 	detail := Detail{Focus: focus}
 	if focus.Tab == General {
 		announces, err := rpc.TrackerMulticall(focus.Hash, rpc.TrackerActivityTimeNext)

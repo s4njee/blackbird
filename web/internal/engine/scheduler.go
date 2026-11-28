@@ -129,6 +129,7 @@ type Engine struct {
 	queueConfig QueueConfig
 	queueLease  QueueLease
 	refresh     atomic.Bool
+	tiers       map[string]TierStat
 }
 
 // Refresh asks for a full inventory poll now, e.g. after adding torrents
@@ -504,6 +505,36 @@ func (s *scheduler) adapt(now time.Time) bool {
 		s.backoff--
 	}
 	return previous != s.backoff
+}
+
+// TierStat is the polling work one tier has done since the engine started.
+type TierStat struct {
+	Polls uint64
+	RPC   time.Duration // time spent waiting for rtorrent
+}
+
+// tier attributes the RPC time spent until the returned func runs.
+func (s *scheduler) tier(name string) func() {
+	start := s.busy
+	return func() {
+		elapsed := s.busy - start
+		s.engine.mu.Lock()
+		if s.engine.tiers == nil {
+			s.engine.tiers = map[string]TierStat{}
+		}
+		stat := s.engine.tiers[name]
+		stat.Polls++
+		stat.RPC += elapsed
+		s.engine.tiers[name] = stat
+		s.engine.mu.Unlock()
+	}
+}
+
+// TierStats copies the per-tier totals for /metrics.
+func (e *Engine) TierStats() map[string]TierStat {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return maps.Clone(e.tiers)
 }
 
 func (s *scheduler) addBusy(start time.Time) {

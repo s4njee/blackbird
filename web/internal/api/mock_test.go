@@ -40,7 +40,7 @@ func mockDaemon(t *testing.T, torrents int) string {
 		}
 	}
 	if binary == "" {
-		t.Skip("build the mock daemon with `cargo build -p rstorrent-testkit` or set RSTORRENT_TESTKIT")
+		binary = buildMock(t)
 	}
 	cmd := exec.Command(binary, "mock", "--torrents", fmt.Sprint(torrents), "--tcp", "127.0.0.1:0", "--unix", filepath.Join(t.TempDir(), "rpc.sock"))
 	out, err := cmd.StdoutPipe()
@@ -69,6 +69,29 @@ func mockDaemon(t *testing.T, torrents int) string {
 		t.Fatal("the mock daemon did not start")
 		return ""
 	}
+}
+
+var buildOnce struct {
+	sync.Once
+	path string
+	err  error
+}
+
+// buildMock builds the mock with cargo once per test binary, as the rpc
+// package's tests do.
+func buildMock(t *testing.T) string {
+	t.Helper()
+	buildOnce.Do(func() {
+		root, _ := filepath.Abs("../../..")
+		build := exec.Command("cargo", "build", "--locked", "--bin", "rstorrent-testkit")
+		build.Dir, build.Stderr = root, os.Stderr
+		buildOnce.err = build.Run()
+		buildOnce.path = filepath.Join(root, "target", "debug", "rstorrent-testkit")
+	})
+	if buildOnce.err != nil {
+		t.Fatalf("build the Rust mock daemon or set RSTORRENT_TESTKIT: %v", buildOnce.err)
+	}
+	return buildOnce.path
 }
 
 // logBuffer collects server logs for assertions.

@@ -245,6 +245,7 @@ func (s *Store) undoCommand(hash string, previous optimisticRow) IDMask {
 }
 
 func (s *scheduler) execute(ctx context.Context, request queuedCommand) error {
+	defer s.tier("Command")()
 	e := s.engine
 	results := make([]CommandResult, len(request.Hashes))
 	saved := make(map[int]optimisticRow)

@@ -60,6 +60,7 @@ type Server struct {
 	moveMu   sync.Mutex
 	state    *stateStore
 	prefs    *prefsStore
+	observer observer
 	handler  http.Handler
 }
 
@@ -114,6 +115,8 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 		w.Header().Set("Cache-Control", "no-store")
 		io.WriteString(w, "ok\n")
 	})
+	mux.HandleFunc("GET /readyz", s.ready)
+	mux.HandleFunc("GET /metrics", s.metrics)
 	s.auth.Routes(mux)
 	ui.Register(mux, cfg.BasePath)
 	s.handler = securityHeaders(mount(cfg.BasePath, mux))
@@ -138,7 +141,10 @@ func (s *Server) connectDaemon() error {
 	d.engine = engine.New(transport, protocol, engine.Config{
 		Intervals: s.cfg.Polling.Intervals(), Logger: s.log,
 		// The hub exists before Run starts the engine.
-		OnUpdate: func(update engine.Update) { s.hub.Handle(update) },
+		OnUpdate: func(update engine.Update) {
+			s.observer.observe(update)
+			s.hub.Handle(update)
+		},
 	})
 	s.daemon, s.source = d, d.engine
 	return nil

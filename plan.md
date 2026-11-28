@@ -310,7 +310,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M10 v2 foundations** | all | Scaffolds, shared spec and tokens, protocol v0, spikes | E12 | `make -C web build` produces one binary serving the Solid shell; ADR-0006…0009 written | done (2026-11-24) |
 | **M11 Go RPC client** | W-back | Talk to rtorrent from Go, fast | E13 | `rstorrent-web rpc list` prints 10k torrents in < 1 s (JSON) | done (2026-11-24) |
 | **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | done (2026-11-24) |
-| **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | not started |
+| **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | done (2026-11-28) |
 | **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | not started |
 | **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | not started |
 | **M16 Web detail panel** | W-front | Files, Peers, Trackers, Transfer, Pieces | E20 | All five tabs live for the focused torrent | not started |
@@ -582,6 +582,8 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E15: Server API, live protocol and auth (`web/internal/api`, `hub`, `auth`)
 
+**Status: done (2026-11-28).** Every REST endpoint and the live protocol run against the real engine, tested with the Rust mock. Left for later milestones: queue enforcement waits for the lease (E26.3), and the session, settings and stats UIs are E21 and E22. Protocol additions: `dictBase`, nullable `hello.daemon`, `queueMove`, `topOfQueue`, `mergeTrackers`, move `moveData`/`recheck`, `SettingsResult`, richer stats and preferences, and the auth DTOs.
+
 **E15.1 — HTTP server and config**
 `Depends:` E12.3 · `Area:` `internal/api/server.go`, `internal/config/`
 - [x] `config.toml`: `listen`, `base_path` (for `/rtorrent/` behind a proxy), `tls.cert`/`tls.key`, `[daemon] url`, auth settings, `download_roots`, `[[volumes]]`, `fetch.allow_private`, polling overrides. `config check` validates and explains errors
@@ -671,11 +673,14 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *Settings use rtorrent's own key names, plus `rstorrent.*` for server settings: alt limits (enabled, down, up, schedule) and the queue. Encryption presets match the desktop. `protocol.encryption` and `dht.mode` have no getter, so the server remembers the last value it set (null until then). The server enforces alt limits: turning them on saves the normal limits, turning them off restores them exactly, and while they're on, the limit keys edit the saved normal values. The schedule switches only at the start and end of its window, so a manual toggle holds until the next edge, and the limits are reapplied if rtorrent restarts. That state lives in a new `state_file` (0600). PATCH returns a new `SettingsResult` with per-key failures. Stats volumes gained `name` and nullable sizes, plus session totals and a null `uptime` (W-S5). Preferences gained filters, detail tab and sidebar width, and PUT replaces them. Queue settings reach `Engine.SetQueue`, but enforcement still waits for the lease (E26.3). Tests run against the mock, including alt limits across a simulated day and a server restart.*
 
 
-**E15.9 — Observability** — in progress (story/E15.9-metrics)
+**E15.9 — Observability**
 `Depends:` E15.3 · `Area:` `internal/api/metrics.go`
-- [ ] `/metrics` (Prometheus text): RPC latency per tier, RPC busy %, torrents, browsers, frames and bytes sent, dropped deltas, reconnects. Loopback-only unless authenticated
-- [ ] `/healthz` (process) and `/readyz` (daemon connected)
+- [x] `/metrics` (Prometheus text): RPC latency per tier, RPC busy %, torrents, browsers, frames and bytes sent, dropped deltas, reconnects. Loopback-only unless authenticated
+- [x] `/healthz` (process) and `/readyz` (daemon connected)
 - Verify: `curl -s localhost:8080/metrics | grep rstorrent_`
+
+*The engine now times each poll by tier (`Engine.TierStats`, RPC seconds and poll counts), which `/metrics` reports alongside the busy ratio, intervals, back-off, connection state, reconnects, live hub counters, Go heap and process CPU/RSS. Metric families are contiguous. Loopback scrapes need no sign-in, except requests carrying `X-Forwarded-For` or `Forwarded`, so a local reverse proxy can't expose metrics. The M13 exit demo on the built binary had 10,000 mock torrents and 20 browsers for 45 s: `/readyz` 200, RPC busy 5% just after the initial sync, 12.3 KiB/s per browser, server CPU 1.0%, peak RSS 123 MiB, no gaps, resyncs, dropped deltas or errors.*
+
 
 ---
 

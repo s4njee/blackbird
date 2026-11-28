@@ -206,6 +206,7 @@ func (q *queueRunner) decide(entries []queueEntry, config QueueConfig, now time.
 }
 
 func (s *scheduler) runQueue(ctx context.Context, now time.Time) error {
+	defer s.tier("Queue")()
 	state := s.engine.QueueState()
 	if state != s.queue.state {
 		s.queue.state = state

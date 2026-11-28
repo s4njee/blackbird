@@ -66,6 +66,7 @@ func reorder(order []string, selected map[string]bool, command Command) []string
 // executeQueueMove runs on the polling loop. Explicit reorders are user
 // actions, so they don't need the queue lease that enforcement does.
 func (s *scheduler) executeQueueMove(ctx context.Context, request queuedCommand) error {
+	defer s.tier("Command")()
 	e := s.engine
 	results := make([]CommandResult, len(request.Hashes))
 	entries, _, _ := e.queueEntries()

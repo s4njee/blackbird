@@ -111,6 +111,10 @@ RSTORRENT_LOADGEN_PASSWORD=... go run ./cmd/loadgen --url http://127.0.0.1:8080 
 
 It prints per-browser wire traffic, frames per second by type, sequence gaps, and the server's CPU and peak resident memory.
 
+## Health and metrics
+
+`/healthz` answers `ok` while the process runs. `/readyz` answers `ready` while rtorrent is connected, and 503 with the reason otherwise. `/metrics` is in Prometheus text format: torrents, RPC busy time and ratio, polling intervals and back-off, RPC time and polls per tier, connection state and reconnects, live browsers, frames, bytes, dropped deltas and snapshots, and process CPU and memory. It answers scrapers on this machine without signing in; requests relayed by a proxy or from other machines must be signed in.
+
 ## Go engine integration tests
 
 Load 10,000 synthetic torrents using the [Docker fixture instructions](../README.md#real-rtorrent-015-in-docker), then run this command from `web`.
