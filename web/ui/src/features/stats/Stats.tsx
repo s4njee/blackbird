@@ -6,6 +6,7 @@ import type { Stats } from "../../lib/live/protocol";
 import { bit } from "../../lib/live/store";
 import { countFacets } from "../../lib/table/facets";
 import { StatusBar } from "../statusbar/StatusBar";
+import { Throughput } from "./Throughput";
 import { statCards } from "./model";
 import "./stats.css";
 
@@ -53,6 +54,7 @@ export function StatsPage() {
               </div>}
             </For>
           </dl>
+          <Throughput points={live.history()} />
           {problem() && <p class="stats-problem" role="alert">{problem()} <Button onClick={load}>Retry</Button></p>}
         </div>
       </div>

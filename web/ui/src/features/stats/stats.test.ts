@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { GlobalData, Stats } from "../../lib/live/protocol";
 import { statCards } from "./model";
+import { geometry } from "../detail/transfer/chart";
+import { throughputWindow } from "./Throughput";
 
 describe("statistics", () => {
   it("shows the unfiltered totals, live ratio, and free space from known volumes", () => {
@@ -14,5 +16,20 @@ describe("statistics", () => {
       ["50", "26 stopped · 1 errored"], ["2.00 KiB", "of 8.00 KiB across 1 volume"],
     ]);
     expect(statCards(null, { all: 0, downloading: 0, seeding: 0, stopped: 0, errored: 0 }, undefined)[4].value).toBe("—");
+  });
+});
+
+describe("throughput geometry", () => {
+  it("retains one hour, fills elapsed seconds and marks the true peak", () => {
+    const data = throughputWindow([{ ts: 1, down: 999, up: 999 }, { ts: 3, down: 15, up: 2 }, { ts: 3602, down: 5, up: 40 }])!;
+    expect(data.start).toBe(3);
+    expect(data.down.length).toBe(3600);
+    expect(data.down[0]).toBe(15);
+    expect(data.down[1]).toBe(0);
+    expect(data.up[3599]).toBe(40);
+    const shape = geometry(data.down, data.up, 1180, 220);
+    expect(shape.grid).toEqual([55, 110, 165]);
+    expect(shape.peak).toMatchObject({ x: 1180, value: 40, series: "up" });
+    expect(shape.downArea).toMatch(/L1180 220L0 220Z$/);
   });
 });
