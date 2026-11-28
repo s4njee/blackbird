@@ -747,7 +747,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E17: Torrent table
 
-**E17.1 — Live store**
+**E17.1 — Live store** — in progress (story/E17.1-live-store)
 `Depends:` E12.6, W-S2, W-S3 · `Area:` `src/lib/live/`
 - [ ] WebSocket client with reconnect backoff (1 s → 15 s), `hello` / `snapshot` / `delta` / `resync` handling, epoch and seq checks
 - [ ] Columnar store per ADR-0007: typed arrays, slot map, per-row and per-column version signals, dictionary-decoded strings
