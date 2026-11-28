@@ -671,7 +671,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *Settings use rtorrent's own key names, plus `rstorrent.*` for server settings: alt limits (enabled, down, up, schedule) and the queue. Encryption presets match the desktop. `protocol.encryption` and `dht.mode` have no getter, so the server remembers the last value it set (null until then). The server enforces alt limits: turning them on saves the normal limits, turning them off restores them exactly, and while they're on, the limit keys edit the saved normal values. The schedule switches only at the start and end of its window, so a manual toggle holds until the next edge, and the limits are reapplied if rtorrent restarts. That state lives in a new `state_file` (0600). PATCH returns a new `SettingsResult` with per-key failures. Stats volumes gained `name` and nullable sizes, plus session totals and a null `uptime` (W-S5). Preferences gained filters, detail tab and sidebar width, and PUT replaces them. Queue settings reach `Engine.SetQueue`, but enforcement still waits for the lease (E26.3). Tests run against the mock, including alt limits across a simulated day and a server restart.*
 
 
-**E15.9 — Observability**
+**E15.9 — Observability** — in progress (story/E15.9-metrics)
 `Depends:` E15.3 · `Area:` `internal/api/metrics.go`
 - [ ] `/metrics` (Prometheus text): RPC latency per tier, RPC busy %, torrents, browsers, frames and bytes sent, dropped deltas, reconnects. Loopback-only unless authenticated
 - [ ] `/healthz` (process) and `/readyz` (daemon connected)
