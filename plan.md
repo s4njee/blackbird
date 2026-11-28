@@ -591,7 +591,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Config adds `base_path`, `trusted_proxies`, `[tls]`, `[auth]` (users file, session lengths, trusted header), `download_roots`, `[[volumes]]`, `[fetch]` and `[polling]`, each validated with the key named in the error. `config check` prints warnings, and `RSTORRENT_WEB_BASE_PATH` overrides `base_path`. The server code moved to `internal/api`. Every response carries the headers, errors included, and HTTPS adds HSTS. The CSP also forbids inline style, so Solid markup must use classes. The Chromium smoke found no CSP violations in the built console. Below a base path, `index.html` gets prefixed asset URLs and a `rstorrent-base` meta tag for E16.8. The warning covers non-loopback without TLS or `trusted_proxies`. Until E15.2 adds sign-in, `serve` and `config check` refuse non-loopback addresses (§4.6 allows no-auth only on loopback), so the warning can't yet appear at start. `config check` shows it, and tests cover the logic. Go vet, staticcheck 0.8.2, govulncheck, race tests, the `ui_dist` tests and the Playwright smoke pass.*
 
-**E15.2 — Authentication and sessions → ADR-0010**
+**E15.2 — Authentication and sessions → ADR-0010** — in progress (story/E15.2-auth)
 `Depends:` E15.1 · `Area:` `internal/auth/`, `web/ui/src/app/login/`
 *As an operator exposing the console on my network, I want a login, so that nobody else can control my daemon.*
 - [ ] Users stored in `$XDG_DATA_HOME/rstorrent-web/users.toml` with argon2id hashes. `rstorrent-web user add|passwd|remove`. With no users, the first `serve` prints a one-time setup URL to the log
