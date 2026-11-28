@@ -640,7 +640,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *New packages: `torrentfile` (bencode with exact info-dict bytes for hashing, path-traversal checks, magnet parsing, fast-resume data like the desktop's `with_fast_resume`) and `fetch` (SSRF guard). The guard checks the address actually dialed after DNS and every redirect, blocks private, loopback, link-local, CGNAT, multicast and reserved ranges, ignores proxy variables, and refuses URLs with credentials. Skip-hash-check only works when the destination is inside `download_roots` and every file is already there with the right size. `topOfQueue` and `mergeTrackers` are new `AddOptions`; `sequential` is refused (W-S5). An item already in rtorrent reports "already added" rather than "the same torrent as" another item in the request. `Engine.Refresh` polls at once after an add, so new rows appear in about a second. Adds use the CSRF check but not Idempotency-Key, since multipart bodies exceed its 1 MiB buffer. The parser ran 13.5 M fuzz executions without a crash and CI fuzzes it for 60 s.*
 
 
-**E15.6 — Remove and move with guarded file operations**
+**E15.6 — Remove and move with guarded file operations** — in progress (story/E15.6-files)
 `Depends:` E15.4 · `Area:` `internal/api/remove.go`, `internal/fsops/`
 - [ ] Remove: `d.erase`. With data: the server deletes files itself, only when every path is inside `download_roots`, isn't a root or home directory, and isn't shared with another torrent. Optional `trash_dir` instead of deleting
 - [ ] Move: stop → move files (rename, or copy + verify + delete across filesystems) → `d.directory.set` → optional recheck → restore prior state; progress and failures as `event`s; a failure restores the original directory
