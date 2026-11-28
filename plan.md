@@ -1096,7 +1096,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Vitest checked the 3,600-second window and peak geometry. Chromium rendered the hour-long fixture, verified pointer and keyboard readouts, and passed the chart screenshot and axe checks.*
 
-**E22.3 — Volumes and space by label**
+**E22.3 — Volumes and space by label — in progress (codex/story/E22.3-storage-stats)**
 `Depends:` E22.1 · `Area:` `features/stats/`
 - [ ] Volumes: path, `used / total · free`, 8px bar colored by pressure (accent < 75%, warn ≥ 75%, error ≥ 90%)
 - [ ] Space by label: color square, name, bar scaled to the largest label, size

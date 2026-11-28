@@ -1,4 +1,5 @@
-import type { GlobalData, Stats, Volume } from "../../lib/live/protocol";
+import { pressure } from "../../lib/disk";
+import type { GlobalData, LabelUsage, Stats, Volume } from "../../lib/live/protocol";
 import { bytes, count, rate, ratio } from "../../lib/table/format";
 
 export type TorrentTotals = { all: number; downloading: number; seeding: number; stopped: number; errored: number };
@@ -22,4 +23,18 @@ type KnownVolume = Volume & { total: number; free: number };
 
 export function knownVolume(volume: Volume): volume is KnownVolume {
   return volume.total !== null && volume.total > 0 && volume.free !== null;
+}
+
+export function volumeUsage(volume: Volume) {
+  if (!knownVolume(volume)) return null;
+  const free = Math.max(0, Math.min(volume.free, volume.total));
+  const used = volume.total - free;
+  const fraction = used / volume.total;
+  return { used, total: volume.total, free, fraction, tone: pressure(fraction) };
+}
+
+export function labelUsage(labels: readonly LabelUsage[]) {
+  const sorted = [...labels].sort((a, b) => b.bytes - a.bytes || a.label.localeCompare(b.label));
+  const largest = sorted[0]?.bytes ?? 0;
+  return sorted.map((label) => ({ ...label, fraction: largest ? label.bytes / largest : 0 }));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GlobalData, Stats } from "../../lib/live/protocol";
-import { statCards } from "./model";
+import { labelUsage, statCards, volumeUsage } from "./model";
 import { geometry } from "../detail/transfer/chart";
 import { throughputWindow } from "./Throughput";
 
@@ -32,4 +32,16 @@ describe("throughput geometry", () => {
     expect(shape.peak).toMatchObject({ x: 1180, value: 40, series: "up" });
     expect(shape.downArea).toMatch(/L1180 220L0 220Z$/);
   });
+});
+
+it("marks volume thresholds and scales labels by the largest allocation", () => {
+  const used = (free: number | null) => volumeUsage({ path: "/data", total: 1000, free, name: "data" });
+  expect(used(251)?.tone).toBe("ok");
+  expect(used(250)?.tone).toBe("warn");
+  expect(used(100)?.tone).toBe("error");
+  expect(used(null)).toBeNull();
+  expect(labelUsage([{ label: "small", bytes: 10 }, { label: "large", bytes: 40 }, { label: "", bytes: 0 }])).toEqual([
+    { label: "large", bytes: 40, fraction: 1 }, { label: "small", bytes: 10, fraction: 0.25 }, { label: "", bytes: 0, fraction: 0 },
+  ]);
+  expect(labelUsage([{ label: "", bytes: 0 }])[0].fraction).toBe(0);
 });

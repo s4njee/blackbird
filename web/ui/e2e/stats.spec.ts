@@ -39,3 +39,18 @@ test("statistics display one hour of throughput with an accessible readout", asy
   await expect(page.locator(".stats-throughput")).toHaveScreenshot("throughput.png", { maxDiffPixelRatio: 0.01 });
   expect(await serious(page, ".stats-dashboard")).toEqual([]);
 });
+
+test("volumes report pressure and label bars use the largest label as their scale", async ({ page }) => {
+  await page.route("**/api/v1/stats", (route) => route.fulfill({ json: {
+    volumes: [{ path: "/data", total: 1000, free: 150, name: "data" }, { path: "/archive", total: 1000, free: null, name: "archive" }],
+    labels: [{ label: "archive", bytes: 2048 }, { label: "iso", bytes: 1024 }], downloaded: 0, uploaded: 0, uptime: null,
+  } }));
+  await signIn(page, "/stats");
+  const data = page.getByRole("meter", { name: "/data used" });
+  await expect(data).toHaveAttribute("aria-valuenow", "85");
+  await expect(data.locator(".stats-fill")).toHaveClass(/stats-fill-warn/);
+  await expect(page.getByText("Usage unavailable")).toBeVisible();
+  await expect(page.getByRole("meter", { name: "archive relative to largest label" })).toHaveAttribute("aria-valuenow", "100");
+  await expect(page.getByRole("meter", { name: "iso relative to largest label" })).toHaveAttribute("aria-valuenow", "50");
+  expect(await serious(page, ".stats-storage")).toEqual([]);
+});
