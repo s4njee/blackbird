@@ -37,10 +37,10 @@ func TestDTOsMatchSchema(t *testing.T) {
 	total, free, width, tab := uint64(100), uint64(80), uint32(196), "peers"
 	point := HistoryPoint{TS: 1795500000, Down: 512, Up: 16}
 	files := []File{{Path: "file.iso", Size: 4096, Done: 512, Priority: "normal"}}
-	peers := []Peer{{Address: "192.0.2.12", Port: 51413, Have: 0.5, Client: "rTorrent"}}
+	peers := []Peer{{ID: "a1b2", Address: "192.0.2.12", Port: 51413, Have: 0.5, Client: "rTorrent"}}
 	trackers := []Tracker{{URL: "https://tracker.invalid/announce", Enabled: true}}
-	transfer := Transfer{Size: 4096, Done: 512, ETA: &zero}
-	pieces := Pieces{Count: 2, Have: "80", Availability: "0100"}
+	transfer := Transfer{Size: 4096, Done: 512, ETA: &zero, PieceSize: 16384, Pieces: 1, History: []HistoryPoint{{TS: 1, Down: 2, Up: 3}}}
+	pieces := Pieces{Count: 2, Size: 16384, Have: "80", Availability: "0100"}
 	cases := []struct {
 		schema string
 		value  any
@@ -87,6 +87,7 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"Pieces", pieces},
 		{"Magnet", Magnet{URI: "magnet:?xt=urn:btih:" + hash}},
 		{"TrackerMutation", TrackerMutation{Action: "enable", Index: &zero}},
+		{"PeerAction", PeerAction{Action: "ban", IDs: []string{"a1b2"}}},
 		{"TrackerMutation", TrackerMutation{Action: "add", URL: "https://tracker.invalid/announce", Group: &zero}},
 		{"Settings", Settings{Values: map[string]any{"protocol.pex": true, "throttle.global_down.rate": 0}}},
 		{"RCSnippet", RCSnippet{Text: "protocol.pex.set = yes\n"}},

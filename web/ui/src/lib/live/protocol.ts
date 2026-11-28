@@ -209,6 +209,7 @@ export interface File {
   priority: "skip" | "normal" | "high";
 }
 export interface Peer {
+  id: string;
   address: string;
   port: number;
   client: string;
@@ -236,9 +237,23 @@ export interface Transfer {
   eta: number | null;
   directory: string;
   private: boolean;
+  pieceSize: number;
+  pieces: number;
+  wasted: number;
+  peersConnected: number;
+  peersMax: number;
+  seeds: number;
+  peers: number;
+  added: number;
+  started: number;
+  /**
+   * @maxItems 300
+   */
+  history: HistoryPoint[];
 }
 export interface Pieces {
   count: number;
+  size: number;
   have: string;
   availability: string;
 }
@@ -466,6 +481,14 @@ export interface SettingsResult {
     [k: string]: SettingValue;
   };
   failed: SettingFailure[];
+}
+export interface PeerAction {
+  action: "disconnect" | "ban";
+  /**
+   * @minItems 1
+   * @maxItems 1000
+   */
+  ids: [string, ...string[]];
 }
 
 export type LiveFrame = ServerFrame | ClientFrame;

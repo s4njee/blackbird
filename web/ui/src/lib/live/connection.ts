@@ -35,6 +35,8 @@ export class Live {
   readonly global: Accessor<GlobalData | null>;
   readonly history: Accessor<HistoryPoint[]>;
   readonly detail: Accessor<DetailFrame | null>;
+  private detailCache = new Map<DetailTab, DetailFrame>();
+  private cachedHash: string | null = null;
   readonly server: Accessor<ServerState>;
   /** When the next reconnection attempt starts (ms since the epoch). */
   readonly retryAt: Accessor<number>;
@@ -93,7 +95,12 @@ export class Live {
   /** Which torrent and tab the detail panel shows. */
   focus(hash: string | null, tab: DetailTab) {
     this.focusFrame = { t: "focus", hash, tab };
-    if (this.detail()?.hash !== hash) this.setDetail(null);
+    // The last frame of each tab for this torrent shows at once; the poll refreshes it.
+    if (hash !== this.cachedHash) {
+      this.detailCache.clear();
+      this.cachedHash = hash;
+    }
+    this.setDetail(this.detailCache.get(tab) ?? null);
     this.send(this.focusFrame);
   }
 
@@ -189,8 +196,9 @@ export class Live {
         this.setHistory([...this.historyPoints]);
         break;
       case "detail":
-        if (this.focusFrame.t === "focus" && frame.hash === this.focusFrame.hash && frame.tab === this.focusFrame.tab) {
-          this.setDetail(frame);
+        if (this.focusFrame.t === "focus" && frame.hash === this.focusFrame.hash) {
+          this.detailCache.set(frame.tab, frame);
+          if (frame.tab === this.focusFrame.tab) this.setDetail(frame);
         }
         break;
       case "event":

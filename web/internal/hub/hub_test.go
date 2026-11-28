@@ -599,7 +599,7 @@ func TestFocusAndDetail(t *testing.T) {
 		{Value: "C0"}, {Value: "0102"}, {Value: int64(2)}, {Value: int64(1)}, {Value: int64(0)}, {Value: int64(50)}, {Value: int64(3)}, {Value: int64(0)},
 	}}
 	h.Handle(engine.Update{Detail: &general})
-	if pieces := focused.until("detail"); !strings.Contains(string(pieces), `"data":{"count":2,"have":"c0","availability":"0102"}`) {
+	if pieces := focused.until("detail"); !strings.Contains(string(pieces), `"data":{"count":2,"size":1048576,"have":"c0","availability":"0102"}`) {
 		t.Fatalf("pieces %s", pieces)
 	}
 

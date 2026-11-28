@@ -356,6 +356,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "id": {
+          "type": "string"
+        },
         "address": {
           "type": "string"
         },
@@ -385,6 +388,7 @@
         }
       },
       "required": [
+        "id",
         "address",
         "port",
         "client",
@@ -509,6 +513,53 @@
         },
         "private": {
           "type": "boolean"
+        },
+        "pieceSize": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "pieces": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "wasted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "peersConnected": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "peersMax": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "seeds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "peers": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "added": {
+          "type": "integer"
+        },
+        "started": {
+          "type": "integer"
+        },
+        "history": {
+          "type": "array",
+          "maxItems": 300,
+          "items": {
+            "$ref": "#/definitions/HistoryPoint"
+          }
         }
       },
       "required": [
@@ -521,7 +572,17 @@
         "ratio",
         "eta",
         "directory",
-        "private"
+        "private",
+        "pieceSize",
+        "pieces",
+        "wasted",
+        "peersConnected",
+        "peersMax",
+        "seeds",
+        "peers",
+        "added",
+        "started",
+        "history"
       ]
     },
     "Pieces": {
@@ -529,6 +590,11 @@
       "additionalProperties": false,
       "properties": {
         "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "size": {
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295
@@ -542,6 +608,7 @@
       },
       "required": [
         "count",
+        "size",
         "have",
         "availability"
       ]
@@ -1977,6 +2044,32 @@
       "required": [
         "values",
         "failed"
+      ]
+    },
+    "PeerAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "disconnect",
+            "ban"
+          ]
+        },
+        "ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "required": [
+        "action",
+        "ids"
       ]
     }
   }

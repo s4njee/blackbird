@@ -1,0 +1,190 @@
+import { createEffect, createMemo, createSignal, For } from "solid-js";
+import { aria } from "../../../components/aria";
+import { Menu, type MenuItem } from "../../../components/Menu";
+import { ProgressBar } from "../../../components/Progress";
+import { toast } from "../../../components/Toast";
+import { api, ApiError } from "../../../lib/api";
+import { actionsAvailable } from "../../../lib/actions";
+import type { File } from "../../../lib/live/protocol";
+import { bytes } from "../../../lib/table/format";
+import { createWindow } from "../common";
+import { buildTree, flatten, type FileNode, type Priority } from "./tree";
+
+const rowHeight = 26;
+type Level = File["priority"];
+const levels: { id: Level; label: string; key: string }[] = [
+  { id: "high", label: "High", key: "H" },
+  { id: "normal", label: "Normal", key: "N" },
+  { id: "skip", label: "Skip", key: "S" },
+];
+const chipText: Record<Priority, string> = { high: "High", normal: "Normal", skip: "Skip", mixed: "Mixed" };
+
+/** Files tab (E20.2): the torrent's files as a tree, with priorities. */
+export function FilesTab(props: { hash: string; files: readonly File[] }) {
+  const [collapsed, setCollapsed] = createSignal<Set<string>>(new Set(), { ownedWrite: true });
+  const [selected, setSelected] = createSignal<Set<string>>(new Set(), { ownedWrite: true });
+  const [cursor, setCursor] = createSignal<string | null>(null, { ownedWrite: true });
+  const [menu, setMenu] = createSignal<{ x: number; y: number } | null>(null, { ownedWrite: true });
+  // Priorities set here show until a poll confirms them, or for 5 s.
+  const [pending, setPending] = createSignal<Map<number, { priority: Level; at: number }>>(new Map(), { ownedWrite: true });
+  createEffect(
+    () => props.files,
+    (list) => {
+      if (!pending().size) return;
+      const now = Date.now();
+      const next = new Map([...pending()].filter(([i, p]) => list[i]?.priority !== p.priority && now - p.at < 5000));
+      if (next.size !== pending().size) setPending(next);
+    },
+  );
+  const files = createMemo(() => {
+    const overrides = pending();
+    const list = props.files;
+    return overrides.size ? list.map((f, i) => (overrides.has(i) ? { ...f, priority: overrides.get(i)!.priority } : f)) : list;
+  });
+  const tree = createMemo(() => buildTree(files()));
+  const rows = createMemo(() => flatten(tree(), collapsed()));
+  const win = createWindow(rowHeight, () => rows().length);
+  const visible = createMemo(() => {
+    const { first, last } = win.range();
+    return rows().slice(first, last).map((node, i) => ({ node, index: first + i }));
+  });
+
+  const targets = (): FileNode[] => {
+    const keys = selected();
+    const chosen = rows().filter((n) => keys.has(n.key));
+    return chosen.length ? chosen : rows().filter((n) => n.key === cursor());
+  };
+
+  const setPriority = async (priority: Level, nodes = targets()) => {
+    const indexes = [...new Set(nodes.flatMap((n) => n.files))].sort((a, b) => a - b);
+    if (!indexes.length || !actionsAvailable()) return;
+    setPending((current) => {
+      const next = new Map(current);
+      for (const i of indexes) next.set(i, { priority, at: Date.now() });
+      return next;
+    });
+    try {
+      await api(`torrents/${props.hash}/files/priority`, { method: "POST", body: { indexes, priority } });
+    } catch (error) {
+      setPending(new Map());
+      toast("error", error instanceof ApiError ? error.message : "The server can't be reached.");
+    }
+  };
+
+  const toggle = (node: FileNode, open?: boolean) => {
+    if (!node.children.length) return;
+    setCollapsed((current) => {
+      const next = new Set(current);
+      const isOpen = !next.has(node.key);
+      if ((open ?? !isOpen) === isOpen) return current;
+      if (isOpen) next.add(node.key);
+      else next.delete(node.key);
+      return next;
+    });
+  };
+
+  const click = (node: FileNode, event: MouseEvent) => {
+    const keys = new Set(event.ctrlKey || event.metaKey ? selected() : []);
+    if (event.shiftKey && cursor()) {
+      const list = rows();
+      const a = list.findIndex((n) => n.key === cursor());
+      const b = list.findIndex((n) => n.key === node.key);
+      for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (i >= 0) keys.add(list[i].key);
+    } else if (keys.has(node.key)) keys.delete(node.key);
+    else keys.add(node.key);
+    setSelected(keys);
+    if (!event.shiftKey) setCursor(node.key);
+  };
+
+  const keydown = (event: KeyboardEvent) => {
+    const list = rows();
+    if (!list.length) return;
+    const at = Math.max(0, list.findIndex((n) => n.key === cursor()));
+    const node = list[at];
+    const move = (to: number) => {
+      const next = list[Math.max(0, Math.min(list.length - 1, to))];
+      setCursor(next.key);
+      setSelected(new Set([next.key]));
+      win.reveal(list.indexOf(next));
+    };
+    const key = event.key.toLowerCase();
+    if (event.key === "ArrowDown") move(cursor() ? at + 1 : 0);
+    else if (event.key === "ArrowUp") move(at - 1);
+    else if (event.key === "Home") move(0);
+    else if (event.key === "End") move(list.length - 1);
+    else if (event.key === "ArrowRight") toggle(node, true);
+    else if (event.key === "ArrowLeft") toggle(node, false);
+    else if (event.key === "Enter") toggle(node);
+    else if (!event.ctrlKey && !event.metaKey && levels.some((l) => l.key.toLowerCase() === key)) void setPriority(levels.find((l) => l.key.toLowerCase() === key)!.id);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const menuItems = (): MenuItem[] => [
+    ...levels.map((l) => ({ id: l.id, label: `Priority: ${l.label}`, shortcut: l.key, disabled: !actionsAvailable(), onSelect: () => setPriority(l.id) })),
+  ];
+
+  return (
+    <div class="detail-table files-table" role="treegrid" aria-label="Files" aria-rowcount={rows().length + 1} aria-multiselectable="true" tabindex={0} ref={win.ref} onScroll={win.onScroll} onKeyDown={keydown}>
+      <div class="detail-head files-grid" role="row" aria-rowindex={1}>
+        <span role="columnheader">File</span>
+        <span role="columnheader" class="cell-right">Size</span>
+        <span role="columnheader">Progress</span>
+        <span role="columnheader" class="cell-right">Done</span>
+        <span role="columnheader">Priority</span>
+      </div>
+      <div class="detail-track" role="none" style={{ height: `${rows().length * rowHeight}px` }}>
+        <For each={visible()} keyed={false}>
+          {(item) => {
+            const node = () => item().node;
+            const fraction = () => (node().size > 0 ? node().done / node().size : 1);
+            const folder = () => node().children.length > 0;
+            const open = () => folder() && !collapsed().has(node().key);
+            return (
+              <div
+                class={["detail-row", "files-grid", { "row-selected": selected().has(node().key), "row-cursor": cursor() === node().key, "file-skip": node().priority === "skip" }]}
+                role="row"
+                aria-rowindex={item().index + 2}
+                aria-level={node().depth + 1}
+                aria-expanded={folder() ? aria(open()) : undefined}
+                aria-selected={aria(selected().has(node().key))}
+                style={{ transform: `translateY(${item().index * rowHeight}px)` }}
+                onClick={(e) => click(node(), e)}
+                onDblClick={() => toggle(node())}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  if (!selected().has(node().key)) {
+                    setSelected(new Set([node().key]));
+                    setCursor(node().key);
+                  }
+                  setMenu({ x: e.clientX, y: e.clientY });
+                }}
+              >
+                <span role="gridcell" class="file-name" style={{ "padding-left": `${node().depth * 14 + 8}px` }} title={node().key.replace(/\/$/, "")}>
+                  {folder() ? (
+                    <button type="button" class="file-glyph file-toggle" tabindex={-1} aria-label={open() ? "Collapse" : "Expand"} onClick={(e) => (e.stopPropagation(), toggle(node()))}>
+                      {open() ? "▾" : "▸"}
+                    </button>
+                  ) : (
+                    <span class="file-glyph" aria-hidden="true">·</span>
+                  )}
+                  <span class="file-label">{node().name}</span>
+                </span>
+                <span role="gridcell" class="cell-right">{bytes(node().size)}</span>
+                <span role="gridcell">
+                  <ProgressBar fraction={fraction()} size="detail" label={false} name={`${node().name} progress`} />
+                </span>
+                <span role="gridcell" class="cell-right">{`${(Math.floor(fraction() * 1000) / 10).toFixed(1)}%`}</span>
+                <span role="gridcell">
+                  <span class={["priority-chip", `priority-${node().priority}`]}>{chipText[node().priority]}</span>
+                </span>
+              </div>
+            );
+          }}
+        </For>
+      </div>
+      {menu() && <Menu label="File priority" x={menu()!.x} y={menu()!.y} items={menuItems()} onClose={() => setMenu(null)} />}
+    </div>
+  );
+}

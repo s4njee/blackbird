@@ -119,6 +119,7 @@ func Peers(rows [][]rpc.Cell) []protocol.Peer {
 		}
 		have := math.Min(1, math.Max(0, float64(integer(row, int(rpc.PeerCompletedPercent)))/100))
 		peers = append(peers, protocol.Peer{
+			ID:      text(row, int(rpc.PeerID)),
 			Address: text(row, int(rpc.PeerAddress)),
 			Port:    uint16(min(65535, unsigned(integer(row, int(rpc.PeerPort))))),
 			Client:  text(row, int(rpc.PeerClientVersion)),
@@ -198,36 +199,63 @@ func ETA(t engine.Torrent) *uint32 {
 	return &v
 }
 
-// Transfer summarises one torrent. rtorrent's per-torrent download total is
-// not polled, so downloaded is the completed byte count.
-func Transfer(t engine.Torrent) protocol.Transfer {
+// general reads one field from the General poll's results
+// (engine.GeneralFields order), or nil.
+func general(fields []rpc.Result, field rpc.DownloadField) any {
+	for i, f := range engine.GeneralFields() {
+		if f == field && i < len(fields) && fields[i].Fault == nil {
+			return fields[i].Value
+		}
+	}
+	return nil
+}
+
+func generalInt(fields []rpc.Result, field rpc.DownloadField) int64 {
+	n, _ := general(fields, field).(int64)
+	return n
+}
+
+func clamp32(n int64) uint32 { return uint32(min(math.MaxUint32, unsigned(n))) }
+
+// Transfer summarises one torrent from its row, the General poll's fields
+// (nil when not polled) and its rate history. rtorrent's per-torrent
+// download total is not polled, so downloaded is the completed byte count.
+func Transfer(t engine.Torrent, fields []rpc.Result, history []engine.RateSample) protocol.Transfer {
+	points := make([]protocol.HistoryPoint, 0, len(history))
+	for _, s := range history {
+		points = append(points, protocol.HistoryPoint{TS: uint64(max(0, s.AtUnixSeconds)), Down: s.DownRate, Up: s.UpRate})
+	}
+	connected := uint32(t.Peers) + uint32(t.Seeds)
+	if fields != nil {
+		connected = clamp32(generalInt(fields, rpc.DownloadPeersConnected))
+	}
+	started := t.StartedAt
+	if n := generalInt(fields, rpc.DownloadTimestampStarted); n > 0 {
+		started = n
+	}
 	return protocol.Transfer{
 		Size: t.Size, Done: t.Completed, Downloaded: t.Completed, Uploaded: t.UpTotal,
 		Down: t.DownRate, Up: t.UpRate, Ratio: Ratio(t), ETA: ETA(t),
 		Directory: t.Directory, Private: t.Flags.Has(engine.Private),
+		PieceSize: t.ChunkSize, Pieces: t.SizeChunks,
+		Wasted:         unsigned(generalInt(fields, rpc.DownloadSkipTotal)),
+		PeersConnected: connected, PeersMax: clamp32(generalInt(fields, rpc.DownloadPeersMax)),
+		Seeds: t.Seeds, Peers: t.Peers, Added: t.AddedAt, Started: max(0, started),
+		History: points,
 	}
 }
 
 // Pieces converts the General poll's results (engine.GeneralFields order):
 // an MSB-first bitfield and one hex byte of availability per piece.
-func Pieces(fields []rpc.Result) (protocol.Pieces, error) {
-	columns := engine.GeneralFields()
-	value := func(field rpc.DownloadField) any {
-		for i, f := range columns {
-			if f == field && i < len(fields) && fields[i].Fault == nil {
-				return fields[i].Value
-			}
-		}
-		return nil
-	}
-	count, _ := value(rpc.DownloadSizeChunks).(int64)
-	have, _ := value(rpc.DownloadBitfield).(string)
-	seen, _ := value(rpc.DownloadChunksSeen).(string)
+func Pieces(fields []rpc.Result, pieceSize uint32) (protocol.Pieces, error) {
+	count := generalInt(fields, rpc.DownloadSizeChunks)
+	have, _ := general(fields, rpc.DownloadBitfield).(string)
+	seen, _ := general(fields, rpc.DownloadChunksSeen).(string)
 	have, seen = strings.ToLower(have), strings.ToLower(seen)
 	if count < 0 || count > math.MaxUint32 {
 		return protocol.Pieces{}, fmt.Errorf("piece count %d out of range", count)
 	}
-	return protocol.Pieces{Count: uint32(count), Have: have, Availability: seen}, nil
+	return protocol.Pieces{Count: uint32(count), Size: pieceSize, Have: have, Availability: seen}, nil
 }
 
 // Magnet builds a magnet link from a torrent's hash, name and trackers.

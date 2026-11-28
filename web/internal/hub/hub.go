@@ -389,9 +389,9 @@ func (h *Hub) sendDetailLocked(d engine.Detail, only *client) {
 		case detail.TrackersTab:
 			payload = detail.Trackers(d.Rows, h.global, torrent.Flags.Has(engine.Private))
 		case detail.TransferTab:
-			payload = detail.Transfer(torrent)
+			payload = detail.Transfer(torrent, d.Fields, h.src.RateHistory(torrent.Hash))
 		case detail.PiecesTab:
-			pieces, err := detail.Pieces(d.Fields)
+			pieces, err := detail.Pieces(d.Fields, torrent.ChunkSize)
 			if err != nil {
 				return nil
 			}

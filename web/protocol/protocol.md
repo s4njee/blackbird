@@ -47,12 +47,13 @@ Use JSON unless otherwise specified. In production the session cookie identifies
 | POST `/torrents/remove` | `RemoveRequest`, e.g. `{"hashes":["0000000000000000000000000000000000000007"],"withData":false}` | `BatchResult` |
 | POST `/torrents/move` | `MoveRequest`, e.g. `{"selector":{"filter":{"label":"iso"},"except":[]},"directory":"/mnt/data/iso"}` | `BatchResult` |
 | GET `/torrents/{hash}/files` | — | `Files`, e.g. `[{"path":"debian.iso","size":100000,"done":50000,"priority":"normal"}]` |
-| GET `/torrents/{hash}/peers` | — | `Peers`, e.g. `[{"address":"192.0.2.1","port":51413,"client":"rTorrent","have":0.5,"down":12000,"up":9000,"flags":"E"}]` |
+| GET `/torrents/{hash}/peers` | — | `Peers`, e.g. `[{"id":"a1b2","address":"192.0.2.1","port":51413,"client":"rTorrent","have":0.5,"down":12000,"up":9000,"flags":"E"}]` |
 | GET `/torrents/{hash}/trackers` | — | `Trackers`, e.g. `[{"url":"https://tracker.invalid/announce","enabled":true,"seeds":40,"peers":12,"nextAnnounce":null,"failures":0}]` |
-| GET `/torrents/{hash}/transfer` | — | `Transfer`, e.g. `{"size":100000,"done":50000,"downloaded":50000,"uploaded":25000,"down":12000,"up":9000,"ratio":0.5,"eta":4,"directory":"/mnt/data","private":false}` |
-| GET `/torrents/{hash}/pieces` | — | `Pieces`, e.g. `{"count":4,"have":"c0","availability":"01020200"}` |
+| GET `/torrents/{hash}/transfer` | — | `Transfer`, e.g. `{"size":100000,"done":50000,"downloaded":50000,"uploaded":25000,"down":12000,"up":9000,"ratio":0.5,"eta":4,"directory":"/mnt/data","private":false,"pieceSize":16384,"pieces":7,"wasted":0,"peersConnected":3,"peersMax":50,"seeds":1,"peers":2,"added":1795000000,"started":1795000100,"history":[{"ts":1795000200,"down":12000,"up":9000}]}`. `wasted` is `d.skip.total`; `history` is the last 5 minutes, one point per second with activity |
+| GET `/torrents/{hash}/pieces` | — | `Pieces`, e.g. `{"count":4,"size":16384,"have":"c0","availability":"01020200"}` |
 | GET `/torrents/{hash}/magnet` | — | `Magnet`, e.g. `{"uri":"magnet:?xt=urn:btih:0000000000000000000000000000000000000007"}` |
 | POST `/torrents/{hash}/files/priority` | `FilePriority`, e.g. `{"indexes":[0],"priority":"high"}` | `OK` |
+| POST `/torrents/{hash}/peers` | `PeerAction`, e.g. `{"action":"ban","ids":["a1b2"]}` (ids from `Peer.id`; a ban also disconnects) | `OK` |
 | POST `/torrents/{hash}/trackers` | `TrackerMutation`, e.g. `{"action":"enable","index":0}` or `{"action":"add","url":"https://tracker.invalid/announce","group":0}` | `OK` |
 | GET, PATCH `/settings` | For PATCH, `Settings` with only changed keys, e.g. `{"values":{"protocol.pex":true}}` | GET: `Settings`; PATCH: `SettingsResult` with every value and the keys that failed |
 | GET `/settings/rc-snippet` | — | `RCSnippet`, e.g. `{"text":"protocol.pex.set = yes\n"}` |

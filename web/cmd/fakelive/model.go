@@ -213,15 +213,16 @@ func (m *model) detail(id int, tab string, seq uint64) any {
 	case "files":
 		return []protocol.File{{Path: name(id), Size: size, Done: done, Priority: "normal"}}
 	case "peers":
-		return []protocol.Peer{{Address: "192.0.2.12", Port: 51413, Client: "rTorrent", Have: 0.63, Down: down, Up: up, Flags: "E"}}
+		return []protocol.Peer{{ID: "1", Address: "192.0.2.12", Port: 51413, Client: "rTorrent", Have: 0.63, Down: down, Up: up, Flags: "E"}}
 	case "trackers":
 		seeds, peers := uint32(38), uint32(112)
 		return []protocol.Tracker{{URL: "https://tracker.invalid/announce", Enabled: true, Seeds: &seeds, Peers: &peers}}
 	case "transfer":
 		return protocol.Transfer{Size: size, Done: done, Downloaded: done, Uploaded: done / 2,
-			Down: down, Up: up, ETA: eta, Ratio: 0.5, Directory: dictionary.Directories[id%len(dictionary.Directories)]}
+			Down: down, Up: up, ETA: eta, Ratio: 0.5, Directory: dictionary.Directories[id%len(dictionary.Directories)],
+			PieceSize: 1 << 20, Pieces: 8, PeersConnected: 1, PeersMax: 50, History: []protocol.HistoryPoint{}}
 	case "pieces":
-		return protocol.Pieces{Count: 8, Have: "cd", Availability: "0102020003010102"}
+		return protocol.Pieces{Count: 8, Size: 1 << 20, Have: "cd", Availability: "0102020003010102"}
 	default:
 		return nil
 	}

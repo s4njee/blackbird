@@ -257,6 +257,8 @@ type FilePriority struct {
 }
 
 type Peer struct {
+	// ID is rtorrent's peer id, for disconnecting or banning the peer.
+	ID      string  `json:"id"`
 	Address string  `json:"address"`
 	Port    uint16  `json:"port"`
 	Client  string  `json:"client"`
@@ -273,6 +275,12 @@ type Tracker struct {
 	Peers        *uint32 `json:"peers"`
 	NextAnnounce *uint64 `json:"nextAnnounce"`
 	Failures     uint32  `json:"failures"`
+}
+
+// PeerAction disconnects or bans peers of one torrent by id.
+type PeerAction struct {
+	Action string   `json:"action"`
+	IDs    []string `json:"ids"`
 }
 
 type TrackerMutation struct {
@@ -293,10 +301,26 @@ type Transfer struct {
 	ETA        *uint32 `json:"eta"`
 	Directory  string  `json:"directory"`
 	Private    bool    `json:"private"`
+	// PieceSize and Pieces are the piece length in bytes and the count.
+	PieceSize uint32 `json:"pieceSize"`
+	Pieces    uint32 `json:"pieces"`
+	// Wasted is d.skip.total: received bytes that weren't needed.
+	Wasted         uint64 `json:"wasted"`
+	PeersConnected uint32 `json:"peersConnected"`
+	PeersMax       uint32 `json:"peersMax"`
+	Seeds          uint32 `json:"seeds"`
+	Peers          uint32 `json:"peers"`
+	// Added and Started are Unix seconds; 0 when unknown or never started.
+	Added   int64 `json:"added"`
+	Started int64 `json:"started"`
+	// History is the torrent's last five minutes of rates, one point per
+	// second with activity; seconds without points were idle.
+	History []HistoryPoint `json:"history"`
 }
 
 type Pieces struct {
 	Count        uint32 `json:"count"`
+	Size         uint32 `json:"size"`
 	Have         string `json:"have"`
 	Availability string `json:"availability"`
 }

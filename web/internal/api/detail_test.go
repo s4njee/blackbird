@@ -151,6 +151,35 @@ func TestDetailEndpoints(t *testing.T) {
 		}
 	}
 
+	// Transfer carries the piece size and the General poll's fields.
+	var transfer protocol.Transfer
+	h.get(base+"/transfer").decode(t, &transfer)
+	if transfer.PieceSize == 0 || transfer.Pieces == 0 || transfer.History == nil {
+		t.Fatalf("transfer %+v", transfer)
+	}
+
+	// Peers: disconnect and ban by id.
+	var peers []protocol.Peer
+	h.get(base+"/peers").decode(t, &peers)
+	if len(peers) > 0 {
+		if peers[0].ID == "" {
+			t.Fatalf("peer without an id: %+v", peers[0])
+		}
+		body := fmt.Sprintf(`{"action":"ban","ids":[%q]}`, peers[0].ID)
+		if r := h.post(base+"/peers", body); r.status != 200 {
+			t.Fatalf("ban = %d %s", r.status, r.body)
+		}
+	}
+	for body, want := range map[string]string{
+		`{"action":"kick","ids":["x"]}`:      "disconnect or ban",
+		`{"action":"disconnect","ids":[]}`:   "1 to 1000",
+		`{"action":"disconnect","ids":[""]}`: "not valid",
+	} {
+		if r := h.post(base+"/peers", body); r.status != 400 || !strings.Contains(string(r.body), want) {
+			t.Errorf("%s: %d %s", body, r.status, r.body)
+		}
+	}
+
 	if r := h.get("/api/v1/torrents/" + strings.Repeat("0", 40) + "/files"); r.status != 404 {
 		t.Fatalf("unknown torrent = %d", r.status)
 	}

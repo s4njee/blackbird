@@ -87,13 +87,13 @@ func TestPeersAndPieces(t *testing.T) {
 	row[rpc.PeerPort], row[rpc.PeerCompletedPercent], row[rpc.PeerDownRate] = wire.Integer(51413), wire.Integer(63), wire.Integer(840_000)
 	row[rpc.PeerIsEncrypted], row[rpc.PeerIsIncoming], row[rpc.PeerIsUnwanted] = wire.Integer(1), wire.Integer(1), wire.Integer(1)
 	peer := Peers([][]rpc.Cell{row})[0]
-	if peer.Address != "192.0.2.7" || peer.Port != 51413 || peer.Have != 0.63 || peer.Down != 840_000 || peer.Flags != "EIU" {
+	if peer.ID != "" || peer.Address != "192.0.2.7" || peer.Port != 51413 || peer.Have != 0.63 || peer.Down != 840_000 || peer.Flags != "EIU" {
 		t.Fatalf("peer %+v", peer)
 	}
 
 	results := []rpc.Result{{Value: "F0C0"}, {Value: "0102030400000000"}, {Value: int64(8)}}
-	pieces, err := Pieces(results)
-	if err != nil || pieces.Count != 8 || pieces.Have != "f0c0" || pieces.Availability != "0102030400000000" {
+	pieces, err := Pieces(results, 16384)
+	if err != nil || pieces.Count != 8 || pieces.Size != 16384 || pieces.Have != "f0c0" || pieces.Availability != "0102030400000000" {
 		t.Fatalf("pieces %+v %v", pieces, err)
 	}
 }
@@ -112,5 +112,22 @@ func TestMagnetAndRatio(t *testing.T) {
 	}
 	if _, ok := EngineTab("log"); ok || !strings.HasPrefix(string(FilesTab), "files") {
 		t.Fatal("unknown tabs are refused")
+	}
+}
+
+func TestTransferUsesGeneralFieldsAndHistory(t *testing.T) {
+	torrent := engine.Torrent{}
+	torrent.Size, torrent.Completed, torrent.UpTotal, torrent.ChunkSize, torrent.SizeChunks = 1000, 500, 250, 16384, 4
+	torrent.Seeds, torrent.Peers, torrent.AddedAt, torrent.StartedAt = 2, 5, 100, 150
+	// engine.GeneralFields order: bitfield, chunks seen, size chunks, completed chunks, skip total, peers max, peers connected, started.
+	fields := []rpc.Result{{Value: "F0"}, {Value: "01"}, {Value: int64(4)}, {Value: int64(2)}, {Value: int64(77)}, {Value: int64(50)}, {Value: int64(9)}, {Value: int64(200)}}
+	got := Transfer(torrent, fields, []engine.RateSample{{AtUnixSeconds: 10, DownRate: 3, UpRate: 4}})
+	if got.Wasted != 77 || got.PeersMax != 50 || got.PeersConnected != 9 || got.Started != 200 || got.Added != 100 ||
+		got.PieceSize != 16384 || got.Pieces != 4 || got.Ratio != 0.5 || len(got.History) != 1 || got.History[0].Down != 3 {
+		t.Fatalf("transfer %+v", got)
+	}
+	// Without a poll it falls back to the row.
+	if got := Transfer(torrent, nil, nil); got.PeersConnected != 7 || got.Started != 150 || got.History == nil {
+		t.Fatalf("fallback %+v", got)
 	}
 }

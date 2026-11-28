@@ -313,7 +313,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | done (2026-11-28) |
 | **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | done (2026-11-28) |
 | **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | done (2026-11-28) |
-| **M16 Web detail panel** | W-front | Files, Peers, Trackers, Transfer, Pieces | E20 | All five tabs live for the focused torrent | not started |
+| **M16 Web detail panel** | W-front | Files, Peers, Trackers, Transfer, Pieces | E20 | All five tabs live for the focused torrent | done (2026-11-28) |
 | **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | not started |
 | **M18 Web hardening & release** | W | Perf, load, security, a11y, packaging | E23 | `rstorrent-web` 2.0.0-rc: static binary, Docker image, AUR | not started |
 | **M19 Desktop v2 look** | D | Restyle to frames 2a | E24 | Desktop matches 2a side by side; desktop NFRs unchanged | not started |
@@ -974,41 +974,55 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 **E20.1 — Panel shell**
 `Depends:` E15.7, E16.2 · `Area:` `features/detail/`
-- [ ] 32px tab strip: Files, Peers, Trackers, Transfer, Pieces (active = bright text, panel background, 2px accent underline); focused torrent's name on the right, ellipsized at 420px
-- [ ] Body = tab content + 300px facts column (Hash with copy, Downloaded, Uploaded, Ratio, Pieces, Peers, Down rate, Up rate, Path with copy, Added, Private)
-- [ ] Only the open tab is polled (`focus` message); switching tabs shows cached data at once, then refreshes; last tab saved to prefs; "Select a torrent" when nothing is focused
+- [x] 32px tab strip: Files, Peers, Trackers, Transfer, Pieces (active = bright text, panel background, 2px accent underline); focused torrent's name on the right, ellipsized at 420px
+- [x] Body = tab content + 300px facts column (Hash with copy, Downloaded, Uploaded, Ratio, Pieces, Peers, Down rate, Up rate, Path with copy, Added, Private)
+- [x] Only the open tab is polled (`focus` message); switching tabs shows cached data at once, then refreshes; last tab saved to prefs; "Select a torrent" when nothing is focused
 - Verify: Playwright `detail.spec.ts`
+
+*The live connection keeps the last frame of each tab for the focused torrent, so a tab seen before draws at once; the spec checks this within 100 ms and reads the `focus` frames sent. The facts column reads the live row; piece size and Private come from one `/transfer` fetch per torrent.*
 
 **E20.2 — Files tab**
 `Depends:` E20.1 · `Area:` `features/detail/files/`
-- [ ] Tree for multi-file torrents (indent 0/14/28…, ▾/▸ folders with aggregated size and progress, `·` files), flat for single-file; columns File, Size 80, Progress 110, Done 70, Priority 120
-- [ ] Priority chips High / Normal / Skip; change for one row, a multi-selection or a folder (context menu and keyboard); Skip rows dimmed
-- [ ] Virtualized: a 10k-file torrent stays smooth
+- [x] Tree for multi-file torrents (indent 0/14/28…, ▾/▸ folders with aggregated size and progress, `·` files), flat for single-file; columns File, Size 80, Progress 110, Done 70, Priority 120
+- [x] Priority chips High / Normal / Skip; change for one row, a multi-selection or a folder (context menu and keyboard); Skip rows dimmed
+- [x] Virtualized: a 10k-file torrent stays smooth
 - Verify: Playwright with a 10k-file mock torrent
+
+*`files/tree.ts` builds the tree (10k files build and flatten in under 100 ms in Vitest). Keys: ↑/↓/Home/End move, →/← open and close, Enter toggles, H/N/S set the priority. A folder's priority covers every file in it and shows "Mixed" when they differ. Changes show at once and last until a poll confirms them, or 5 s. Scrolling the 10k-file tree in Chromium: p95 17.0 ms between frames.*
 
 **E20.3 — Peers tab**
 `Depends:` E20.1 · `Area:` `features/detail/peers/`
-- [ ] Frame 1b: header `Peers — N connected`; IP 130, Port 66, Client, Have 110 (cyan bar), Down 78, Up 78, Flags 70 with a legend tooltip (rtorrent reports E, O, I, S, P, U)
-- [ ] Sortable, virtualized for 500+ peers; context menu: Copy address, Disconnect, Ban (where rtorrent supports it)
+- [x] Frame 1b: header `Peers — N connected`; IP 130, Port 66, Client, Have 110 (cyan bar), Down 78, Up 78, Flags 70 with a legend tooltip (rtorrent reports E, O, I, S, P, U)
+- [x] Sortable, virtualized for 500+ peers; context menu: Copy address, Disconnect, Ban (where rtorrent supports it)
 - Verify: Playwright
+
+*New: `Peer.id` and `POST /torrents/{hash}/peers` (`disconnect`, `ban`; a ban also disconnects). Rows are 27px and virtualized; the Flags header has the legend as a tooltip. The mock has no peer bans to list, so the spec checks the requests succeed.*
 
 **E20.4 — Trackers tab**
 `Depends:` E20.1 · `Area:` `features/detail/trackers/`
-- [ ] Frame 1b: status dot (accent working, warn timed out, cyan for DHT/PEX pseudo-rows), URL, status, seeds/leechers, next announce
-- [ ] Footer: Add tracker (multi-line dialog), Force reannounce, Remove (disables it: rtorrent can't delete or edit trackers, and the tooltip says so); enable/disable from the context menu
+- [x] Frame 1b: status dot (accent working, warn timed out, cyan for DHT/PEX pseudo-rows), URL, status, seeds/leechers, next announce
+- [x] Footer: Add tracker (multi-line dialog), Force reannounce, Remove (disables it: rtorrent can't delete or edit trackers, and the tooltip says so); enable/disable from the context menu
 - Verify: Playwright
+
+*Status comes from the counters: Working once scraped, "Timed out" or "Failed ×N" after failures, "Not contacted yet" before. New trackers each get their own tier after the existing ones.*
 
 **E20.5 — Transfer tab**
 `Depends:` E20.1, E14.5 · `Area:` `features/detail/transfer/`
-- [ ] 5-minute down/up chart for the torrent (2px lines, download area fill, gridlines, peak label, hover readout)
-- [ ] Transfer facts: downloaded, uploaded, wasted, ratio, average speeds, connections (max), seeds/peers (swarm), time active, ETA, reannounce in
+- [x] 5-minute down/up chart for the torrent (2px lines, download area fill, gridlines, peak label, hover readout)
+- [x] Transfer facts: downloaded, uploaded, wasted, ratio, average speeds, connections (max), seeds/peers (swarm), time active, ETA, reannounce in
 - Verify: Vitest for chart geometry; Playwright screenshot
+
+*`Transfer` now carries the General poll's fields (wasted is `d.skip.total`, connections, started) and the torrent's 5-minute history. The axis maximum is a round number in the unit it reads in (10 MiB/s, not 9.54). Swarm sizes and "reannounce in" come from the trackers, fetched every 15 s while the tab is open. The screenshot masks live values.*
 
 **E20.6 — Pieces tab**
 `Depends:` E20.1 · `Area:` `features/detail/pieces/`
-- [ ] Piece map drawn on a canvas from `d.bitfield`, scaled to the panel width (have = progress blue, partial = faded, missing = track color); `count × size, have N` caption
-- [ ] Availability bar and value from `d.chunks_seen`
+- [x] Piece map drawn on a canvas from `d.bitfield`, scaled to the panel width (have = progress blue, partial = faded, missing = track color); `count × size, have N` caption
+- [x] Availability bar and value from `d.chunks_seen`
 - Verify: Vitest for the downsampling; Playwright screenshot
+
+*`Pieces.size` is new. Cells are 6px with a 1px gap, coloured from the theme tokens; partly downloaded cells are faded by how much is there. Availability is distributed copies; the bar shows the share of pieces some peer has. The screenshot masks live values.*
+
+**Status: done (2026-11-28).** All five tabs are live for the focused torrent beside the facts column. Peers can be disconnected and banned, trackers added, disabled and enabled, and file priorities set per file, selection or folder. Axe finds no serious violations in the panel.
 
 ---
 

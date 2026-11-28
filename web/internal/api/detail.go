@@ -64,7 +64,10 @@ func (s *Server) detailHandler(tab detail.Tab) http.HandlerFunc {
 		var err error
 		switch tab {
 		case detail.TransferTab:
-			payload = detail.Transfer(torrent)
+			var fields []rpc.Result
+			if fields, err = s.general(r.Context(), torrent.Hash); err == nil {
+				payload = detail.Transfer(torrent, fields, s.source.RateHistory(torrent.Hash))
+			}
 		case detail.FilesTab:
 			var request rpc.RowRequest
 			if request, err = rpc.FileMulticall(torrent.Hash, detail.FileColumns...); err == nil {
@@ -90,7 +93,10 @@ func (s *Server) detailHandler(tab detail.Tab) http.HandlerFunc {
 				}
 			}
 		case detail.PiecesTab:
-			payload, err = s.pieces(r.Context(), torrent.Hash)
+			var fields []rpc.Result
+			if fields, err = s.general(r.Context(), torrent.Hash); err == nil {
+				payload, err = detail.Pieces(fields, torrent.ChunkSize)
+			}
 		}
 		if err != nil {
 			s.daemonError(w, err)
@@ -100,25 +106,23 @@ func (s *Server) detailHandler(tab detail.Tab) http.HandlerFunc {
 	}
 }
 
-func (s *Server) pieces(ctx context.Context, hash string) (protocol.Pieces, error) {
+// general reads the General poll's fields for one torrent.
+func (s *Server) general(ctx context.Context, hash string) ([]rpc.Result, error) {
 	fields := engine.GeneralFields()
 	calls := make([]rpc.Call, len(fields))
 	for i, field := range fields {
 		call, err := rpc.DownloadGet(hash, field)
 		if err != nil {
-			return protocol.Pieces{}, err
+			return nil, err
 		}
 		calls[i] = call
 	}
 	client, err := s.daemon.Client(ctx)
 	if err != nil {
-		return protocol.Pieces{}, s.daemon.check(err)
+		return nil, s.daemon.check(err)
 	}
 	results, err := client.Batch(ctx, calls, nil)
-	if err != nil {
-		return protocol.Pieces{}, s.daemon.check(err)
-	}
-	return detail.Pieces(results)
+	return results, s.daemon.check(err)
 }
 
 func (s *Server) magnet(w http.ResponseWriter, r *http.Request) {
@@ -243,5 +247,44 @@ func (s *Server) trackerMutation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.daemon.engine.Refresh()
+	httpx.WriteJSON(w, http.StatusOK, protocol.OK{OK: true})
+}
+
+// peerAction disconnects or bans peers. rtorrent addresses a peer as
+// HASH:p<id>; a ban also disconnects.
+func (s *Server) peerAction(w http.ResponseWriter, r *http.Request) {
+	torrent, ok := s.detailTorrent(w, r)
+	if !ok {
+		return
+	}
+	var request protocol.PeerAction
+	if !httpx.DecodeJSON(w, r, &request) {
+		return
+	}
+	if request.Action != "disconnect" && request.Action != "ban" {
+		httpx.Error(w, http.StatusBadRequest, "action is disconnect or ban")
+		return
+	}
+	if len(request.IDs) == 0 || len(request.IDs) > 1000 {
+		httpx.Error(w, http.StatusBadRequest, "send 1 to 1000 peer ids")
+		return
+	}
+	calls := make([]rpc.Call, 0, len(request.IDs)*2)
+	for _, id := range request.IDs {
+		if id == "" || strings.ContainsAny(id, "\x00\n\r") {
+			httpx.Error(w, http.StatusBadRequest, "peer id %q is not valid", id)
+			return
+		}
+		target := torrent.Hash + ":p" + id
+		if request.Action == "ban" {
+			calls = append(calls, rpc.Call{Method: "p.banned.set", Params: []any{target, int64(1)}})
+		}
+		calls = append(calls, rpc.Call{Method: "p.disconnect", Params: []any{target}})
+	}
+	s.audit(r, "peer-"+request.Action, []string{torrent.Hash}, "peers", len(request.IDs))
+	if err := s.bulk(r.Context(), calls); err != nil {
+		s.daemonError(w, err)
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, protocol.OK{OK: true})
 }
