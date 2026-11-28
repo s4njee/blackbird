@@ -1081,10 +1081,12 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E22: Stats route
 
-**E22.1 — Stat cards — in progress (codex/story/E22.1-stat-cards)**
+**E22.1 — Stat cards**
 `Depends:` E15.8, E16.8 · `Area:` `features/stats/`
-- [ ] Frame 1e: five cards — Download (rate, N active), Upload (rate, N seeding), Session ratio (up/down totals), Torrents (count, stopped · errored), Disk free (free of total across N volumes)
+- [x] Frame 1e: five cards — Download (rate, N active), Upload (rate, N seeding), Session ratio (up/down totals), Torrents (count, stopped · errored), Disk free (free of total across N volumes)
 - Verify: Vitest
+
+*Vitest covered live rates, session ratio, unfiltered torrent counts and volumes with unavailable usage.*
 
 **E22.2 — Throughput graph**
 `Depends:` E22.1, E14.5 · `Area:` `features/stats/Throughput.tsx`
