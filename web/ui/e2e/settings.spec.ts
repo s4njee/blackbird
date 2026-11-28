@@ -98,3 +98,25 @@ test("directory rules and label preferences persist, and rename relabels torrent
   await page.getByRole("button", { name: "Save label" }).click();
   await expect(page.getByText("Label saved.")).toBeVisible();
 });
+
+test("interface preferences reset columns and request notification permission", async ({ page, context }) => {
+  await context.grantPermissions(["notifications"]);
+  await page.addInitScript(() => {
+    const request = Notification.requestPermission.bind(Notification);
+    Notification.requestPermission = (...args) => {
+      document.documentElement.dataset.notificationRequested = "true";
+      return request(...args);
+    };
+  });
+  await signIn(page, "/settings/interface");
+  await page.getByRole("button", { name: "Blue", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-accent", "blue");
+  await page.getByRole("button", { name: "Reset columns" }).click();
+  await expect(page.locator(".toast-message").getByText("Table columns reset")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Notify on completion and errors" }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-notification-requested", "true");
+  await expect(page.getByRole("checkbox", { name: "Notify on completion and errors" })).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "Notify on completion and errors" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Blue", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
