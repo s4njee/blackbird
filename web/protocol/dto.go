@@ -35,6 +35,9 @@ type Hello struct {
 	Daemon        *Daemon  `json:"daemon"` // nil until the daemon first answers
 	Columns       []string `json:"columns"`
 	User          User     `json:"user"`
+	// Roots are the download roots the server can reach. Empty means it
+	// can't see torrent data, so moving data and deleting it are off.
+	Roots []string `json:"roots"`
 }
 
 type Rows struct {
@@ -156,6 +159,8 @@ type Filter struct {
 	Status  string  `json:"status,omitempty"`
 	Label   *string `json:"label,omitempty"`
 	Tracker *string `json:"tracker,omitempty"`
+	// Failing keeps torrents whose every tracker is failing.
+	Failing bool `json:"failing,omitempty"`
 }
 
 type Selector struct {

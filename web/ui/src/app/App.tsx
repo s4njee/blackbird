@@ -2,12 +2,16 @@ import type { JSX } from "@solidjs/web";
 import { createRouter, useLocation, useNavigate } from "@solidjs/router";
 import { createEffect, createSignal, onSettled } from "solid-js";
 import { Toasts, toast } from "../components/Toast";
+import { Dialogs } from "../features/actions/Dialogs";
+import { DropOverlay } from "../features/add/DropOverlay";
 import { Main } from "../features/layout/Main";
 import { NotFound, SettingsPage, StatsPage } from "../features/layout/Pages";
 import { ConnectionBanner } from "../features/statusbar/StatusBar";
 import { TopBar } from "../features/topbar/TopBar";
 import { basePath, loadSession, session } from "../lib/api";
+import { toastworthy } from "../lib/actions";
 import { live, startConsole } from "../lib/app";
+import { openAdd } from "../lib/dialogs";
 import { Gallery } from "./gallery/Gallery";
 import { Login } from "./login/Login";
 import "../features/torrents/table.css";
@@ -20,6 +24,7 @@ const Router = createRouter({
   base: basePath().replace(/\/$/, ""),
   routes: [
     { path: "/", component: Main },
+    { path: "/add", component: AddRoute },
     { path: "/settings/:section?", component: SettingsPage },
     { path: "/stats", component: StatsPage },
     { path: "/login", component: Login },
@@ -28,8 +33,26 @@ const Router = createRouter({
   ],
 });
 
+/** /add?uri=… (the magnet handler, E19.9): opens Add torrent over the main window. */
+function AddRoute() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  onSettled(() => {
+    const uri = new URLSearchParams(location.search).get("uri") ?? "";
+    navigate("/", { replace: true });
+    openAdd({ mode: "magnet", uris: uri || undefined });
+  });
+  return null;
+}
+
 /** Pages shown without signing in. */
 const open = (path: string) => path === "/login" || (withGallery && path === "/dev/gallery");
+
+/** An event's message with its torrent's name in front, when there is one. */
+function named(hash: string | undefined, message: string): string {
+  const slot = hash ? live.store.slotOf(hash) : undefined;
+  return slot === undefined ? message : `${live.store.name[slot]}: ${message}`;
+}
 
 /** Sends signed-out visitors to /login and remembers where they were going. */
 function Shell(props: { children?: JSX.Element }) {
@@ -49,7 +72,8 @@ function Shell(props: { children?: JSX.Element }) {
       .finally(() => setChecked(true));
     // Daemon events (errors, completions) become toasts.
     return live.onEvent((event) => {
-      if (event.level !== "info") toast(event.level, event.message);
+      if (event.level !== "info") toast(event.level, named(event.hash, event.message));
+      else if (toastworthy(event.message)) toast("info", named(event.hash, event.message));
     });
   });
 
@@ -75,6 +99,8 @@ function Shell(props: { children?: JSX.Element }) {
             <TopBar />
             <ConnectionBanner />
             {props.children}
+            <Dialogs />
+            <DropOverlay />
           </div>
         )
       )}

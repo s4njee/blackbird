@@ -39,7 +39,9 @@ type Config struct {
 	// Interval is the delta and global cadence. Zero means one second.
 	Interval time.Duration
 	// Ping is the keep-alive period. Zero means 30 seconds.
-	Ping   time.Duration
+	Ping time.Duration
+	// Roots are the configured download roots, sent in hello.
+	Roots  []string
 	Logger *slog.Logger
 }
 
@@ -342,7 +344,10 @@ func (h *Hub) snapshotLocked() ([]byte, bool) {
 func (h *Hub) helloLocked(user protocol.User) ([]byte, bool) {
 	hello := protocol.Hello{
 		T: "hello", Version: protocol.Version, ServerVersion: h.cfg.ServerVersion,
-		Epoch: h.epoch, Columns: protocol.Columns, User: user,
+		Epoch: h.epoch, Columns: protocol.Columns, User: user, Roots: h.cfg.Roots,
+	}
+	if hello.Roots == nil {
+		hello.Roots = []string{}
 	}
 	if info := h.conn.Daemon; info.Protocol == rpc.JSON || info.Protocol == rpc.XML {
 		hello.Daemon = &protocol.Daemon{Version: info.Version, LibTorrent: info.LibTorrent, RPC: string(info.Protocol)}

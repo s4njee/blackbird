@@ -13,14 +13,20 @@ export function Modal(props: { title: string; onClose: () => void; width?: "add"
     const previous = document.activeElement as HTMLElement | null;
     const first = el.querySelector<HTMLElement>("[autofocus]") ?? el.querySelector<HTMLElement>(focusable);
     first?.focus();
-    return () => previous?.focus?.();
-  });
-  const keydown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
+    // Esc closes even when focus fell out of the dialog (its button went away).
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
       event.stopPropagation();
       props.onClose();
-      return;
-    }
+    };
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("keydown", escape, true);
+      previous?.focus?.();
+    };
+  });
+  const keydown = (event: KeyboardEvent) => {
     if (event.key !== "Tab") return;
     const items = [...el.querySelectorAll<HTMLElement>(focusable)];
     if (!items.length) return;

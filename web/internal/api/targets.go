@@ -91,6 +91,9 @@ func compileFilter(filter protocol.Filter) (func(engine.Torrent) bool, error) {
 		label := *filter.Label
 		tests = append(tests, func(t engine.Torrent) bool { return t.Label == label })
 	}
+	if filter.Failing {
+		tests = append(tests, func(t engine.Torrent) bool { return t.TrackersFailing })
+	}
 	if filter.Tracker != nil {
 		tracker := *filter.Tracker
 		tests = append(tests, func(t engine.Torrent) bool { return t.TrackerHost == tracker })

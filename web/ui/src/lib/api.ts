@@ -70,3 +70,13 @@ export async function loadSession(): Promise<boolean> {
     throw error;
   }
 }
+
+/** Sends a multipart form (file uploads) with the session's CSRF token. */
+export async function upload<T>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = session()?.csrfToken;
+  if (token) headers["X-CSRF-Token"] = token;
+  const response = await fetch(apiUrl(path), { method: "POST", headers, body: form, credentials: "same-origin", cache: "no-store" });
+  if (!response.ok) throw await errorFrom(response);
+  return (await response.json()) as T;
+}

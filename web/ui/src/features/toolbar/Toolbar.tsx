@@ -1,10 +1,11 @@
 import { createMemo, createSignal } from "solid-js";
 import { Button } from "../../components/Button";
 import { Menu, type MenuItem } from "../../components/Menu";
-import { act, actionsAvailable, bumpPriority } from "../../lib/actions";
+import { labelMenuItems } from "../actions/labelItems";
+import { act, actionsAvailable, bumpPriority, requestRecheck, requestRemove } from "../../lib/actions";
+import { openDialog } from "../../lib/dialogs";
 import { live, selection, view } from "../../lib/app";
 import { count } from "../../lib/table/format";
-import { knownLabels } from "../torrents/ContextMenu";
 import { StatusSelect } from "../sidebar/Sidebar";
 import "./toolbar.css";
 
@@ -18,9 +19,7 @@ export function Toolbar() {
     return selection.count();
   });
   const off = () => selected() === 0 || !actionsAvailable();
-  const labelItems = (): MenuItem[] =>
-    [...knownLabels().map((label) => ({ id: label, label, onSelect: () => act("set_label", { label }) })),
-      { id: "none", label: "No label", separator: knownLabels().length > 0, onSelect: () => act("set_label", { label: "" }) }];
+  const labelItems = (): MenuItem[] => labelMenuItems();
   return (
     <div class="toolbar" role="toolbar" aria-label="Torrent actions">
       <StatusSelect />
@@ -28,7 +27,7 @@ export function Toolbar() {
       <Button compact icon="pause" disabled={off()} tip="Pause" shortcut="Space" onClick={() => act("pause")}>Pause</Button>
       <Button compact icon="stop" disabled={off()} tip="Stop" onClick={() => act("stop")}>Stop</Button>
       <span class="toolbar-divider" aria-hidden="true" />
-      <Button compact disabled={off()} tip="Check the data on disk" onClick={() => act("recheck")}>Force recheck</Button>
+      <Button compact disabled={off()} tip="Check the data on disk" onClick={requestRecheck}>Force recheck</Button>
       <Button
         compact
         disabled={off()}
@@ -40,10 +39,10 @@ export function Toolbar() {
       >
         Set label
       </Button>
-      <Button compact disabled tip="Moving data isn't available yet">Move data</Button>
+      <Button compact disabled={off()} tip="Move to another folder" onClick={() => openDialog({ kind: "move" })}>Move data</Button>
       <Button compact disabled={off()} tip="Raise priority" onClick={() => bumpPriority(1)}>Priority ↑</Button>
       <Button compact disabled={off()} tip="Lower priority" onClick={() => bumpPriority(-1)}>Priority ↓</Button>
-      <Button compact variant="danger" disabled tip="Removing isn't available yet" shortcut="Del">Remove</Button>
+      <Button compact variant="danger" disabled={off()} tip="Remove from rtorrent" shortcut="Del" onClick={() => requestRemove(false)}>Remove</Button>
       <span class="toolbar-readout num" aria-live="polite">
         {count(selected())} selected · {count((view.version(), view.length))} of {count((live.store.rowsVersion(), live.store.count))} shown
       </span>

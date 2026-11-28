@@ -26,6 +26,7 @@ func TestActionsTargetsAndFilters(t *testing.T) {
 		row := engine.Torrent{}
 		row.Hash, row.Name, row.Label, row.TrackerHost, row.Status = fmt.Sprintf("%040X", i+1), spec.name, spec.label, spec.host, spec.status
 		row.Directory = "/mnt/data/" + spec.label
+		row.TrackersFailing = spec.status == engine.Errored || spec.status == engine.Stalled
 		rows = append(rows, row)
 	}
 	hash := func(i int) string { return fmt.Sprintf("%040X", i) }
@@ -47,6 +48,8 @@ func TestActionsTargetsAndFilters(t *testing.T) {
 		{"label and except", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Label: &iso}, Except: []string{hash(2)}}}, []int{1, 5}, ""},
 		{"unlabeled", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Label: &empty}}}, []int{4}, ""},
 		{"tracker", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Tracker: &debian}}}, []int{1, 5}, ""},
+		{"all trackers failing", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Failing: true}}}, []int{4, 5}, ""},
+		{"failing and label", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Failing: true, Label: &iso}}}, []int{5}, ""},
 		{"search terms", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Search: "ISO deb"}}}, []int{1}, ""},
 		{"search prefixes", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Search: "label:kern path:/mnt"}}}, []int{3}, ""},
 		{"status prefix", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Search: "status:err"}}}, []int{4}, ""},

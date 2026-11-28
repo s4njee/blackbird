@@ -1,7 +1,7 @@
 // Per-user console preferences, kept on the server (/api/v1/prefs) and
 // saved shortly after each change.
 import { createSignal } from "solid-js";
-import { api } from "./api";
+import { api, apiUrl, session } from "./api";
 import type { Preferences } from "./live/protocol";
 
 const [prefs, setPrefs] = createSignal<Preferences>({}, { ownedWrite: true });
@@ -32,6 +32,24 @@ export function savePrefs(change: Preferences) {
     pending = {};
     void api("prefs", { method: "PATCH", body }).catch(() => undefined);
   }, 500);
+}
+
+// A change still waiting when the page goes away is sent on the way out.
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    if (!Object.keys(pending).length) return;
+    clearTimeout(timer);
+    const body = JSON.stringify(pending);
+    pending = {};
+    const token = session()?.csrfToken;
+    void fetch(apiUrl("prefs"), {
+      method: "PATCH",
+      keepalive: true,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(token ? { "X-CSRF-Token": token } : {}) },
+      body,
+    }).catch(() => undefined);
+  });
 }
 
 /** The latest preferences, including changes not yet flushed to signals. */

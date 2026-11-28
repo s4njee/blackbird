@@ -45,8 +45,8 @@ func TestDTOsMatchSchema(t *testing.T) {
 		schema string
 		value  any
 	}{
-		{"Hello", Hello{T: "hello", Version: Version, Daemon: &Daemon{RPC: "json"}, Epoch: "e", Columns: Columns, User: user}},
-		{"Hello", Hello{T: "hello", Version: Version, Epoch: "e", Columns: Columns, User: user}},
+		{"Hello", Hello{T: "hello", Version: Version, Daemon: &Daemon{RPC: "json"}, Epoch: "e", Columns: Columns, User: user, Roots: []string{"/srv/downloads"}}},
+		{"Hello", Hello{T: "hello", Version: Version, Epoch: "e", Columns: Columns, User: user, Roots: []string{"/srv/downloads"}}},
 		{"Snapshot", Snapshot{T: "snapshot", Epoch: "e", Rows: Rows{IDs: []uint32{1}, Cols: [][]any{{hash}, {1024}}}, Dict: emptyDict}},
 		{"Delta", Delta{T: "delta", Seq: 1, Added: emptyRows, Removed: []uint32{}, Changed: [][]any{{1, 1, 1024}}, Dict: emptyDict}},
 		{"Global", Global{T: "global", Point: point, Data: GlobalData{Connected: true}}},

@@ -580,6 +580,13 @@
         },
         "user": {
           "$ref": "#/definitions/User"
+        },
+        "roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Download roots the server can reach; empty when it can't see the files."
         }
       },
       "required": [
@@ -589,7 +596,8 @@
         "epoch",
         "daemon",
         "columns",
-        "user"
+        "user",
+        "roots"
       ]
     },
     "Snapshot": {
@@ -885,6 +893,9 @@
         },
         "tracker": {
           "type": "string"
+        },
+        "failing": {
+          "type": "boolean"
         }
       },
       "required": []

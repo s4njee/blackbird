@@ -14,7 +14,7 @@ test("right-click keeps or replaces the selection, labels and dismisses", async 
   expect(await selected(page)).toBe(3); // inside the selection: kept
   const items = await menu.getByRole("menuitem").allTextContents();
   expect(items.map((t) => t.replace(/(Space|Del|⇧Del)$/, "").trim())).toEqual([
-    "Start", "Pause", "Stop", "Force recheck", "Set label", "Queue", "Move data… (not available yet)", "Copy magnet link", "Remove", "Remove + data",
+    "Start", "Pause", "Stop", "Force recheck", "Force reannounce", "Set label", "Queue", "Move data…", "Copy magnet link", "Remove", "Remove + data",
   ]);
   await expect(menu.getByRole("menuitem", { name: /Remove \+ data/ })).toHaveClass(/menu-item-danger/);
   await page.keyboard.press("Escape");

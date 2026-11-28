@@ -75,3 +75,99 @@
 .dot-error {
   background: var(--status-error);
 }
+.dot-tracker {
+  background: var(--text-ghost);
+}
+
+/* Labels, trackers and the footer (E18.2–E18.6). */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sidebar-caption-gap {
+  margin-top: var(--space-14);
+}
+.sidebar-item-drop,
+.sidebar-item-drop:hover {
+  background: var(--accent-tint-hover);
+  outline: var(--space-1) dashed var(--accent);
+  outline-offset: calc(-1 * var(--space-1));
+}
+.label-swatch {
+  width: var(--size-label-dot);
+  height: var(--size-label-dot);
+  border-radius: var(--radius-chip);
+  flex: none;
+}
+.swatch-accent {
+  background: var(--label-iso);
+}
+.swatch-up {
+  background: var(--label-kernel);
+}
+.swatch-warn {
+  background: var(--label-archive);
+}
+.swatch-apps {
+  background: var(--label-apps);
+}
+.swatch-error {
+  background: var(--label-media);
+}
+.swatch-neutral {
+  background: var(--text-muted);
+}
+.swatch-dim,
+.swatch-none {
+  background: var(--label-unlabeled);
+}
+.sidebar-option {
+  padding: var(--space-10) var(--space-12) 0;
+  font-size: var(--type-meta);
+}
+.disk-footer {
+  flex: none;
+  padding: var(--space-10) var(--space-12);
+  border-top: var(--space-1) solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.disk-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+  font-size: var(--type-meta);
+  color: var(--text-faint);
+}
+.disk-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.disk-track {
+  position: relative;
+  height: var(--height-disk-track);
+  border-radius: var(--radius-chip);
+  background: var(--bg-disk-track);
+  overflow: hidden;
+}
+.disk-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--fill, 0) * 100%);
+  background: var(--accent);
+}
+.disk-warn {
+  background: var(--status-warn);
+}
+.disk-error {
+  background: var(--status-error);
+}

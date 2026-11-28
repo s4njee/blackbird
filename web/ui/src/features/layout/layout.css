@@ -77,3 +77,33 @@
   background: var(--bg-control);
   color: var(--text-primary);
 }
+.settings-section {
+  max-width: var(--width-settings-panel);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  margin-bottom: var(--space-20);
+}
+.settings-section h2 {
+  margin: 0;
+  font-size: var(--type-app-title);
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: var(--width-settings-label-cell) 1fr;
+  gap: var(--space-16);
+  align-items: center;
+  justify-items: start;
+}
+.settings-label {
+  margin: 0;
+  font-size: var(--type-table-text);
+  color: var(--text-body);
+}
+.settings-hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-meta);
+  color: var(--text-faint);
+}

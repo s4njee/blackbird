@@ -1,0 +1,83 @@
+// Sidebar counts (E18.1–E18.4) in one pass over the store. Faceted, each
+// group counts the rows that pass every other group's filter and the
+// search, so the numbers say what clicking an item would show.
+import type { Filter } from "../live/protocol";
+import { statuses, type LiveStore } from "../live/store";
+import { compileParts, groupOf, type StatusGroup } from "./filter";
+
+/** Above this many torrents the sidebar offers to switch faceting off. */
+export const facetedLimit = 20_000;
+
+export interface Facets {
+  status: Record<StatusGroup, number>;
+  /** By label; "" counts unlabeled torrents. */
+  labels: Map<string, number>;
+  /** By registrable tracker domain; "" counts torrents with no tracker. */
+  trackers: Map<string, number>;
+  /** Torrents whose every tracker is failing. */
+  failing: number;
+}
+
+const groupNames: Exclude<StatusGroup, "all">[] = ["downloading", "seeding", "stopped", "checking", "errored"];
+/** Each store status number's group index, so the loop needn't look statuses up by name. */
+const groupByStatus = Uint8Array.from(statuses, (status) => groupNames.indexOf(groupOf(status)));
+
+function tally(counts: Int32Array, dict: readonly string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (let i = 0; i < counts.length; i++) {
+    if (counts[i] === 0) continue;
+    const key = dict[i] ?? "";
+    out.set(key, (out.get(key) ?? 0) + counts[i]);
+  }
+  return out;
+}
+
+export function countFacets(store: LiveStore, filter: Filter, faceted: boolean): Facets {
+  const p = faceted ? compileParts(filter) : { status: null, label: null, tracker: null, search: null };
+  const byGroup = new Int32Array(groupNames.length);
+  // Dictionary indices count first; names come once at the end.
+  const byLabel = new Int32Array(store.dict.labels.length + 1);
+  const byTracker = new Int32Array(store.dict.trackers.length + 1);
+  let failing = 0;
+  let all = 0;
+  const { slotId, status, label, tracker } = store;
+  for (let slot = 0; slot < store.capacity; slot++) {
+    if (slotId[slot] < 0) continue;
+    if (p.search && !p.search(store, slot)) continue;
+    const s = !p.status || p.status(store, slot);
+    const l = !p.label || p.label(store, slot);
+    const t = !p.tracker || p.tracker(store, slot);
+    if (l && t) {
+      all++;
+      byGroup[groupByStatus[status[slot]]]++;
+    }
+    if (s && t) byLabel[Math.min(label[slot], byLabel.length - 1)]++;
+    if (s && l) {
+      byTracker[Math.min(tracker[slot], byTracker.length - 1)]++;
+      if (store.failing[slot] === 1) failing++;
+    }
+  }
+  const counts = { all } as Record<StatusGroup, number>;
+  groupNames.forEach((g, i) => (counts[g] = byGroup[i]));
+  return { status: counts, labels: tally(byLabel, store.dict.labels), trackers: tally(byTracker, store.dict.trackers), failing };
+}
+
+/** Labels for the sidebar: named ones alphabetically, then "unlabeled" if any. */
+export function labelEntries(facets: Facets, active?: string): [string, number][] {
+  const named = [...facets.labels].filter(([label]) => label !== "").sort(([a], [b]) => a.localeCompare(b));
+  const none = facets.labels.get("") ?? 0;
+  // The active item stays listed even when other filters leave it empty.
+  if (active !== undefined && !facets.labels.has(active)) {
+    if (active === "") return [...named, ["", 0]];
+    named.push([active, 0]);
+    named.sort(([a], [b]) => a.localeCompare(b));
+  }
+  return none > 0 || active === "" ? [...named, ["", none]] : named;
+}
+
+/** Trackers for the sidebar, most torrents first. */
+export function trackerEntries(facets: Facets, active?: string): [string, number][] {
+  const list = [...facets.trackers].filter(([host]) => host !== "");
+  if (active !== undefined && active !== "" && !facets.trackers.has(active)) list.push([active, 0]);
+  return list.sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+}

@@ -13,7 +13,7 @@ test("filters live in the URL, and the connection and scroll survive route chang
   await page.getByPlaceholder("Filter torrents…").fill("iso");
   await expect(page).toHaveURL(/q=iso/);
 
-  await page.getByRole("button", { name: /^All/ }).click();
+  await page.getByRole("button", { name: /^All [\d,]+$/ }).click();
   await page.getByPlaceholder("Filter torrents…").fill("");
   await expect(page).toHaveURL(/\/$/);
   await page.locator(".table-body").evaluate((el) => (el.scrollTop = 900));

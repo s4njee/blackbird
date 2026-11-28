@@ -1,0 +1,52 @@
+/* Action dialogs (E19): recheck, remove, move, label. */
+.dialog-text {
+  margin: 0;
+  font-size: var(--type-control);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-14);
+}
+.dialog-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.dialog-paths {
+  margin: 0;
+  padding: var(--space-8) var(--space-10);
+  list-style: none;
+  border: var(--space-1) solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--bg-panel);
+  font-size: var(--type-meta);
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.dialog-paths li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dialog-more {
+  color: var(--text-faint);
+}
+.field-hint {
+  font-size: var(--type-meta);
+  color: var(--text-faint);
+}
+.input-tall {
+  height: var(--height-control);
+  border-color: var(--border-control);
+}
+.input-tall.input-invalid {
+  border-color: var(--status-error);
+}
+.input-tall:focus-within {
+  border-color: var(--accent);
+}

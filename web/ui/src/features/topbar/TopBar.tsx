@@ -5,6 +5,7 @@ import { Icon } from "../../components/Icon";
 import { Input } from "../../components/Field";
 import { Sparkline } from "../../components/Sparkline";
 import { live, view } from "../../lib/app";
+import { openAdd } from "../../lib/dialogs";
 import { rate } from "../../lib/table/format";
 import { RatesPopover } from "./RatesPopover";
 import "./topbar.css";
@@ -67,7 +68,7 @@ export function TopBar() {
           }
         }}
       />
-      <Button variant="primary" icon="plus" disabled tip="Adding torrents isn't available yet" shortcut="Ctrl+O">
+      <Button variant="primary" icon="plus" tip="Add magnet links or .torrent files" shortcut="Ctrl+U" onClick={() => openAdd({ mode: "magnet" })}>
         Add torrent
       </Button>
       <A class="button button-icon" href="/settings/general" aria-label="Settings">

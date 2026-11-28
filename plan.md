@@ -312,7 +312,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M12 Go engine** | W-back | Live, diffed, derived model at scale | E14 | Engine runs 10k real torrents within WNFR-7/8; status golden cases pass in Go and Rust | done (2026-11-24) |
 | **M13 Web API & live hub** | W-back | Auth, REST, WebSocket fan-out | E15 | 20 scripted clients follow 10k live torrents; WNFR-8 holds | done (2026-11-28) |
 | **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | done (2026-11-28) |
-| **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | not started |
+| **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | done (2026-11-28) |
 | **M16 Web detail panel** | W-front | Files, Peers, Trackers, Transfer, Pieces | E20 | All five tabs live for the focused torrent | not started |
 | **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | not started |
 | **M18 Web hardening & release** | W | Perf, load, security, a11y, packaging | E23 | `rstorrent-web` 2.0.0-rc: static binary, Docker image, AUR | not started |
@@ -848,93 +848,123 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 **E18.1 — Status group**
 `Depends:` E17.1 · `Area:` `features/sidebar/`
-- [ ] All, Downloading, Seeding, Stopped, Checking, Errored with tabular counts, grouping per §4.5; active item = accent tint + 2px accent left border (inactive items keep a transparent border so text doesn't shift)
-- [ ] Counts update incrementally and match a full recount (Vitest property test)
+- [x] All, Downloading, Seeding, Stopped, Checking, Errored with tabular counts, grouping per §4.5; active item = accent tint + 2px accent left border (inactive items keep a transparent border so text doesn't shift)
+- [x] Counts update incrementally and match a full recount (Vitest property test)
 - Verify: `pnpm test sidebar`
+
+*Counts come from one pass over the store (`lib/table/facets.ts`), rerun when a row's filter columns change. `facets.test.ts` checks them against a full recount after 40 random deltas.*
 
 **E18.2 — Labels group**
 `Depends:` E18.1 · `Area:` `features/sidebar/`
-- [ ] Labels from `d.custom1` with a 7×7 color square and count; "unlabeled" when any torrent has none; colors per §3.1 (custom colors from Settings › Labels)
-- [ ] Dragging selected rows onto a label assigns it
+- [x] Labels from `d.custom1` with a 7×7 color square and count; "unlabeled" when any torrent has none; colors per §3.1 (custom colors from Settings › Labels)
+- [x] Dragging selected rows onto a label assigns it
 - Verify: Playwright `labels.spec.ts`
+
+*"unlabeled" lists last. Colours follow `labelTone` (§3.1); custom colours wait for Settings › Labels (E21). Rows are draggable: dropping onto a label sets it for the whole selection (the dragged row joins it if it wasn't selected).*
 
 **E18.3 — Trackers group**
 `Depends:` E18.1 · `Area:` `features/sidebar/`
-- [ ] Hosts collapsed to the registrable domain, sorted by count, ellipsized with a full-name tooltip; "All trackers failing" pseudo-entry
+- [x] Hosts collapsed to the registrable domain, sorted by count, ellipsized with a full-name tooltip; "All trackers failing" pseudo-entry
 - Verify: Vitest
+
+*The server already collapses hosts (public suffix list). A new live column, `failing`, carries each torrent's all-trackers-failing flag, and `Filter.failing` selects them on both sides. The pseudo-entry and the tracker list are one group.*
 
 **E18.4 — Combining filters**
 `Depends:` E18.1–E18.3, E18.5 · `Area:` `src/lib/table/filter.ts`
-- [ ] One selection per group; groups AND together and with the text filter; clicking the active item clears it
-- [ ] Faceted counts (each group's counts reflect the other groups' filters), switchable off above 20k torrents
-- [ ] Filters saved to prefs and mirrored in the URL
+- [x] One selection per group; groups AND together and with the text filter; clicking the active item clears it
+- [x] Faceted counts (each group's counts reflect the other groups' filters), switchable off above 20k torrents
+- [x] Filters saved to prefs and mirrored in the URL
 - Verify: Vitest property test vs a brute-force filter
+
+*Faceted counts match `compile()` per item over 60 random filters on 600 rows. Above 20k torrents a "Faceted counts" switch appears (`prefs.facetedCounts`). The sidebar filters (not the search text) are saved in `prefs.filters` and restored when the URL has none; the URL gains `failing=1`. Unsaved preference changes are sent with `keepalive` when the page is hidden.*
 
 **E18.5 — Name search**
 `Depends:` E17.1 · `Area:` `src/lib/table/search.ts`
-- [ ] Debounced 150 ms; case-insensitive substring on precomputed lowercase names; space-separated terms AND; prefixes `label:`, `tracker:`, `path:`, `hash:`, `status:`
-- [ ] WNFR-5 at 10k; at 50k move matching to a worker if it exceeds 16 ms
-- [ ] Esc clears and returns focus to the table
+- [x] Debounced 150 ms; case-insensitive substring on precomputed lowercase names; space-separated terms AND; prefixes `label:`, `tracker:`, `path:`, `hash:`, `status:`
+- [x] WNFR-5 at 10k; at 50k move matching to a worker if it exceeds 16 ms
+- [x] Esc clears and returns focus to the table
 - Verify: `pnpm bench search`
+
+*Per keystroke (refilter and sort the view, then recount the sidebar), p95: 2.2 + 0.6 ms at 10k and 10.1 + 1.3 ms at 50k, so no worker is needed. Counting by dictionary index instead of label strings took the 50k recount from 8.2 to 1.3 ms. Search lives in `lib/table/search.ts`.*
 
 **E18.6 — Sidebar footer**
 `Depends:` E15.8 · `Area:` `features/sidebar/DiskFooter.tsx`
-- [ ] Default download volume: path, `used / total`, 4px bar (accent; warn ≥ 75%, error ≥ 90%); hidden when unknown
+- [x] Default download volume: path, `used / total`, 4px bar (accent; warn ≥ 75%, error ≥ 90%); hidden when unknown
 - Verify: Vitest
+
+*The volume is the configured `[[volumes]]` entry with the longest path containing rtorrent's `directory.default`, refreshed every minute.*
+
+**Status: done (2026-11-28).** The sidebar has status, labels and trackers with faceted counts. Filters combine, persist and live in the URL. Search stays within WNFR-5 at 50k.
 
 #### Epic E19: Adding and controlling torrents
 
 **E19.1 — Transport actions**
 `Depends:` E15.4, E16.4 · `Area:` `features/actions/`
-- [ ] Start, Pause, Stop, Force reannounce on the whole selection (or selector); optimistic; a fault shows a toast with the rtorrent message and the row reverts
-- [ ] Space toggles: start if any selected is stopped or paused, else pause
-- [ ] WNFR-10
+- [x] Start, Pause, Stop, Force reannounce on the whole selection (or selector); optimistic; a fault shows a toast with the rtorrent message and the row reverts
+- [x] Space toggles: start if any selected is stopped or paused, else pause
+- [x] WNFR-10
 - Verify: Playwright `actions.spec.ts` against the mock
+
+*Start, pause, stop, recheck, labels the store already knows and priority patch the row at once (`LiveStore.local`). A fault reverts the row, and so does silence: a patch the server hasn't confirmed in 5 s is undone. Measured: start shows in 33 ms, pause in 32 ms. Force reannounce is in the context menu.*
 
 **E19.2 — Force recheck**
 `Depends:` E19.1 · `Area:` `features/actions/`
-- [ ] Confirms when the selection includes anything downloading ("Rechecking N downloading torrents pauses them while they're checked")
+- [x] Confirms when the selection includes anything downloading ("Rechecking N downloading torrents pauses them while they're checked")
 - Verify: Playwright
 
 **E19.3 — Set label**
 `Depends:` E19.1, E17.7 · `Area:` `features/actions/LabelMenu.tsx`
-- [ ] From the toolbar, the context submenu or drag onto the sidebar; "New label…" inline; option to move data to the label's default path
+- [x] From the toolbar, the context submenu or drag onto the sidebar; "New label…" inline; option to move data to the label's default path
 - Verify: Playwright
+
+*"New label…" opens a small dialog: the label (suggesting existing ones), an optional default folder kept in `prefs.labelPaths`, and "Move the data to this folder now". The Add dialog pre-fills the destination from it.*
 
 **E19.4 — Move data**
 `Depends:` E15.6 · `Area:` `features/actions/MoveDialog.tsx`
-- [ ] Dialog with a path field (autocomplete from `/fs/complete`, restricted to download roots), "Move existing data" checkbox, the count and total size
-- [ ] Progress and failures show as toasts and in the torrent's log; disabled with an explanation when the server can't see the files
+- [x] Dialog with a path field (autocomplete from `/fs/complete`, restricted to download roots), "Move existing data" checkbox, the count and total size
+- [x] Progress and failures show as toasts and in the torrent's log; disabled with an explanation when the server can't see the files
 - Verify: Playwright `move.spec.ts`
+
+*`hello.roots` tells the console whether the server can see the data. Without roots, "Move existing data" is off and explains why, and only rtorrent's directory changes. With roots, destinations outside them are refused inline. Moves toast "Moving to", "Copying data: N%" and "Moved to" with the torrent's name. The spec moves a real file between folders in the e2e download root.*
 
 **E19.5 — Priority ↑ / ↓**
 `Depends:` E19.1, W-S5 · `Area:` `features/actions/`
-- [ ] Raises or lowers torrent priority (`d.priority`: off, low, normal, high) for the selection; current priority visible in the optional Priority column (default per Q2)
+- [x] Raises or lowers torrent priority (`d.priority`: off, low, normal, high) for the selection; current priority visible in the optional Priority column (default per Q2)
 - Verify: Playwright
 
 **E19.6 — Remove**
 `Depends:` E15.6 · `Area:` `features/actions/RemoveDialog.tsx`
-- [ ] Remove (Del) confirms with a "Don't ask again" option; Remove + data (⇧Del) always confirms, names the count, total size and first five paths, and needs the danger button
-- [ ] After removal the selection moves to the next row
+- [x] Remove (Del) confirms with a "Don't ask again" option; Remove + data (⇧Del) always confirms, names the count, total size and first five paths, and needs the danger button
+- [x] After removal the selection moves to the next row
 - Verify: Playwright `remove.spec.ts`
+
+*"Don't ask again" is the "Ask before removing" box; Settings › Interface turns it back on. Remove + data needs download roots, and data outside them fails per torrent with the server's reason. The spec deletes a real file in the e2e download root.*
 
 **E19.7 — Add torrent modal**
 `Depends:` E15.5, E16.6 · `Area:` `features/add/`
-- [ ] Frame 1c: 660px modal; segmented Magnet / URL ⇄ .torrent file; textarea "Magnet links — one per line" with bad lines marked inline in the error color; dropzone (multi-file, dragover turns border and text accent, chosen files listed, click to browse)
-- [ ] Destination (autocomplete; pre-filled from the label's default path), Label (select + new), Start immediately, Skip hash check, Sequential download (shown disabled with a tooltip unless W-S5 finds support)
-- [ ] Add disabled until at least one valid input; per-item results after submit ("added", "already added — merge trackers?", error)
+- [x] Frame 1c: 660px modal; segmented Magnet / URL ⇄ .torrent file; textarea "Magnet links — one per line" with bad lines marked inline in the error color; dropzone (multi-file, dragover turns border and text accent, chosen files listed, click to browse)
+- [x] Destination (autocomplete; pre-filled from the label's default path), Label (select + new), Start immediately, Skip hash check, Sequential download (shown disabled with a tooltip unless W-S5 finds support)
+- [x] Add disabled until at least one valid input; per-item results after submit ("added", "already added — merge trackers?", error)
 - Verify: Playwright `add.spec.ts`
+
+*Links must be a magnet with a BitTorrent info hash or any http(s) URL (tracker download links often lack `.torrent`). Links and files queued together go in one Add as two requests. The dialog closes when everything went in. Otherwise it keeps what failed, lists each result, and offers "Merge trackers" on duplicates.*
 
 **E19.8 — Drop and paste anywhere**
 `Depends:` E19.7 · `Area:` `features/add/`
-- [ ] Dropping `.torrent` files anywhere opens the modal with them queued (with a full-window drop overlay); pasting text containing magnet links on the main view opens it pre-filled
+- [x] Dropping `.torrent` files anywhere opens the modal with them queued (with a full-window drop overlay); pasting text containing magnet links on the main view opens it pre-filled
 - Verify: Playwright
+
+*A second drop or paste adds to the open dialog. Pasting into a field is ordinary typing.*
 
 **E19.9 — Magnet handler and copy magnet**
 `Depends:` E19.7 · `Area:` `features/add/`, `features/actions/`
-- [ ] Settings › Interface offers `navigator.registerProtocolHandler('magnet', '<base>/add?uri=%s')`; `/add?uri=` opens the modal pre-filled after login
-- [ ] "Copy magnet link" builds the magnet from hash, name and trackers
+- [x] Settings › Interface offers `navigator.registerProtocolHandler('magnet', '<base>/add?uri=%s')`; `/add?uri=` opens the modal pre-filled after login
+- [x] "Copy magnet link" builds the magnet from hash, name and trackers
 - Verify: Playwright
+
+*`/add` is a server route, so the link survives the login redirect. Settings › Interface is the first real settings section; the rest are E21. Ctrl+O and Ctrl+U open Add in file and magnet mode; Del and ⇧Del remove.*
+
+**Status: done (2026-11-28).** Add, start, pause, stop, recheck, label, move and remove (with or without data) work end to end against the mock, with real files in the e2e download root. The e2e server now has `download_roots` and a volume. New in the protocol: `hello.roots`, the `failing` column, `Filter.failing`, and the preferences `facetedCounts`, `confirmRemove` and `labelPaths`.
 
 ---
 

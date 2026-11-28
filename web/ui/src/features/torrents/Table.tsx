@@ -6,6 +6,7 @@ import { createEffect, createMemo, createRenderEffect, createRoot, createSignal,
 import { Icon } from "../../components/Icon";
 import { aria } from "../../components/aria";
 import { Menu, type MenuItem } from "../../components/Menu";
+import { selectionDrag } from "../../lib/actions";
 import { live, selection, view } from "../../lib/app";
 import { savePrefs } from "../../lib/prefs";
 import { columnById, columnDefs, decodeLayout, defaultLayout, encodeLayout, shownColumns, widthOf, type ColumnId, type ColumnLayout } from "../../lib/table/columns";
@@ -70,6 +71,7 @@ export function Table(props: { initialColumns?: readonly string[]; onScrollResto
         for (let i = 0; i < count; i++) {
           const row = document.createElement("div");
           row.setAttribute("role", "row");
+          row.draggable = true;
           const check = row.appendChild(document.createElement("div"));
           check.className = "cell cell-check";
           check.setAttribute("role", "gridcell");
@@ -190,6 +192,18 @@ export function Table(props: { initialColumns?: readonly string[]; onScrollResto
     setMenu({ x: event.clientX, y: event.clientY, hash });
   };
 
+  // Dragging rows carries the selection, e.g. onto a sidebar label (E18.2).
+  const onDragStart = (event: DragEvent) => {
+    const hash = rowOf(event);
+    if (!hash || !event.dataTransfer) return;
+    const slot = live.store.slotOf(hash);
+    if (slot === undefined || !selection.isSelected(slot)) selection.click(hash);
+    const n = selection.count();
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData(selectionDrag, String(n));
+    event.dataTransfer.setData("text/plain", n === 1 ? live.store.name[slot ?? live.store.slotOf(hash)!] : `${n} torrents`);
+  };
+
   const sortBy = (id: ColumnId) => {
     const current = view.state.sort;
     const descending = current.column === id ? !current.descending : false;
@@ -293,6 +307,7 @@ export function Table(props: { initialColumns?: readonly string[]; onScrollResto
           style={{ height: `${(view.version(), view.length) * rowHeight}px` }}
           onClick={onClick}
           onContextMenu={onContextMenu}
+          onDragStart={onDragStart}
         />
       </div>
       {empty() && <EmptyState kind={empty()!} />}

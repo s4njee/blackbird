@@ -104,7 +104,7 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	}
 	s.hub = hub.New(s.source, hub.Config{
 		ServerVersion: opts.Version, MaxBrowsers: cfg.Live.MaxBrowsers,
-		MaxPerUser: cfg.Live.MaxBrowsersPerUser, Logger: logger,
+		MaxPerUser: cfg.Live.MaxBrowsersPerUser, Roots: cfg.DownloadRoots, Logger: logger,
 	})
 
 	mux := http.NewServeMux()

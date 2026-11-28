@@ -17,8 +17,10 @@ export async function signIn(page: Page, path = "/") {
   await page.getByLabel("User name").fill(account.username);
   await page.getByLabel("Password").fill(account.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(path);
+  // Saved filters may add a query string until the prefs are reset.
+  const pathname = new URL(path, "http://x").pathname;
+  await page.waitForURL((url) => url.pathname === pathname);
   await resetPrefs(page);
-  await page.reload();
+  await page.goto(path);
   await expect(page).toHaveURL(path);
 }

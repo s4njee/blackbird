@@ -1,9 +1,15 @@
-import { createMemo } from "solid-js";
-import { Select } from "../../components/Field";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For } from "solid-js";
+import { aria } from "../../components/aria";
+import { Checkbox, Select } from "../../components/Field";
+import { act, actionsAvailable, selectionDrag } from "../../lib/actions";
 import { live, view } from "../../lib/app";
-import { savePrefs } from "../../lib/prefs";
-import { groupOf, type StatusGroup } from "../../lib/table/filter";
-import { count } from "../../lib/table/format";
+import type { Filter } from "../../lib/live/protocol";
+import { prefs, savePrefs } from "../../lib/prefs";
+import { countFacets, facetedLimit, labelEntries, trackerEntries } from "../../lib/table/facets";
+import type { StatusGroup } from "../../lib/table/filter";
+import { count, labelTone } from "../../lib/table/format";
+import { DiskFooter } from "./DiskFooter";
 import "./sidebar.css";
 
 const groups: { id: StatusGroup; label: string; tone: string }[] = [
@@ -15,57 +21,171 @@ const groups: { id: StatusGroup; label: string; tone: string }[] = [
   { id: "errored", label: "Errored", tone: "error" },
 ];
 
-/** Torrents per status group, recounted when rows or statuses change. */
-function useCounts() {
+/** Faceting is on unless the user turned it off for a very large session. */
+export function faceted(): boolean {
+  return prefs().facetedCounts !== false || live.store.count <= facetedLimit;
+}
+
+/** Sidebar counts, recounted when rows, their filter columns or the filter change. */
+function useFacets() {
   return createMemo(() => {
     view.version();
     live.store.rowsVersion();
-    const counts: Record<string, number> = { all: 0, downloading: 0, seeding: 0, stopped: 0, checking: 0, errored: 0 };
-    for (const slot of live.store.slots()) {
-      counts.all++;
-      counts[groupOf(live.store.statusOf(slot))]++;
-    }
-    return counts;
+    return countFacets(live.store, view.filter(), faceted());
   });
 }
 
-const choose = (id: StatusGroup) => {
-  view.setFilter({ ...view.state.filter, status: id === "all" ? undefined : id });
-};
+function setFilter(change: Partial<Filter>) {
+  const next: Filter = { ...view.state.filter, ...change };
+  for (const key of Object.keys(change) as (keyof Filter)[]) if (change[key] === undefined) delete next[key];
+  view.setFilter(next);
+}
 
-/** The sidebar (frame 1a). Status filters now; labels and trackers come with E18. */
+/** One selection per group; clicking the active item clears it. */
+const chooseStatus = (id: StatusGroup) => setFilter({ status: id === "all" || view.state.filter.status === id ? undefined : id });
+const chooseLabel = (label: string) => setFilter({ label: view.state.filter.label === label ? undefined : label });
+const chooseTracker = (tracker: string) => setFilter({ tracker: view.state.filter.tracker === tracker ? undefined : tracker, failing: undefined });
+const chooseFailing = () => setFilter({ failing: view.state.filter.failing ? undefined : true, tracker: undefined });
+
+function Item(props: {
+  active: boolean;
+  label: string;
+  count: number;
+  title?: string;
+  marker: JSX.Element;
+  onSelect: () => void;
+  onDropSelection?: () => void;
+}) {
+  const [over, setOver] = createSignal(false, { ownedWrite: true });
+  const accepts = (e: DragEvent) => !!props.onDropSelection && !!e.dataTransfer?.types.includes(selectionDrag);
+  return (
+    <li>
+      <button
+        type="button"
+        class={["sidebar-item", { "sidebar-item-active": props.active, "sidebar-item-drop": over() }]}
+        aria-pressed={aria(props.active)}
+        title={props.title}
+        onClick={() => props.onSelect()}
+        onDragOver={(e) => {
+          if (!accepts(e)) return;
+          e.preventDefault();
+          e.dataTransfer!.dropEffect = "copy";
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          setOver(false);
+          if (!accepts(e)) return;
+          e.preventDefault();
+          props.onDropSelection!();
+        }}
+      >
+        {props.marker}
+        <span class="sidebar-label">{props.label}</span>
+        <span class="sidebar-count num">{count(props.count)}</span>
+      </button>
+    </li>
+  );
+}
+
+/** The sidebar (frame 1a): status, labels and trackers, then the disk footer. */
 export function Sidebar() {
-  const counts = useCounts();
-  const active = () => view.filter().status ?? "all";
+  const facets = useFacets();
+  const filter = () => view.filter();
+  const labels = () => labelEntries(facets(), filter().label);
+  const trackers = () => trackerEntries(facets(), filter().tracker);
+  const dropLabel = (label: string) => {
+    if (actionsAvailable()) void act("set_label", { label });
+  };
   return (
     <nav class="sidebar" aria-label="Filters">
-      <h2 class="sidebar-caption">Status</h2>
-      <ul class="sidebar-list">
-        {groups.map((g) => (
-          <li>
-            <button type="button" class={["sidebar-item", { "sidebar-item-active": active() === g.id }]} aria-pressed={active() === g.id ? "true" : "false"} onClick={() => choose(g.id)}>
-              <span class={["status-dot", `dot-${g.tone}`]} aria-hidden="true" />
-              <span class="sidebar-label">{g.label}</span>
-              <span class="sidebar-count num">{count(counts()[g.id])}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div class="sidebar-scroll">
+        <h2 class="sidebar-caption">Status</h2>
+        <ul class="sidebar-list">
+          {groups.map((g) => (
+            <Item
+              active={(filter().status ?? "all") === g.id}
+              label={g.label}
+              count={facets().status[g.id]}
+              marker={<span class={["status-dot", `dot-${g.tone}`]} aria-hidden="true" />}
+              onSelect={() => chooseStatus(g.id)}
+            />
+          ))}
+        </ul>
+        {labels().length > 0 && (
+          <>
+            <h2 class="sidebar-caption sidebar-caption-gap">Labels</h2>
+            <ul class="sidebar-list">
+              <For each={labels()} keyed={(entry) => entry[0]}>
+                {(entry) => (
+                  <Item
+                    active={filter().label === entry()[0]}
+                    label={entry()[0] || "unlabeled"}
+                    count={entry()[1]}
+                    title={entry()[0] ? `${entry()[0]} — drop torrents here to label them` : "No label — drop torrents here to clear their label"}
+                    marker={<span class={["label-swatch", entry()[0] ? `swatch-${labelTone(entry()[0])}` : "swatch-none"]} aria-hidden="true" />}
+                    onSelect={() => chooseLabel(entry()[0])}
+                    onDropSelection={() => dropLabel(entry()[0])}
+                  />
+                )}
+              </For>
+            </ul>
+          </>
+        )}
+        {(trackers().length > 0 || facets().failing > 0) && (
+          <>
+            <h2 class="sidebar-caption sidebar-caption-gap">Trackers</h2>
+            <ul class="sidebar-list">
+              {(facets().failing > 0 || !!filter().failing) && (
+                <Item
+                  active={!!filter().failing}
+                  label="All trackers failing"
+                  count={facets().failing}
+                  marker={<span class="status-dot dot-error" aria-hidden="true" />}
+                  onSelect={chooseFailing}
+                />
+              )}
+              <For each={trackers()} keyed={(entry) => entry[0]}>
+                {(entry) => (
+                  <Item
+                    active={filter().tracker === entry()[0]}
+                    label={entry()[0]}
+                    count={entry()[1]}
+                    title={entry()[0]}
+                    marker={<span class="status-dot dot-tracker" aria-hidden="true" />}
+                    onSelect={() => chooseTracker(entry()[0])}
+                  />
+                )}
+              </For>
+            </ul>
+          </>
+        )}
+        {(live.store.rowsVersion(), live.store.count > facetedLimit) && (
+          <div class="sidebar-option">
+            <Checkbox
+              label="Faceted counts"
+              checked={prefs().facetedCounts !== false}
+              onChange={(on) => savePrefs({ facetedCounts: on })}
+            />
+          </div>
+        )}
+      </div>
+      <DiskFooter />
     </nav>
   );
 }
 
 /** The status filter as a dropdown, for windows too narrow for the sidebar. */
 export function StatusSelect() {
-  const counts = useCounts();
+  const facets = useFacets();
   return (
     <div class="status-select">
       <Select
         label="Status"
         hideLabel
         value={view.filter().status ?? "all"}
-        options={groups.map((g) => ({ value: g.id, label: `${g.label} (${count(counts()[g.id])})` }))}
-        onChange={(v) => choose(v as StatusGroup)}
+        options={groups.map((g) => ({ value: g.id, label: `${g.label} (${count(facets().status[g.id])})` }))}
+        onChange={(v) => setFilter({ status: v === "all" ? undefined : (v as StatusGroup) })}
       />
     </div>
   );

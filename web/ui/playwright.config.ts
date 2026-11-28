@@ -1,9 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
+import path from "node:path";
 import process from "node:process";
 
 const port = 18082;
 /** Torrents in the mock daemon; perf runs raise it (RSTORRENT_E2E_TORRENTS=10000). */
 export const torrents = Number(process.env.RSTORRENT_E2E_TORRENTS ?? 300);
+/** The server's state and its one download root; e2e specs put torrent data here. */
+export const state = path.resolve(import.meta.dirname, "e2e/.state");
+export const downloads = `${state}/downloads`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -23,9 +27,10 @@ export default defineConfig({
     {
       // A fresh users file with one account (see e2e/auth.ts) for every run.
       command:
-        "VITE_GALLERY=1 make -C .. build && rm -rf e2e/.state && " +
-        "printf 'e2e-password\\n' | ../bin/rstorrent-web user add e2e --config e2e/config.toml --password-stdin && " +
-        "../bin/rstorrent-web serve --config e2e/config.toml",
+        `VITE_GALLERY=1 make -C .. build && rm -rf e2e/.state && mkdir -p ${downloads}/archive && ` +
+        `sed 's#@STATE@#${state}#' e2e/config.toml > e2e/config.gen.toml && ` +
+        "printf 'e2e-password\\n' | ../bin/rstorrent-web user add e2e --config e2e/config.gen.toml --password-stdin && " +
+        "../bin/rstorrent-web serve --config e2e/config.gen.toml",
       env: { RSTORRENT_WEB_LISTEN: `127.0.0.1:${port}` },
       url: `http://127.0.0.1:${port}/readyz`,
     },

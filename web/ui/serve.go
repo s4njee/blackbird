@@ -40,7 +40,7 @@ func register(mux *http.ServeMux, files fs.FS, basePath string) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(page))
 	}
-	for _, route := range []string{"/{$}", "/login", "/stats", "/settings", "/settings/{section}", "/dev/gallery"} {
+	for _, route := range []string{"/{$}", "/login", "/add", "/stats", "/settings", "/settings/{section}", "/dev/gallery"} {
 		mux.HandleFunc("GET "+route, index)
 	}
 	mux.HandleFunc("GET /assets/{file}", func(w http.ResponseWriter, r *http.Request) {

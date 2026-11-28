@@ -250,6 +250,10 @@ export interface Hello {
   daemon: Daemon | null;
   columns: ColumnName[];
   user: User;
+  /**
+   * Download roots the server can reach; empty when it can't see the files.
+   */
+  roots: string[];
 }
 export interface Snapshot {
   t: "snapshot";
@@ -324,6 +328,7 @@ export interface Filter {
   status?: "all" | "downloading" | "seeding" | "stopped" | "checking" | "errored";
   label?: string;
   tracker?: string;
+  failing?: boolean;
 }
 export interface Selector {
   filter: Filter;

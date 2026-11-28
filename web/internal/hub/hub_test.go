@@ -352,9 +352,9 @@ func newTestHub(t *testing.T, src *fakeSource, cfg Config) (*Hub, *httptest.Serv
 
 func TestHubSnapshotDeltaAndGlobal(t *testing.T) {
 	src := newFakeSource(5)
-	h, server := newTestHub(t, src, Config{})
+	h, server := newTestHub(t, src, Config{Roots: []string{"/srv/downloads"}})
 	b := connect(t, server, "admin")
-	if kind, data := b.next(); kind != "hello" || !strings.Contains(string(data), `"rpc":"json"`) {
+	if kind, data := b.next(); kind != "hello" || !strings.Contains(string(data), `"rpc":"json"`) || !strings.Contains(string(data), `"roots":["/srv/downloads"]`) {
 		t.Fatalf("first frame %s", data)
 	}
 	b.until("snapshot")

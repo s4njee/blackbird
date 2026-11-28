@@ -1,5 +1,9 @@
 listen = "127.0.0.1:18082"
 state_file = ".state/state.json"
+# playwright.config.ts writes config.gen.toml with @STATE@ as this folder's
+# absolute .state path: roots must be absolute, and each run starts empty.
+download_roots = ["@STATE@/downloads"]
+volumes = [{ path = "/", name = "/" }]
 
 [daemon]
 url = "scgi://127.0.0.1:15600"

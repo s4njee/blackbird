@@ -1,6 +1,7 @@
 import { Match, Switch } from "solid-js";
 import { Button } from "../../components/Button";
 import { view } from "../../lib/app";
+import { openAdd } from "../../lib/dialogs";
 
 /** Loading shimmer, the empty session, and a filter that matches nothing (E17.8). */
 export function EmptyState(props: { kind: "loading" | "none" | "filtered" }) {
@@ -21,8 +22,8 @@ export function EmptyState(props: { kind: "loading" | "none" | "filtered" }) {
         <div class="table-empty">
           <p>No torrents yet</p>
           <div class="table-empty-actions">
-            <Button variant="primary" icon="plus" disabled tip="Not available yet">Add torrent</Button>
-            <Button icon="link" disabled tip="Not available yet">Add magnet</Button>
+            <Button variant="primary" icon="plus" shortcut="Ctrl+O" onClick={() => openAdd({ mode: "file" })}>Add torrent</Button>
+            <Button icon="link" shortcut="Ctrl+U" onClick={() => openAdd({ mode: "magnet" })}>Add magnet</Button>
           </div>
         </div>
       </Match>

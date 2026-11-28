@@ -1,7 +1,8 @@
 // Main-window shortcuts (E16.7). They never fire while typing in a field
 // or while a dialog or menu has the keyboard.
-import { act, actionsAvailable } from "./actions";
+import { act, actionsAvailable, requestRemove } from "./actions";
 import { live, selection, view } from "./app";
+import { openAdd } from "./dialogs";
 
 export interface KeyHandlers {
   focusFilter: () => void;
@@ -32,11 +33,23 @@ function startOrPause() {
   void act(anyIdle ? "start" : "pause");
 }
 
+/** Text pasted on the main view that holds magnet links opens Add torrent with them (E19.8). */
+export function handlePaste(event: ClipboardEvent, links: (text: string) => string[]): boolean {
+  if (typing(event.target) || busy()) return false;
+  const found = links(event.clipboardData?.getData("text") ?? "");
+  if (!found.length) return false;
+  event.preventDefault();
+  openAdd({ mode: "magnet", uris: found.join("\n") });
+  return true;
+}
+
 export function handleKey(event: KeyboardEvent, handlers: KeyHandlers): boolean {
   if (event.defaultPrevented || typing(event.target) || busy()) return false;
   const mod = event.ctrlKey || event.metaKey;
   const key = event.key;
   if (mod && key.toLowerCase() === "a") selection.selectAll();
+  else if (mod && key.toLowerCase() === "o") openAdd({ mode: "file" });
+  else if (mod && key.toLowerCase() === "u") openAdd({ mode: "magnet" });
   else if (mod && key.toLowerCase() === "j") handlers.toggleDetail();
   else if (mod && key.toLowerCase() === "b") handlers.toggleSidebar();
   else if (mod) return false;
@@ -50,6 +63,7 @@ export function handleKey(event: KeyboardEvent, handlers: KeyHandlers): boolean 
   else if (key === "Home") selection.move(-view.length, event.shiftKey);
   else if (key === "End") selection.move(view.length, event.shiftKey);
   else if (key === " " && !selection.isEmpty() && actionsAvailable()) startOrPause();
+  else if (key === "Delete" && !selection.isEmpty()) requestRemove(event.shiftKey);
   else return false;
   event.preventDefault();
   return true;
