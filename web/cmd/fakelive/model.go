@@ -159,7 +159,7 @@ func (m *model) snapshot(seq uint64) protocol.Snapshot {
 			hash(id), name(id), size, done, status(id), seeds, id % 119, down, up, eta,
 			float64(id%700) / 100, id % len(dictionary.Labels), m.start.Unix() - int64(id)*600,
 			id % len(dictionary.Trackers), id % len(dictionary.Directories), msg,
-			done * uint64(id%700) / 100, finishedAt(id, m.start), queuePosition(id), id % 4,
+			done * uint64(id%700) / 100, finishedAt(id, m.start), queuePosition(id), id % 4, status(id) == "Errored",
 		}
 		rows.IDs = append(rows.IDs, uint32(id))
 		for col, value := range row {

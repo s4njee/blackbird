@@ -75,6 +75,13 @@ func validPrefs(p protocol.Preferences) error {
 			return err
 		}
 	}
+	if p.LabelPaths != nil {
+		for label, path := range *p.LabelPaths {
+			if len(label) > 200 || !filepath.IsAbs(path) {
+				return errors.New("label paths must be absolute")
+			}
+		}
+	}
 	if p.DetailHeight != nil && *p.DetailHeight > 10000 || p.SidebarWidth != nil && *p.SidebarWidth > 10000 {
 		return errors.New("sizes are at most 10000 pixels")
 	}
@@ -174,6 +181,15 @@ func mergePrefs(into *protocol.Preferences, from protocol.Preferences) {
 	}
 	if from.DetailOpen != nil {
 		into.DetailOpen = from.DetailOpen
+	}
+	if from.FacetedCounts != nil {
+		into.FacetedCounts = from.FacetedCounts
+	}
+	if from.ConfirmRemove != nil {
+		into.ConfirmRemove = from.ConfirmRemove
+	}
+	if from.LabelPaths != nil {
+		into.LabelPaths = from.LabelPaths
 	}
 	if from.SidebarWidth != nil {
 		into.SidebarWidth = from.SidebarWidth

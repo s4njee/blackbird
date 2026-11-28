@@ -15,13 +15,14 @@ type Derived struct {
 	ExternalPause   bool
 	ETA, SwarmSeeds OptionalUint32
 	SwarmPeers      OptionalUint32
+	// TrackersFailing is set when every enabled tracker's last announce failed.
+	TrackersFailing bool
 }
 
 type derivedRow struct {
 	Derived
-	smoothed   float32
-	zeroSince  time.Time
-	allFailing bool
+	smoothed  float32
+	zeroSince time.Time
 }
 
 func (s *Store) sampleDerived(id ID, rate uint64, now time.Time) Mask {
@@ -53,7 +54,7 @@ func (s *Store) deriveStatus(id ID, now time.Time) Mask {
 	d := &s.derived[id]
 	flags := s.flags[id]
 	stalled := !d.zeroSince.IsZero() && now.Sub(d.zeroSince) >= stallAfter
-	status := statusFor(flags, s.sizes[id], s.messages[id], d.allFailing && s.peers[id] == 0, stalled)
+	status := statusFor(flags, s.sizes[id], s.messages[id], d.TrackersFailing && s.peers[id] == 0, stalled)
 	external := status == Paused && flags.Has(Started) && !flags.Has(PausedByUs)
 	return change(&d.Status, status, StatusChanged) | change(&d.ExternalPause, external, FlagsChanged)
 }
@@ -95,7 +96,7 @@ func (s *Store) applySwarmAt(rows []SwarmRow, now time.Time) Delta {
 		prior := s.eventBefore(id)
 		mask := change(&d.SwarmSeeds, seeds, SwarmChanged) |
 			change(&d.SwarmPeers, peers, SwarmChanged) |
-			change(&d.allFailing, failing, FlagsChanged)
+			change(&d.TrackersFailing, failing, FlagsChanged)
 		if mask != 0 {
 			mask |= s.deriveStatus(id, now)
 			s.aggregate.update(before, s.aggregateRow(id))

@@ -89,6 +89,7 @@ const (
 	colFinished
 	colQueue
 	colPriority
+	colFailing
 	columnCount
 )
 
@@ -100,7 +101,8 @@ var maskColumns = []struct {
 	{engine.Rates, []int{colDown, colUp}},
 	{engine.Progress, []int{colCompleted, colRatio}},
 	{engine.Uploaded, []int{colRatio, colUploaded}},
-	{engine.FlagsChanged, []int{colStatus}},
+	{engine.FlagsChanged, []int{colStatus, colFailing}},
+	{engine.SwarmChanged, []int{colFailing}},
 	{engine.StatusChanged, []int{colStatus}},
 	{engine.Peers, []int{colSeeds, colPeers}},
 	{engine.ETAChanged, []int{colETA}},
@@ -187,6 +189,8 @@ func value(t engine.Torrent, column int, d *dictionary) any {
 		return queue(t)
 	case colPriority:
 		return t.Priority
+	case colFailing:
+		return t.TrackersFailing
 	}
 	return nil
 }
@@ -204,6 +208,7 @@ type columns struct {
 	uploaded, finished            []uint64
 	queue                         []*uint32
 	priority                      []uint8
+	failing                       []bool
 }
 
 func newColumns(n int) *columns {
@@ -213,7 +218,7 @@ func newColumns(n int) *columns {
 		up: make([]uint64, 0, n), added: make([]uint64, 0, n), seeds: make([]uint32, 0, n),
 		peers: make([]uint32, 0, n), eta: make([]*uint32, 0, n), ratio: make([]float64, 0, n),
 		label: make([]int, 0, n), tracker: make([]int, 0, n), dir: make([]int, 0, n), messages: make([]int, 0, n),
-		uploaded: make([]uint64, 0, n), finished: make([]uint64, 0, n), queue: make([]*uint32, 0, n), priority: make([]uint8, 0, n),
+		uploaded: make([]uint64, 0, n), finished: make([]uint64, 0, n), queue: make([]*uint32, 0, n), priority: make([]uint8, 0, n), failing: make([]bool, 0, n),
 	}
 }
 
@@ -238,6 +243,7 @@ func (c *columns) add(t engine.Torrent, d *dictionary) {
 	c.finished = append(c.finished, finished(t))
 	c.queue = append(c.queue, queue(t))
 	c.priority = append(c.priority, t.Priority)
+	c.failing = append(c.failing, t.TrackersFailing)
 }
 
 // list returns the columns in protocol.Columns order.
@@ -245,7 +251,7 @@ func (c *columns) list() []any {
 	return []any{
 		c.hash, c.name, c.size, c.completed, c.status, c.seeds, c.peers, c.down,
 		c.up, c.eta, c.ratio, c.label, c.added, c.tracker, c.dir, c.messages,
-		c.uploaded, c.finished, c.queue, priorityList(c.priority),
+		c.uploaded, c.finished, c.queue, priorityList(c.priority), c.failing,
 	}
 }
 

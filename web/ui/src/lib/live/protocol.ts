@@ -33,7 +33,8 @@ export type ColumnName =
   | "uploaded"
   | "finished"
   | "queue"
-  | "priority";
+  | "priority"
+  | "failing";
 export type Cell = (boolean | number | string) | null;
 export type Level = "info" | "warn" | "error";
 export type SettingValue = boolean | number | string | null;
@@ -415,6 +416,11 @@ export interface Preferences {
   detailTab?: DetailTab;
   sidebarWidth?: number;
   detailOpen?: boolean;
+  facetedCounts?: boolean;
+  confirmRemove?: boolean;
+  labelPaths?: {
+    [k: string]: string;
+  };
 }
 export interface OK {
   ok: boolean;

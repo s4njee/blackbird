@@ -7,7 +7,7 @@ const Version = 0
 var Columns = []string{
 	"hash", "name", "size", "completed", "status", "seeds", "peers",
 	"down", "up", "eta", "ratio", "label", "added", "tracker", "directory", "message",
-	"uploaded", "finished", "queue", "priority",
+	"uploaded", "finished", "queue", "priority", "failing",
 }
 
 const (
@@ -356,6 +356,12 @@ type Preferences struct {
 	SidebarWidth *uint32   `json:"sidebarWidth,omitempty"`
 	DetailTab    *string   `json:"detailTab,omitempty"`
 	Filters      *Filter   `json:"filters,omitempty"`
+	// FacetedCounts makes each sidebar group count with the other groups' filters.
+	FacetedCounts *bool `json:"facetedCounts,omitempty"`
+	// ConfirmRemove is false after "Don't ask again" on removing (data stays).
+	ConfirmRemove *bool `json:"confirmRemove,omitempty"`
+	// LabelPaths is each label's default save path.
+	LabelPaths *map[string]string `json:"labelPaths,omitempty"`
 }
 
 type OK struct {

@@ -40,6 +40,7 @@ export const columnNames = [
   "finished",
   "queue",
   "priority",
+  "failing",
 ] as const;
 export type ColumnName = (typeof columnNames)[number];
 
@@ -95,6 +96,8 @@ export class LiveStore {
   queue = new Float64Array(0);
   /** 0 off, 1 low, 2 normal, 3 high. */
   priority = new Uint8Array(0);
+  /** 1 when every enabled tracker is failing. */
+  failing = new Uint8Array(0);
 
   dict: Record<Kind, string[]> = { labels: [], trackers: [], directories: [], messages: [] };
   /** Server id of each slot; -1 when free. */
@@ -198,6 +201,9 @@ export class LiveStore {
     const priority = new Uint8Array(next).fill(2);
     priority.set(this.priority);
     this.priority = priority;
+    const failing = new Uint8Array(next);
+    failing.set(this.failing);
+    this.failing = failing;
     const ids = new Int32Array(next).fill(-1);
     ids.set(this.slotId);
     this.slotId = ids;
@@ -277,6 +283,9 @@ export class LiveStore {
         break;
       case "priority":
         this.priority[slot] = value as number;
+        break;
+      case "failing":
+        this.failing[slot] = value ? 1 : 0;
         break;
     }
   }
@@ -378,6 +387,17 @@ export class LiveStore {
     }
     if (added.length || removed.length) this.setRowsVersion((v) => v + 1);
     this.emit({ type: "delta", added, removed, changed });
+  }
+
+  /**
+   * Applies a change made in this browser before the server confirms it
+   * (an optimistic status). The next delta replaces it with the truth.
+   */
+  local(slot: number, column: ColumnName, value: unknown) {
+    if (this.slotId[slot] < 0) return;
+    this.set(slot, columnNames.indexOf(column), value);
+    this.bump(slot);
+    this.emit({ type: "delta", added: [], removed: [], changed: new Map([[slot, bit[column]]]) });
   }
 
   /** Forget everything until the next snapshot (resync or epoch change). */
