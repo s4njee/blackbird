@@ -172,7 +172,8 @@ type ActionRequest struct {
 	Action        string  `json:"action"`
 	Label         *string `json:"label,omitempty"`
 	Priority      *uint8  `json:"priority,omitempty"`
-	QueuePosition *uint32 `json:"queuePosition,omitempty"`
+	QueuePosition *uint32 `json:"queuePosition,omitempty"` // 1-based
+	QueueMove     *string `json:"queueMove,omitempty"`     // top, up, down or bottom
 }
 
 type MoveRequest struct {

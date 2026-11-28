@@ -64,6 +64,33 @@ Use JSON unless otherwise specified. In production the session cookie identifies
 
 `/healthz` returns `ok` and `/metrics` uses the Prometheus text format. These routes sit outside `/api/v1`.
 
+## Scripting with curl
+
+Sign in once, keep the cookie, and send the returned CSRF token with every change:
+
+```sh
+base=http://127.0.0.1:8080
+token=$(curl -s -c jar -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"…"}' "$base/api/v1/session" | jq -r .csrfToken)
+
+# Pause two torrents
+curl -s -b jar -H "X-CSRF-Token: $token" -H 'Content-Type: application/json' \
+  -d '{"action":"pause","hashes":["0000000000000000000000000000000000000007","0000000000000000000000000000000000000009"]}' \
+  "$base/api/v1/torrents/actions"
+
+# Label every downloading torrent except one; retry safely with the same key
+curl -s -b jar -H "X-CSRF-Token: $token" -H 'Content-Type: application/json' -H 'Idempotency-Key: relabel-1' \
+  -d '{"action":"set_label","label":"iso","selector":{"filter":{"status":"downloading"},"except":["0000000000000000000000000000000000000007"]}}' \
+  "$base/api/v1/torrents/actions"
+
+# Move a torrent to the top of the queue
+curl -s -b jar -H "X-CSRF-Token: $token" -H 'Content-Type: application/json' \
+  -d '{"action":"queue_move","queueMove":"top","hashes":["0000000000000000000000000000000000000009"]}' \
+  "$base/api/v1/torrents/actions"
+```
+
+Actions are `start`, `pause`, `stop` (`d.stop` and `d.close`), `recheck`, `reannounce`, `force_start`, `set_label` (with `label`), `set_priority` (with `priority` 0–3: off, low, normal, high) and `queue_move` (with `queueMove` top/up/down/bottom, or a 1-based `queuePosition`). A selector's filter has the browser's meaning: `status` is a sidebar group, `label` and `tracker` match exactly (an empty label means unlabeled), and `search` terms must all match the name, or `label:`, `tracker:`, `path:`, `hash:` or `status:` with a value. A request with an `Idempotency-Key` that is retried within 60 seconds gets the first response again (with `Idempotent-Replayed: true`); the same key with a different body is refused with 422. Every change is written to the server log as an `audit` line with the user, address, action, count and first five hashes.
+
 ## Working with the contract
 
 Run `pnpm -C web/ui gen:protocol` after changing the schema and `go test ./protocol` from `web` to validate the Go wire shapes. The fake server returns canned responses. Run `go run ./cmd/fakelive --torrents 10000 --churn 2500` from `web`. To inspect a full snapshot with the CLI, use `websocat -B 16777216 ws://127.0.0.1:8090/api/live`. To use it from Vite, set `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090`.

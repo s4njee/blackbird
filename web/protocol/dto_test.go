@@ -33,7 +33,7 @@ func TestDTOsMatchSchema(t *testing.T) {
 	emptyDict := Dictionary{Labels: []string{}, Trackers: []string{}, Directories: []string{}, Messages: []string{}}
 	hashes := Targets{Hashes: []string{hash}}
 	selector := Targets{Selector: &Selector{Filter: Filter{Status: "stopped"}, Except: []string{hash}}}
-	label, high, zero := "iso", uint8(3), uint32(0)
+	label, high, zero, one, top := "iso", uint8(3), uint32(0), uint32(1), "top"
 	point := HistoryPoint{TS: 1795500000, Down: 512, Up: 16}
 	files := []File{{Path: "file.iso", Size: 4096, Done: 512, Priority: "normal"}}
 	peers := []Peer{{Address: "192.0.2.12", Port: 51413, Have: 0.5, Client: "rTorrent"}}
@@ -73,7 +73,8 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"Targets", hashes},
 		{"ActionRequest", ActionRequest{Targets: hashes, Action: "set_label", Label: &label}},
 		{"ActionRequest", ActionRequest{Targets: selector, Action: "set_priority", Priority: &high}},
-		{"ActionRequest", ActionRequest{Targets: hashes, Action: "queue_move", QueuePosition: &zero}},
+		{"ActionRequest", ActionRequest{Targets: hashes, Action: "queue_move", QueuePosition: &one}},
+		{"ActionRequest", ActionRequest{Targets: selector, Action: "queue_move", QueueMove: &top}},
 		{"RemoveRequest", RemoveRequest{Targets: hashes, WithData: true}},
 		{"MoveRequest", MoveRequest{Targets: selector, Directory: "/mnt/data"}},
 		{"BatchResult", BatchResult{OK: []string{}, Failed: []Failure{{Hash: hash, Fault: "missing"}}}},

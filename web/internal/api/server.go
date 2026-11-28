@@ -52,6 +52,7 @@ type Server struct {
 	daemon   *daemon // nil without [daemon] url
 	source   hub.Source
 	hub      *hub.Hub
+	idem     *idempotency
 	handler  http.Handler
 }
 
@@ -73,7 +74,7 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: cfg, opts: opts, log: logger, users: users, sessions: sessions}
+	s := &Server{cfg: cfg, opts: opts, log: logger, users: users, sessions: sessions, idem: newIdempotency()}
 	s.auth = auth.New(auth.Options{
 		Users: users, Sessions: sessions, Proxies: cfg.Proxies, TrustedHeader: cfg.Auth.TrustedHeader,
 		NoAuth: opts.NoAuth, BasePath: cfg.BasePath, SessionMax: cfg.Auth.SessionMax.Std(), Logger: logger,
@@ -89,6 +90,7 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /api/live", s.auth.Require(http.HandlerFunc(s.live)))
+	s.routes(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")

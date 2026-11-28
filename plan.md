@@ -619,12 +619,15 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *The hub encodes one shared delta and one global frame per tick, so cost per browser is mostly the socket write. Deltas carry a new `dictBase` (dictionary additions start there), which lets a browser that joined between deltas skip entries it already has. Added ids replace rows and removing an unknown id does nothing. `hello.daemon` is now null before the first connection. A model test churns rows, labels and messages for 60 ticks while browsers join at different times, then checks each browser's rebuilt table against the source. Every frame in the tests is validated against the schema, and 15 repeated race runs pass. Measured with 20 browsers on 10,000 mock torrents (Ryzen 9 7900X): 11.2 KiB/s wire traffic per browser (22.6 KiB/s decompressed), server CPU 0.98% of one core, peak RSS 130.9 MiB, no gaps or resyncs. Argon2's 64 MiB work area stayed resident after each sign-in (about +128 MiB), so the server now returns it to the OS after hashing; RSS after a sign-in went from 199 to 39 MiB. The mock produced about 22 event frames per second per browser from simulated state changes; E16 should batch toasts. Hidden tabs get nothing, and on return they get a resync and a snapshot rather than a replay of missed deltas.*
 
 
-**E15.4 — Torrent action endpoints** — in progress (story/E15.4-actions)
+**E15.4 — Torrent action endpoints**
 `Depends:` E14.4, E15.2 · `Area:` `internal/api/actions.go`
-- [ ] `POST /api/v1/torrents/actions` for start, pause, stop (`d.stop` + `d.close`), recheck, reannounce, set_label, set_priority, queue_move (top/up/down/bottom), force_start; `hashes` or `selector`; per-hash results
-- [ ] Optional `Idempotency-Key` header de-duplicates retries for 60 s
-- [ ] Each mutation goes to the audit log: time, user, action, count, first 5 hashes
+- [x] `POST /api/v1/torrents/actions` for start, pause, stop (`d.stop` + `d.close`), recheck, reannounce, set_label, set_priority, queue_move (top/up/down/bottom), force_start; `hashes` or `selector`; per-hash results
+- [x] Optional `Idempotency-Key` header de-duplicates retries for 60 s
+- [x] Each mutation goes to the audit log: time, user, action, count, first 5 hashes
 - Verify: `go test ./internal/api -run Actions`; curl examples in `web/protocol/protocol.md`
+
+*Queue moves are a new engine command, `QueueMove`. It takes a direction or a 1-based position, moves the targets as a block in queue order, and writes only the positions that change. It runs on the polling loop and, being a user action, needs no queue lease. The request schema gained `queueMove`, and `queuePosition` now starts at 1. Selectors use the sidebar's status groups (§4.5), exact label and tracker matches, and the search prefixes from E18.5, so the server picks the same rows the browser shows. An Idempotency-Key replays the first response for 60 s; the same key with a different body gets 422, and 5xx responses aren't cached. Tests run the real engine against the Rust mock: pause, a selector relabelling 11 of 12, priority, queue top, a partial failure, eight malformed requests, the CSRF check, the audit lines and idempotent retries.*
+
 
 **E15.5 — Add endpoint**
 `Depends:` E15.4 · `Area:` `internal/api/add.go`

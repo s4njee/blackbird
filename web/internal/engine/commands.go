@@ -41,6 +41,8 @@ type Command struct {
 	Hashes   []string
 	Label    string
 	Priority uint8
+	Move     string // QueueMove direction
+	Position uint32 // QueueMove target place, 1-based
 }
 
 type CommandResult struct {
@@ -76,6 +78,10 @@ func (e *Engine) QueueCommand(command Command) (<-chan CommandReport, error) {
 	case SetPriority:
 		if command.Priority > 3 {
 			return nil, errors.New("torrent priority must be between 0 and 3")
+		}
+	case QueueMove:
+		if err := validQueueMove(command); err != nil {
+			return nil, err
 		}
 	default:
 		return nil, fmt.Errorf("unknown torrent action %q", command.Action)
@@ -153,7 +159,11 @@ func (s *scheduler) drainCommands(ctx context.Context) error {
 				s.engine.rejectCommands(pending[i:], ErrDisconnected)
 				return err
 			}
-			if err := s.soft("Command", s.execute(ctx, command)); err != nil {
+			run := s.execute
+			if command.Action == QueueMove {
+				run = s.executeQueueMove
+			}
+			if err := s.soft("Command", run(ctx, command)); err != nil {
 				s.engine.rejectCommands(pending[i+1:], ErrDisconnected)
 				return err
 			}

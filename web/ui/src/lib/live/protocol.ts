@@ -96,6 +96,7 @@ export type ActionRequest =
       label?: string;
       priority?: number;
       queuePosition?: number;
+      queueMove?: "top" | "up" | "down" | "bottom";
     }
   | {
       selector: Selector;
@@ -112,6 +113,7 @@ export type ActionRequest =
       label?: string;
       priority?: number;
       queuePosition?: number;
+      queueMove?: "top" | "up" | "down" | "bottom";
     };
 export type MoveRequest =
   | {
