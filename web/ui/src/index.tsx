@@ -1,5 +1,6 @@
 import { render } from "@solidjs/web";
 import { App } from "./app/App";
+import "./styles/base.css";
 import "./styles/shell.css";
 
 const root = document.getElementById("root");

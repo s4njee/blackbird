@@ -3,21 +3,25 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.21.0",
-  "engines": { "node": ">=22.13.0" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/compress.mjs",
-    "check": "tsc --noEmit && eslint .",
+    "check": "tsc --noEmit && eslint . && node scripts/check-css.mjs",
     "test": "vitest run",
     "e2e": "playwright test",
     "gen:protocol": "node scripts/gen-protocol.mjs"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans": "5.3.0",
     "@solidjs/router": "2.0.1",
     "@solidjs/web": "2.0.3",
     "solid-js": "2.0.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@solidjs/testing-library": "1.0.0-rc.2",

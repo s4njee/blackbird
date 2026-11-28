@@ -688,12 +688,15 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E16: App shell and theming (`web/ui`)
 
-**E16.1 — Tokens, fonts, base styles** — in progress (story/E16.1-tokens)
+**E16.1 — Tokens, fonts, base styles**
 `Depends:` E12.3, E12.4 · `Area:` `src/styles/`
-- [ ] `tokens.css` is the only place colors and sizes are defined; components use `var(--…)`; a lint rule forbids hex colors in component CSS
-- [ ] IBM Plex Sans 400/500/600 self-hosted as woff2 (OFL licence file included); `font-variant-numeric: tabular-nums` utility used on every numeric cell
-- [ ] The accent is one variable with the four design alternates; changing it recolors everything accent-derived (tints computed with `color-mix`)
+- [x] `tokens.css` is the only place colors and sizes are defined; components use `var(--…)`; a lint rule forbids hex colors in component CSS
+- [x] IBM Plex Sans 400/500/600 self-hosted as woff2 (OFL licence file included); `font-variant-numeric: tabular-nums` utility used on every numeric cell
+- [x] The accent is one variable with the four design alternates; changing it recolors everything accent-derived (tints computed with `color-mix`)
 - Verify: `pnpm check` (lint), visual check against frame 1a
+
+*`pnpm check` now runs `scripts/check-css.mjs`, which rejects hex, `rgb()`, `hsl()` and similar colour literals in any CSS or TSX outside `tokens.css`. The Latin subset of IBM Plex Sans (400/500/600, woff2) comes from `@fontsource/ibm-plex-sans` 5.3.0 and is bundled into the binary; the OFL licence is in `src/styles/fonts/`. Accent alternates set `data-accent` on `<html>` (`lib/accent.ts`): `--accent` points at the alternate token, tints follow through `color-mix`, and accent-coloured text is mixed from the accent. The `.num` class applies tabular figures. The visual check is part of the M14 shell screenshots.*
+
 
 **E16.2 — Layout**
 `Depends:` E16.1 · `Area:` `src/app/Main.tsx`, `features/layout/`

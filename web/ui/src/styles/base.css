@@ -1,0 +1,81 @@
+@import "./fonts.css";
+@import "./tokens.css";
+
+/* The accent is one variable; tints are color-mix()ed from it in tokens.css.
+   Alternates swap the variable and derive the tinted-text shade. */
+:root[data-accent="red"] {
+  --accent: var(--accent-alternate-red);
+}
+:root[data-accent="blue"] {
+  --accent: var(--accent-alternate-blue);
+}
+:root[data-accent="green"] {
+  --accent: var(--accent-alternate-green);
+}
+:root[data-accent="red"],
+:root[data-accent="blue"],
+:root[data-accent="green"] {
+  --accent-text: color-mix(in srgb, var(--accent) 55%, var(--text-primary));
+}
+
+:root {
+  color-scheme: dark;
+  background: var(--bg-canvas);
+  color: var(--text-body);
+  font-family: var(--font-sans);
+  font-size: var(--type-control);
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--accent-text);
+}
+
+/* Tabular numerals for every value that updates live. */
+.num {
+  font-variant-numeric: var(--font-numerals);
+}
+
+:focus-visible {
+  outline: var(--space-2) solid var(--accent);
+  outline-offset: var(--space-1);
+}
+
+::selection {
+  background: var(--accent-tint-hover);
+}
+
+* {
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
