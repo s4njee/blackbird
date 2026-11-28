@@ -1030,12 +1030,14 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E21: Settings route
 
-**E21.1 — Settings shell — in progress (codex/story/E21.1-settings-shell)**
+**E21.1 — Settings shell**
 `Depends:` E15.8, E16.8 · `Area:` `features/settings/`
-- [ ] Frame 1d: 180px nav (General, Connection, Bandwidth, Queue, Directories, Labels, Interface, Advanced), content with rows on a 230px / 1fr grid; each row shows the label and, under it, the real rtorrent key
-- [ ] Dirty tracking: Save and Revert disabled until something changes; leaving with unsaved changes asks first
-- [ ] Inline validation (port 1–65535, rates ≥ 0, …); Save writes changed keys in order and shows per-key results
+- [x] Frame 1d: 180px nav (General, Connection, Bandwidth, Queue, Directories, Labels, Interface, Advanced), content with rows on a 230px / 1fr grid; each row shows the label and, under it, the real rtorrent key
+- [x] Dirty tracking: Save and Revert disabled until something changes; leaving with unsaved changes asks first
+- [x] Inline validation (port 1–65535, rates ≥ 0, …); Save writes changed keys in order and shows per-key results
 - Verify: Playwright `settings.spec.ts`
+
+*The form reads the ordered Go catalogue. Playwright verified port validation, discard cancellation, clearing edits and PATCH of only the changed key.*
 
 **E21.2 — Connection and Bandwidth**
 `Depends:` E21.1 · `Area:` `features/settings/sections/`
