@@ -7,6 +7,7 @@ const Version = 0
 var Columns = []string{
 	"hash", "name", "size", "completed", "status", "seeds", "peers",
 	"down", "up", "eta", "ratio", "label", "added", "tracker", "directory", "message",
+	"uploaded", "finished", "queue", "priority",
 }
 
 const (

@@ -29,7 +29,11 @@ export type ColumnName =
   | "added"
   | "tracker"
   | "directory"
-  | "message";
+  | "message"
+  | "uploaded"
+  | "finished"
+  | "queue"
+  | "priority";
 export type Cell = (boolean | number | string) | null;
 export type Level = "info" | "warn" | "error";
 export type SettingValue = boolean | number | string | null;

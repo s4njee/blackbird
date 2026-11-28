@@ -36,6 +36,10 @@ export const columnNames = [
   "tracker",
   "directory",
   "message",
+  "uploaded",
+  "finished",
+  "queue",
+  "priority",
 ] as const;
 export type ColumnName = (typeof columnNames)[number];
 
@@ -84,6 +88,13 @@ export class LiveStore {
   tracker = new Uint32Array(0);
   directory = new Uint32Array(0);
   message = new Uint32Array(0);
+  uploaded = new Float64Array(0);
+  /** Unix seconds the download completed; 0 if not yet. */
+  finished = new Float64Array(0);
+  /** Queue position (1 = first); NaN when not queued. */
+  queue = new Float64Array(0);
+  /** 0 off, 1 low, 2 normal, 3 high. */
+  priority = new Uint8Array(0);
 
   dict: Record<Kind, string[]> = { labels: [], trackers: [], directories: [], messages: [] };
   /** Server id of each slot; -1 when free. */
@@ -172,6 +183,9 @@ export class LiveStore {
     this.eta = f64(this.eta);
     this.ratio = f64(this.ratio);
     this.added = f64(this.added);
+    this.uploaded = f64(this.uploaded);
+    this.finished = f64(this.finished);
+    this.queue = f64(this.queue);
     this.seeds = u32(this.seeds);
     this.peers = u32(this.peers);
     this.label = u32(this.label);
@@ -181,6 +195,9 @@ export class LiveStore {
     const status = new Uint8Array(next);
     status.set(this.status);
     this.status = status;
+    const priority = new Uint8Array(next).fill(2);
+    priority.set(this.priority);
+    this.priority = priority;
     const ids = new Int32Array(next).fill(-1);
     ids.set(this.slotId);
     this.slotId = ids;
@@ -248,6 +265,18 @@ export class LiveStore {
         break;
       case "message":
         this.message[slot] = value as number;
+        break;
+      case "uploaded":
+        this.uploaded[slot] = value as number;
+        break;
+      case "finished":
+        this.finished[slot] = value as number;
+        break;
+      case "queue":
+        this.queue[slot] = value === null ? NaN : (value as number);
+        break;
+      case "priority":
+        this.priority[slot] = value as number;
         break;
     }
   }

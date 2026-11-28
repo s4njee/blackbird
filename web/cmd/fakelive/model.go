@@ -159,6 +159,7 @@ func (m *model) snapshot(seq uint64) protocol.Snapshot {
 			hash(id), name(id), size, done, status(id), seeds, id % 119, down, up, eta,
 			float64(id%700) / 100, id % len(dictionary.Labels), m.start.Unix() - int64(id)*600,
 			id % len(dictionary.Trackers), id % len(dictionary.Directories), msg,
+			done * uint64(id%700) / 100, finishedAt(id, m.start), queuePosition(id), id % 4,
 		}
 		rows.IDs = append(rows.IDs, uint32(id))
 		for col, value := range row {
@@ -224,4 +225,18 @@ func (m *model) detail(id int, tab string, seq uint64) any {
 	default:
 		return nil
 	}
+}
+
+func finishedAt(id int, start time.Time) int64 {
+	if size, done := progress(id); size > 0 && done == size {
+		return start.Unix() - int64(id)*300
+	}
+	return 0
+}
+
+func queuePosition(id int) any {
+	if status(id) == "Queued" {
+		return id%50 + 1
+	}
+	return nil
 }

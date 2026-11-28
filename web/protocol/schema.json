@@ -98,7 +98,11 @@
         "added",
         "tracker",
         "directory",
-        "message"
+        "message",
+        "uploaded",
+        "finished",
+        "queue",
+        "priority"
       ]
     },
     "Cell": {

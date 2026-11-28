@@ -85,6 +85,10 @@ const (
 	colTracker
 	colDirectory
 	colMessage
+	colUploaded
+	colFinished
+	colQueue
+	colPriority
 	columnCount
 )
 
@@ -95,7 +99,7 @@ var maskColumns = []struct {
 }{
 	{engine.Rates, []int{colDown, colUp}},
 	{engine.Progress, []int{colCompleted, colRatio}},
-	{engine.Uploaded, []int{colRatio}},
+	{engine.Uploaded, []int{colRatio, colUploaded}},
 	{engine.FlagsChanged, []int{colStatus}},
 	{engine.StatusChanged, []int{colStatus}},
 	{engine.Peers, []int{colSeeds, colPeers}},
@@ -103,7 +107,9 @@ var maskColumns = []struct {
 	{engine.Name, []int{colName}},
 	{engine.Size, []int{colSize, colRatio}},
 	{engine.Label, []int{colLabel}},
-	{engine.Dates, []int{colAdded}},
+	{engine.Dates, []int{colAdded, colFinished}},
+	{engine.Queue, []int{colQueue}},
+	{engine.Priority, []int{colPriority}},
 	{engine.Tracker, []int{colTracker}},
 	{engine.Directory, []int{colDirectory}},
 	{engine.Message, []int{colMessage}},
@@ -127,6 +133,16 @@ func columnsFor(mask engine.Mask) []int {
 }
 
 func added(t engine.Torrent) uint64 { return uint64(max(0, t.AddedAt)) }
+
+func finished(t engine.Torrent) uint64 { return uint64(max(0, t.FinishedAt)) }
+
+func queue(t engine.Torrent) *uint32 {
+	if !t.QueuePosition.Valid {
+		return nil
+	}
+	position := t.QueuePosition.Value
+	return &position
+}
 
 // value encodes one cell.
 func value(t engine.Torrent, column int, d *dictionary) any {
@@ -163,6 +179,14 @@ func value(t engine.Torrent, column int, d *dictionary) any {
 		return d.id(directories, t.Directory)
 	case colMessage:
 		return d.id(messages, t.Message)
+	case colUploaded:
+		return t.UpTotal
+	case colFinished:
+		return finished(t)
+	case colQueue:
+		return queue(t)
+	case colPriority:
+		return t.Priority
 	}
 	return nil
 }
@@ -177,6 +201,9 @@ type columns struct {
 	eta                           []*uint32
 	ratio                         []float64
 	label, tracker, dir, messages []int
+	uploaded, finished            []uint64
+	queue                         []*uint32
+	priority                      []uint8
 }
 
 func newColumns(n int) *columns {
@@ -186,6 +213,7 @@ func newColumns(n int) *columns {
 		up: make([]uint64, 0, n), added: make([]uint64, 0, n), seeds: make([]uint32, 0, n),
 		peers: make([]uint32, 0, n), eta: make([]*uint32, 0, n), ratio: make([]float64, 0, n),
 		label: make([]int, 0, n), tracker: make([]int, 0, n), dir: make([]int, 0, n), messages: make([]int, 0, n),
+		uploaded: make([]uint64, 0, n), finished: make([]uint64, 0, n), queue: make([]*uint32, 0, n), priority: make([]uint8, 0, n),
 	}
 }
 
@@ -206,6 +234,10 @@ func (c *columns) add(t engine.Torrent, d *dictionary) {
 	c.tracker = append(c.tracker, d.id(trackers, t.TrackerHost))
 	c.dir = append(c.dir, d.id(directories, t.Directory))
 	c.messages = append(c.messages, d.id(messages, t.Message))
+	c.uploaded = append(c.uploaded, t.UpTotal)
+	c.finished = append(c.finished, finished(t))
+	c.queue = append(c.queue, queue(t))
+	c.priority = append(c.priority, t.Priority)
 }
 
 // list returns the columns in protocol.Columns order.
@@ -213,6 +245,7 @@ func (c *columns) list() []any {
 	return []any{
 		c.hash, c.name, c.size, c.completed, c.status, c.seeds, c.peers, c.down,
 		c.up, c.eta, c.ratio, c.label, c.added, c.tracker, c.dir, c.messages,
+		c.uploaded, c.finished, c.queue, priorityList(c.priority),
 	}
 }
 
@@ -247,4 +280,13 @@ type deltaJSON struct {
 	Changed  [][]any                 `json:"changed"`
 	Dict     protocol.Dictionary     `json:"dict"`
 	DictBase protocol.DictionaryBase `json:"dictBase"`
+}
+
+// priorityList keeps priorities as JSON numbers; a []uint8 would encode as base64.
+func priorityList(p []uint8) []int {
+	out := make([]int, len(p))
+	for i, v := range p {
+		out[i] = int(v)
+	}
+	return out
 }
