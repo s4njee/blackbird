@@ -607,7 +607,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 *Sessions persist across restarts in `sessions.json`, which stores only SHA-256 ids. Each session carries a password-hash fingerprint, so `user passwd` or `user remove` from the CLI ends it at once. A missing Origin is accepted on mutations (curl), while a mismatched one is refused; the CSRF token is always required. Three failed sign-ins are free, then waits double from 1 s to 5 minutes per address and per user. Proxy-header and `--no-auth` users get HMAC-derived CSRF tokens. The Origin check (`auth.Service.SameOrigin`) also guards the WebSocket upgrade, which arrives with E15.3. Session listing, revoking and password change have endpoints now (`/api/v1/sessions`, `/api/v1/password`); their UI is E21.6. The login page also handles the setup link. The TypeScript generator now emits every schema definition (REST DTOs were missing before). Auth tests, the server tests and five Playwright specs pass.*
 
 
-**E15.3 — Live hub**
+**E15.3 — Live hub** — in progress (story/E15.3-live-hub)
 `Depends:` E14.3, E12.6 · `Area:` `internal/hub/`, `internal/api/live.go`
 - [ ] `/api/live` implements the protocol spec: `hello`, `snapshot`, coalesced `delta` (≤ 1/s per browser), `global` 1 Hz, `history`, `detail`, `event`, `resync`; consumes `sub`, `focus`, `visible`, `visibility`
 - [ ] Backpressure: if a browser's outgoing queue passes a size limit, pending deltas are dropped and it gets a fresh snapshot
