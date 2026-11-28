@@ -30,7 +30,7 @@ export function validateSetting(key: SettingKey, input: SettingInput): Validated
   if (key.kind === "choice") {
     return key.options?.some((option) => option.value === value) ? { value } : { error: "Choose a value." };
   }
-  if (/[\u0000\r\n]/.test(input) || new TextEncoder().encode(value).length > 4096) {
+  if (["\0", "\r", "\n"].some((character) => input.includes(character)) || new TextEncoder().encode(value).length > 4096) {
     return { error: "Enter a single line of at most 4,096 bytes." };
   }
   if (key.id === "network.port_range") {
