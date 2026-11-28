@@ -314,7 +314,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M14 Web main window** | W-front | Shell, theme, virtualized table | E16, E17 | Scroll 10k live torrents at 60 fps in Chrome and Firefox | done (2026-11-28) |
 | **M15 Web filters & actions** | W-front | Sidebar, search, actions, Add torrent | E18, E19 | Add, start, pause, label, move, remove-with-data end to end | done (2026-11-28) |
 | **M16 Web detail panel** | W-front | Files, Peers, Trackers, Transfer, Pieces | E20 | All five tabs live for the focused torrent | done (2026-11-28) |
-| **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | in progress |
+| **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | done (2026-11-28) |
 | **M18 Web hardening & release** | W | Perf, load, security, a11y, packaging | E23 | `rstorrent-web` 2.0.0-rc: static binary, Docker image, AUR | not started |
 | **M19 Desktop v2 look** | D | Restyle to frames 2a | E24 | Desktop matches 2a side by side; desktop NFRs unchanged | not started |
 | **M20 Desktop v2 features** | D | Servers, SSH, Connect sheet, Preferences, tray, notifications | E25 | Two servers connected at once, one over SSH | not started |
@@ -1039,7 +1039,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [x] Inline validation (port 1–65535, rates ≥ 0, …); Save writes changed keys in order and shows per-key results
 - Verify: Playwright `settings.spec.ts`
 
-*The form reads the ordered Go catalogue. Playwright verified port validation, discard cancellation, clearing edits and PATCH of only the changed key.*
+*The form reads the ordered Go catalogue. Playwright verified port validation, discard cancellation, clearing edits, PATCH of only the changed key and recovery from a partial save.*
 
 **E21.2 — Connection and Bandwidth**
 `Depends:` E21.1 · `Area:` `features/settings/sections/`
@@ -1062,7 +1062,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [x] Labels: rename (bulk relabel), delete (clears), color, default save path
 - Verify: Playwright
 
-*Playwright verified persistent directory and label preferences and bulk relabelling. The move-on-complete destination is saved as a draft until E26.1 installs and reads the shared daemon rule.*
+*Playwright verified persistent directory and label preferences, bulk renaming and clearing labels. The move-on-complete destination is saved as a draft until E26.1 installs and reads the shared daemon rule.*
 
 **E21.5 — Interface**
 `Depends:` E21.1 · `Area:` `features/settings/sections/Interface.tsx`
@@ -1081,6 +1081,8 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 #### Epic E22: Stats route
 
+**Status: done (2026-11-28).** Statistics uses the existing live stream and current disk totals.
+
 **E22.1 — Stat cards**
 `Depends:` E15.8, E16.8 · `Area:` `features/stats/`
 - [x] Frame 1e: five cards — Download (rate, N active), Upload (rate, N seeding), Session ratio (up/down totals), Torrents (count, stopped · errored), Disk free (free of total across N volumes)
@@ -1096,11 +1098,15 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 *Vitest checked the 3,600-second window and peak geometry. Chromium rendered the hour-long fixture, verified pointer and keyboard readouts, and passed the chart screenshot and axe checks.*
 
-**E22.3 — Volumes and space by label — in progress (codex/story/E22.3-storage-stats)**
+**E22.3 — Volumes and space by label**
 `Depends:` E22.1 · `Area:` `features/stats/`
-- [ ] Volumes: path, `used / total · free`, 8px bar colored by pressure (accent < 75%, warn ≥ 75%, error ≥ 90%)
-- [ ] Space by label: color square, name, bar scaled to the largest label, size
+- [x] Volumes: path, `used / total · free`, 8px bar colored by pressure (accent < 75%, warn ≥ 75%, error ≥ 90%)
+- [x] Space by label: color square, name, bar scaled to the largest label, size
 - Verify: Vitest
+
+*Vitest verified the 75% and 90% pressure boundaries and the label bar scale. Chromium checked the rendered meters, unavailable volumes and axe results.*
+
+*M17 exit verification passed against the mock and Docker rtorrent 0.15.7. The full browser regression suite passed 48 tests with two opt-in performance tests skipped on that run. Both performance tests then passed at 10,000 torrents. Chromium and Firefox scroll work p95 was 3.5 ms and 7.0 ms, respectively, with no long tasks.*
 
 ---
 

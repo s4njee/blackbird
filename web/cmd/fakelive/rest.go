@@ -3,12 +3,15 @@ package main
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"rstorrent/web/internal/settings"
 	"rstorrent/web/protocol"
 )
 
@@ -43,14 +46,8 @@ func (m *model) routes() http.Handler {
 	mux.HandleFunc("POST "+api+"torrents/{hash}/trackers", m.torrentMutation(
 		echoJSON[protocol.TrackerMutation](func(protocol.TrackerMutation) any { return protocol.OK{OK: true} })))
 
-	mux.HandleFunc("GET "+api+"settings", response(protocol.Settings{Values: map[string]any{"protocol.pex": true, "network.port_range": "51413-51413"}}))
-	mux.HandleFunc("PATCH "+api+"settings", echoJSON[protocol.Settings](func(r protocol.Settings) any {
-		if r.Values == nil {
-			r.Values = map[string]any{}
-		}
-		return r
-	}))
-	mux.HandleFunc("GET "+api+"settings/rc-snippet", response(protocol.RCSnippet{Text: "protocol.pex.set = yes\n"}))
+	mountSettings(mux)
+	mux.HandleFunc("GET "+api+"sessions", response(protocol.SessionList{Sessions: []protocol.SessionInfo{}}))
 	total, free := uint64(8000000000000), uint64(4900000000000)
 	mux.HandleFunc("GET "+api+"stats", response(protocol.Stats{
 		Volumes:  []protocol.Volume{{Path: "/mnt/data", Name: "data", Total: &total, Free: &free}},
@@ -69,6 +66,66 @@ func (m *model) routes() http.Handler {
 	mux.HandleFunc("GET "+api+"prefs", response(protocol.Preferences{}))
 	mux.HandleFunc("PATCH "+api+"prefs", echoJSON[protocol.Preferences](func(r protocol.Preferences) any { return r }))
 	return mux
+}
+
+// mountSettings keeps settings in the fake process so the UI can read back changes.
+func mountSettings(mux *http.ServeMux) {
+	var mu sync.Mutex
+	values := make(map[string]any, len(settings.Catalogue))
+	for _, key := range settings.Catalogue {
+		switch key.Kind {
+		case settings.Boolean:
+			values[key.ID] = false
+		case settings.Integer:
+			values[key.ID] = max(key.Min, 0)
+		case settings.Text:
+			values[key.ID] = ""
+		default:
+			values[key.ID] = nil
+		}
+	}
+	values["network.port_range"] = "51413-51413"
+	values["protocol.pex"] = true
+	values["directory.default"] = "/mnt/data"
+	values[settings.QueueDown] = 5
+	values[settings.QueueSlowM] = 2
+	catalogue := settings.Describe()
+	mux.HandleFunc("GET "+api+"settings", func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		snapshot := maps.Clone(values)
+		mu.Unlock()
+		reply(w, http.StatusOK, protocol.Settings{Values: snapshot, Catalogue: catalogue})
+	})
+	mux.HandleFunc("PATCH "+api+"settings", echoJSON[protocol.Settings](func(request protocol.Settings) any {
+		mu.Lock()
+		defer mu.Unlock()
+		result := protocol.SettingsResult{Failed: []protocol.SettingFailure{}}
+		for _, id := range slices.Sorted(maps.Keys(request.Values)) {
+			if _, ok := settings.Lookup(id); !ok {
+				result.Failed = append(result.Failed, protocol.SettingFailure{Key: id, Fault: "unknown setting"})
+			}
+		}
+		for _, key := range settings.Catalogue {
+			raw, ok := request.Values[key.ID]
+			if !ok {
+				continue
+			}
+			value, err := key.Validate(raw)
+			if err != nil {
+				result.Failed = append(result.Failed, protocol.SettingFailure{Key: key.ID, Fault: err.Error()})
+			} else {
+				values[key.ID] = value
+			}
+		}
+		result.Values = maps.Clone(values)
+		return result
+	}))
+	mux.HandleFunc("GET "+api+"settings/rc-snippet", func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		text := settings.Snippet(values)
+		mu.Unlock()
+		reply(w, http.StatusOK, protocol.RCSnippet{Text: text})
+	})
 }
 
 func reply(w http.ResponseWriter, status int, data any) {

@@ -70,6 +70,12 @@ Behind a proxy that authenticates users itself, set `trusted_proxies` and `auth.
 
 Every response carries a strict Content Security Policy (same-origin only, no inline script or style), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `frame-ancestors 'none'`. Console markup must use classes rather than literal `style=""` attributes. HTTPS responses also carry HSTS.
 
+## Settings and statistics
+
+Open **Settings** from the top bar to edit connection, bandwidth, queue and download defaults. The form shows the underlying configuration key and reports each result after saving. General includes password and session controls. Advanced shows the current values, polling overrides and a copyable `.rtorrent.rc` snippet.
+
+Open **Statistics** from the status bar for live transfer totals, the last hour of throughput, disk pressure and space by label. Hover over the chart or focus it and use the arrow keys to inspect a sample. Move-on-complete saves a destination draft. The shared daemon rule is tracked in E26.1, and queue ownership is tracked in E26.3.
+
 ## Daemon connection settings
 
 ```toml

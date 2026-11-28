@@ -192,17 +192,8 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		s.daemonError(w, err)
 		return
 	}
-	catalogue := make([]protocol.SettingKey, 0, len(settings.Catalogue))
-	for _, key := range settings.Catalogue {
-		entry := protocol.SettingKey{ID: key.ID, Label: key.Label, Section: key.Section, Kind: string(key.Kind),
-			Unit: key.Unit, Hint: key.Hint, Min: key.Min, Max: key.Max, Path: key.Path}
-		for _, option := range key.Options {
-			entry.Options = append(entry.Options, protocol.SettingOption{Value: option.Value, Label: option.Label})
-		}
-		catalogue = append(catalogue, entry)
-	}
 	polls := s.daemon.engine.PollStats()
-	httpx.WriteJSON(w, http.StatusOK, protocol.Settings{Values: values, Catalogue: catalogue, Polling: &protocol.PollingSettings{
+	httpx.WriteJSON(w, http.StatusOK, protocol.Settings{Values: values, Catalogue: settings.Describe(), Polling: &protocol.PollingSettings{
 		ActiveMS: polls.ActiveInterval.Milliseconds(), FullMS: polls.FullInterval.Milliseconds(), Backoff: polls.BackoffLevel, Overrides: s.cfg.Polling.Overrides(),
 	}})
 }

@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"rstorrent/web/protocol"
 )
 
 type Kind string
@@ -110,6 +112,20 @@ var Catalogue = []Key{
 	{ID: QueueSeeds, Label: "Max active seeds", Section: "queue", Kind: Integer, Min: 0, Max: 100000, Server: true, Hint: "0 = unlimited"},
 	{ID: QueueSlow, Label: "Don't count torrents slower than", Section: "queue", Kind: Integer, Unit: "KiB/s", Min: 0, Max: 1 << 20, Server: true, Hint: "0 = count every torrent"},
 	{ID: QueueSlowM, Label: "…for at least", Section: "queue", Kind: Integer, Unit: "minutes", Min: 0, Max: 1440, Server: true},
+}
+
+// Describe returns the public controls in the order the server applies them.
+func Describe() []protocol.SettingKey {
+	catalogue := make([]protocol.SettingKey, 0, len(Catalogue))
+	for _, key := range Catalogue {
+		entry := protocol.SettingKey{ID: key.ID, Label: key.Label, Section: key.Section, Kind: string(key.Kind),
+			Unit: key.Unit, Hint: key.Hint, Min: key.Min, Max: key.Max, Path: key.Path}
+		for _, option := range key.Options {
+			entry.Options = append(entry.Options, protocol.SettingOption{Value: option.Value, Label: option.Label})
+		}
+		catalogue = append(catalogue, entry)
+	}
+	return catalogue
 }
 
 // Lookup finds a key by id.

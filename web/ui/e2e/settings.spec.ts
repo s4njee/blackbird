@@ -30,6 +30,28 @@ test("settings validate edits, warn before leaving, and save changed keys", asyn
   await expect(save).toBeDisabled();
 });
 
+test("a partial save keeps the failed value editable", async ({ page }) => {
+  await signIn(page, "/settings/bandwidth");
+  const get = await page.request.get("/api/v1/settings");
+  const { values } = await get.json();
+  await page.route("**/api/v1/settings", (route) => route.request().method() === "PATCH"
+    ? route.fulfill({ json: {
+      values: { ...values, "throttle.global_down.max_rate": 808 },
+      failed: [{ key: "throttle.global_up.max_rate", fault: "Daemon refused this rate" }],
+    } }) : route.continue());
+  const download = page.getByRole("textbox", { name: "Global download limit" });
+  const upload = page.getByRole("textbox", { name: "Global upload limit" });
+  await download.fill("808");
+  await upload.fill("809");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Save results" })).toContainText("Global upload limit · Daemon refused this rate");
+  await expect(upload).toHaveValue("809");
+  await expect(upload).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Revert", exact: true }).click();
+  await expect(download).toHaveValue("808");
+  await expect(upload).toHaveValue(String(values["throttle.global_up.max_rate"]));
+});
+
 test("bandwidth saves normal and alternative limits in catalogue order", async ({ page }) => {
   await signIn(page, "/settings/bandwidth");
   const normal = page.getByRole("textbox", { name: "Global download limit" });
@@ -86,17 +108,32 @@ test("directory rules and label preferences persist, and rename relabels torrent
   await page.getByRole("textbox", { name: "Label name" }).fill("Software e2e");
   await page.getByRole("textbox", { name: "Default save path" }).fill("/downloads/software");
   await page.getByRole("combobox", { name: "Label colour" }).selectOption("up");
+  const relabel = page.waitForResponse((response) => response.url().endsWith("/api/v1/torrents/actions") && response.ok());
   await page.getByRole("button", { name: "Save label" }).click();
   await expect(page.getByText("Label saved.")).toBeVisible();
+  const { ok: hashes } = await (await relabel).json();
+  expect(hashes.length).toBeGreaterThan(0);
   await page.reload();
   await names.selectOption("Software e2e");
   await expect(page.getByRole("textbox", { name: "Default save path" })).toHaveValue("/downloads/software");
   await expect(page.getByRole("combobox", { name: "Label colour" })).toHaveValue("up");
 
-  // Restore the fixture label for other specs sharing the daemon.
-  await page.getByRole("textbox", { name: "Label name" }).fill("Software");
-  await page.getByRole("button", { name: "Save label" }).click();
-  await expect(page.getByText("Label saved.")).toBeVisible();
+  try {
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "Clear label", exact: true }).click();
+    await expect(page.getByText("Label cleared.")).toBeVisible();
+    await expect(names.getByRole("option", { name: "Software e2e", exact: true })).toHaveCount(0);
+  } finally {
+    // Restore exactly the fixture torrents changed by this test.
+    await page.evaluate(async (restored) => {
+      const session = await (await fetch("/api/v1/session")).json();
+      const response = await fetch("/api/v1/torrents/actions", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": session.csrfToken },
+        body: JSON.stringify({ action: "set_label", label: "Software", hashes: restored }),
+      });
+      if (!response.ok) throw new Error("fixture restore failed");
+    }, hashes);
+  }
 });
 
 test("interface preferences reset columns and request notification permission", async ({ page, context }) => {
