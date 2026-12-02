@@ -340,7 +340,18 @@ export interface Visibility {
 }
 export interface Filter {
   search?: string;
-  status?: "all" | "downloading" | "seeding" | "stopped" | "checking" | "errored";
+  status?:
+    | "all"
+    | "downloading"
+    | "seeding"
+    | "stopped"
+    | "checking"
+    | "errored"
+    | "completed"
+    | "active"
+    | "inactive"
+    | "queued"
+    | "stalled";
   label?: string;
   tracker?: string;
   failing?: boolean;

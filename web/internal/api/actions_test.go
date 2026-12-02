@@ -29,6 +29,11 @@ func TestActionsTargetsAndFilters(t *testing.T) {
 		row.TrackersFailing = spec.status == engine.Errored || spec.status == engine.Stalled
 		rows = append(rows, row)
 	}
+	// Rates and completion for the overlapping groups: 1 downloads, 2 seeds
+	// (complete, uploading), 3 is complete but stopped, 4 and 5 are idle.
+	rows[0].Size, rows[0].Completed, rows[0].DownRate = 1000, 500, 50
+	rows[1].Size, rows[1].Completed, rows[1].UpRate = 1000, 1000, 100
+	rows[2].Size, rows[2].Completed = 10, 10
 	hash := func(i int) string { return fmt.Sprintf("%040X", i) }
 	iso, empty, debian := "iso", "", "debian.org"
 	for _, tc := range []struct {
@@ -45,6 +50,11 @@ func TestActionsTargetsAndFilters(t *testing.T) {
 		{"all", protocol.Targets{Selector: &protocol.Selector{}}, []int{1, 2, 3, 4, 5}, ""},
 		{"downloading group", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Status: "downloading"}}}, []int{1, 5}, ""},
 		{"stopped group", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Status: "stopped"}}}, []int{3}, ""},
+		{"completed group", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Status: "completed"}}}, []int{2, 3}, ""},
+		{"active group", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Status: "active"}}}, []int{1, 2}, ""},
+		{"inactive group", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Status: "inactive"}}}, []int{3, 4, 5}, ""},
+		{"stalled group", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Status: "stalled"}}}, []int{5}, ""},
+		{"queued group", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Status: "queued"}}}, nil, ""},
 		{"label and except", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Label: &iso}, Except: []string{hash(2)}}}, []int{1, 5}, ""},
 		{"unlabeled", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Label: &empty}}}, []int{4}, ""},
 		{"tracker", protocol.Targets{Selector: &protocol.Selector{Filter: protocol.Filter{Tracker: &debian}}}, []int{1, 5}, ""},

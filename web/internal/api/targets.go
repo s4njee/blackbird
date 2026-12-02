@@ -65,13 +65,24 @@ func resolve(targets protocol.Targets, rows []engine.Torrent) ([]string, error) 
 	return nil, errors.New("send hashes or a selector")
 }
 
-// statusGroups are the web sidebar's status filters (plan §4.5).
-var statusGroups = map[string][]engine.Status{
-	"downloading": {engine.Downloading, engine.Stalled, engine.FetchingMetadata},
-	"seeding":     {engine.Seeding},
-	"stopped":     {engine.Paused, engine.CompletedStatus, engine.QueuedStatus},
-	"checking":    {engine.Checking},
-	"errored":     {engine.Errored},
+func statusIn(statuses ...engine.Status) func(engine.Torrent) bool {
+	return func(t engine.Torrent) bool { return slices.Contains(statuses, t.Status) }
+}
+
+// statusGroups are the web sidebar's status filters (plan §4.5,
+// docs/spec/status.md). They may overlap: a seeding torrent is also
+// Completed, and Active or Inactive.
+var statusGroups = map[string]func(engine.Torrent) bool{
+	"downloading": statusIn(engine.Downloading, engine.Stalled, engine.FetchingMetadata),
+	"seeding":     statusIn(engine.Seeding),
+	"stopped":     statusIn(engine.Paused, engine.CompletedStatus, engine.QueuedStatus),
+	"checking":    statusIn(engine.Checking),
+	"errored":     statusIn(engine.Errored),
+	"completed":   func(t engine.Torrent) bool { return t.Size > 0 && t.Completed >= t.Size },
+	"active":      func(t engine.Torrent) bool { return t.DownRate > 0 || t.UpRate > 0 },
+	"inactive":    func(t engine.Torrent) bool { return t.DownRate == 0 && t.UpRate == 0 },
+	"queued":      statusIn(engine.QueuedStatus),
+	"stalled":     statusIn(engine.Stalled),
 }
 
 // compileFilter builds the server side of the console's filter: a status
@@ -85,7 +96,7 @@ func compileFilter(filter protocol.Filter) (func(engine.Torrent) bool, error) {
 		if !ok {
 			return nil, fmt.Errorf("unknown status filter %q", filter.Status)
 		}
-		tests = append(tests, func(t engine.Torrent) bool { return slices.Contains(group, t.Status) })
+		tests = append(tests, group)
 	}
 	if filter.Label != nil {
 		label := *filter.Label

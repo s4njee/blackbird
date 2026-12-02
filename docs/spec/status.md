@@ -39,6 +39,16 @@ Rust stores Fetching metadata as Downloading and distinguishes it in presentatio
 | Checking | Checking | Checking |
 | Errored | Errors | Errored |
 
+The web console adds five groups that overlap the ones above (E29.1). Each counts every torrent that matches, so a seeding torrent appears under Seeding, Completed, and Active or Inactive. The server's selectors use the same definitions.
+
+| Web filter | Matches |
+|---|---|
+| Completed | Size above zero and completed bytes at least the size, whatever the status |
+| Active | Download or upload rate above zero |
+| Inactive | Download and upload rates both zero |
+| Queued | Status Queued |
+| Stalled | Status Stalled |
+
 ## ETA and swarm counts
 
 On every slim poll, update the single-precision smoothed rate while started, active, and incomplete. Use `alpha × rate + (1 − alpha) × previous` with a default alpha of 0.3 and an initial value of zero. Reset the rate to zero when the torrent leaves that state. If the smoothed rate is at least 1 byte/s and size exceeds completed bytes, divide remaining bytes by the smoothed rate in double precision, truncate, and cap at `u32::MAX`. All other cases have a null ETA. UI formatting may show infinity while seeding.

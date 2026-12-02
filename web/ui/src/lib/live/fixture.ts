@@ -25,8 +25,8 @@ function row(id: number, rand: ReturnType<typeof generator>): Record<string, unk
     status: rand.pick(statuses as readonly Status[]),
     seeds: rand.int(50),
     peers: rand.int(90),
-    down: rand.int(1e6),
-    up: rand.int(1e6),
+    down: rand.next() < 0.5 ? 0 : rand.int(1e6),
+    up: rand.next() < 0.5 ? 0 : rand.int(1e6),
     eta: rand.next() < 0.3 ? null : rand.int(1e5),
     ratio: rand.int(40) / 10,
     label: rand.int(labels.length),
@@ -63,9 +63,10 @@ export function randomDelta(store: LiveStore, seq: number, nextId: number, rand:
   const changed: Delta["changed"] = [];
   for (let k = 0; k < 20 && ids.length; k++) {
     const id = rand.pick(ids);
-    const which = rand.int(4);
-    const column = ["status", "label", "tracker", "failing"][which];
-    const value = which === 0 ? rand.pick(statuses) : which === 1 ? rand.int(labels.length) : which === 2 ? rand.int(trackers.length) : rand.next() < 0.5;
+    const which = rand.int(6);
+    const column = ["status", "label", "tracker", "failing", "down", "up"][which];
+    const value =
+      which === 0 ? rand.pick(statuses) : which === 1 ? rand.int(labels.length) : which === 2 ? rand.int(trackers.length) : which === 3 ? rand.next() < 0.5 : rand.next() < 0.5 ? 0 : rand.int(1e6);
     changed.push([id, columnNames.indexOf(column as (typeof columnNames)[number]), value]);
   }
   const added = [nextId, nextId + 1];

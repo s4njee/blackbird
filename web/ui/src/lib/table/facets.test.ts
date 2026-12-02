@@ -3,9 +3,9 @@ import { generator, labels, randomDelta, randomStore, trackers } from "../live/f
 import type { Filter } from "../live/protocol";
 import type { LiveStore } from "../live/store";
 import { countFacets, labelEntries, trackerEntries } from "./facets";
-import { compile, groupOf, type StatusGroup } from "./filter";
+import { compile, groupOf, statusTests, type StatusGroup } from "./filter";
 
-const groups: StatusGroup[] = ["all", "downloading", "seeding", "stopped", "checking", "errored"];
+const groups: StatusGroup[] = ["all", "downloading", "seeding", "stopped", "checking", "errored", "completed", "active", "inactive", "queued", "stalled"];
 
 /** Rows matching a filter, the slow way. */
 function brute(store: LiveStore, filter: Filter): number {
@@ -36,10 +36,11 @@ describe("sidebar counts", () => {
       next = step.nextId;
       store.delta(step.delta);
       const facets = countFacets(store, {}, true);
-      const recount: Record<string, number> = { all: 0, downloading: 0, seeding: 0, stopped: 0, checking: 0, errored: 0 };
+      const recount: Record<string, number> = { all: 0, downloading: 0, seeding: 0, stopped: 0, checking: 0, errored: 0, completed: 0, active: 0, inactive: 0, queued: 0, stalled: 0 };
       for (const slot of store.slots()) {
         recount.all++;
         recount[groupOf(store.statusOf(slot))]++;
+        for (const group of ["completed", "active", "inactive", "queued", "stalled"] as const) if (statusTests[group](store, slot)) recount[group]++;
       }
       expect(facets.status).toEqual(recount);
       expect(facets.status.all).toBe(store.count);
@@ -70,7 +71,7 @@ describe("sidebar counts", () => {
 
   test("labels list alphabetically with unlabeled last; trackers by count (E18.2, E18.3)", () => {
     const facets = {
-      status: { all: 0, downloading: 0, seeding: 0, stopped: 0, checking: 0, errored: 0 },
+      status: { all: 0, downloading: 0, seeding: 0, stopped: 0, checking: 0, errored: 0, completed: 0, active: 0, inactive: 0, queued: 0, stalled: 0 },
       labels: new Map([["media", 2], ["", 3], ["Apps", 1]]),
       trackers: new Map([["b.example", 2], ["a.example", 2], ["big.example", 9], ["", 4]]),
       failing: 0,
@@ -81,5 +82,24 @@ describe("sidebar counts", () => {
     expect(labelEntries({ ...facets, labels: new Map([["iso", 1]]) }, "kernel")).toEqual([["iso", 1], ["kernel", 0]]);
     expect(trackerEntries(facets)).toEqual([["big.example", 9], ["a.example", 2], ["b.example", 2]]);
     expect(trackerEntries(facets, "gone.example").at(-1)).toEqual(["gone.example", 0]);
+  });
+});
+
+describe("rate-based views (E29.1)", () => {
+  test("Active and Inactive follow rate changes incrementally", async () => {
+    const { TorrentView, comparator } = await import("./view");
+    for (const status of ["active", "inactive", "completed"] as const) {
+      const store = randomStore(300, 21);
+      const view = new TorrentView(store, { status }, { column: "name", descending: false });
+      const rand = generator(13);
+      let next = 300;
+      for (let seq = 1; seq <= 30; seq++) {
+        const step = randomDelta(store, seq, next, rand);
+        next = step.nextId;
+        store.delta(step.delta);
+        const expected = [...store.slots()].filter((s) => view.matches(s)).sort(comparator(store, view.state.sort));
+        expect([...view.order.subarray(0, view.length)], `${status} after delta ${seq}`).toEqual(expected);
+      }
+    }
   });
 });

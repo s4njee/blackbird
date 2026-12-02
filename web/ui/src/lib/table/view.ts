@@ -6,7 +6,7 @@ import { createSignal, type Accessor, type Setter } from "solid-js";
 import type { Filter } from "../live/protocol";
 import { bit, type ColumnName, type LiveStore, type StoreEvent } from "../live/store";
 import type { ColumnId } from "./columns";
-import { compile, filterColumns, type Predicate } from "./filter";
+import { compile, filterColumnsFor, type Predicate } from "./filter";
 
 export interface Sort {
   column: ColumnId;
@@ -125,6 +125,7 @@ export class TorrentView {
   setFilter(filter: Filter) {
     this.current = { ...this.current, filter };
     this.predicate = compile(filter);
+    this.updateRelevant();
     this.setFilterSignal(filter);
     this.rebuild();
   }
@@ -146,7 +147,7 @@ export class TorrentView {
   private updateRelevant() {
     let mask = bit.name | bit.hash; // tie-breakers
     for (const column of sortSources[this.current.sort.column]) mask |= bit[column];
-    for (const column of filterColumns) mask |= bit[column];
+    for (const column of filterColumnsFor(this.current.filter)) mask |= bit[column];
     this.relevant = mask;
   }
 

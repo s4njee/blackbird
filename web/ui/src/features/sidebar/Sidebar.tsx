@@ -4,6 +4,7 @@ import { aria } from "../../components/aria";
 import { Checkbox, Select } from "../../components/Field";
 import { act, actionsAvailable, selectionDrag } from "../../lib/actions";
 import { live, view } from "../../lib/app";
+import { bit } from "../../lib/live/store";
 import type { Filter } from "../../lib/live/protocol";
 import { prefs, savePrefs } from "../../lib/prefs";
 import { countFacets, facetedLimit, labelEntries, trackerEntries } from "../../lib/table/facets";
@@ -12,14 +13,39 @@ import { count, labelTone } from "../../lib/table/format";
 import { DiskFooter } from "./DiskFooter";
 import "./sidebar.css";
 
-const groups: { id: StatusGroup; label: string; tone: string }[] = [
-  { id: "all", label: "All", tone: "all" },
-  { id: "downloading", label: "Downloading", tone: "active" },
-  { id: "seeding", label: "Seeding", tone: "complete" },
-  { id: "stopped", label: "Stopped", tone: "stopped" },
-  { id: "checking", label: "Checking", tone: "active" },
-  { id: "errored", label: "Error", tone: "error" },
+// Blackbird's order; Completed, Active, Inactive, Queued and Stalled
+// overlap the others (docs/spec/status.md).
+const groups: { id: StatusGroup; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "downloading", label: "Downloading" },
+  { id: "seeding", label: "Seeding" },
+  { id: "completed", label: "Completed" },
+  { id: "active", label: "Active" },
+  { id: "inactive", label: "Inactive" },
+  { id: "stopped", label: "Stopped" },
+  { id: "queued", label: "Queued" },
+  { id: "stalled", label: "Stalled" },
+  { id: "checking", label: "Checking" },
+  { id: "errored", label: "Error" },
 ];
+
+// Active and Inactive count by rate, which every delta can change; the
+// table's own version only moves for its filter's columns.
+const [rateTick, setRateTick] = createSignal(0, { ownedWrite: true });
+let watchingRates = false;
+function watchRates() {
+  if (watchingRates) return;
+  watchingRates = true;
+  live.store.subscribe((event) => {
+    if (event.type !== "delta") return;
+    for (const mask of event.changed.values()) {
+      if (mask & (bit.down | bit.up)) {
+        setRateTick((n) => n + 1);
+        return;
+      }
+    }
+  });
+}
 
 /** Faceting is on unless the user turned it off for a very large session. */
 export function faceted(): boolean {
@@ -28,9 +54,11 @@ export function faceted(): boolean {
 
 /** Sidebar counts, recounted when rows, their filter columns or the filter change. */
 function useFacets() {
+  watchRates();
   return createMemo(() => {
     view.version();
     live.store.rowsVersion();
+    rateTick();
     return countFacets(live.store, view.filter(), faceted());
   });
 }

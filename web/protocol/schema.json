@@ -952,7 +952,12 @@
             "seeding",
             "stopped",
             "checking",
-            "errored"
+            "errored",
+            "completed",
+            "active",
+            "inactive",
+            "queued",
+            "stalled"
           ]
         },
         "label": {

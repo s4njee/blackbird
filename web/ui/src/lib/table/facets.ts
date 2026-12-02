@@ -3,7 +3,7 @@
 // search, so the numbers say what clicking an item would show.
 import type { Filter } from "../live/protocol";
 import { statuses, type LiveStore } from "../live/store";
-import { compileParts, groupOf, type StatusGroup } from "./filter";
+import { compileParts, groupOf, type BaseGroup, type StatusGroup } from "./filter";
 
 /** Above this many torrents the sidebar offers to switch faceting off. */
 export const facetedLimit = 20_000;
@@ -18,9 +18,11 @@ export interface Facets {
   failing: number;
 }
 
-const groupNames: Exclude<StatusGroup, "all">[] = ["downloading", "seeding", "stopped", "checking", "errored"];
-/** Each store status number's group index, so the loop needn't look statuses up by name. */
+const groupNames: BaseGroup[] = ["downloading", "seeding", "stopped", "checking", "errored"];
+/** Each store status number's base group index, so the loop needn't look statuses up by name. */
 const groupByStatus = Uint8Array.from(statuses, (status) => groupNames.indexOf(groupOf(status)));
+const queuedStatus = statuses.indexOf("Queued");
+const stalledStatus = statuses.indexOf("Stalled");
 
 function tally(counts: Int32Array, dict: readonly string[]): Map<string, number> {
   const out = new Map<string, number>();
@@ -40,7 +42,13 @@ export function countFacets(store: LiveStore, filter: Filter, faceted: boolean):
   const byTracker = new Int32Array(store.dict.trackers.length + 1);
   let failing = 0;
   let all = 0;
-  const { slotId, status, label, tracker } = store;
+  // The overlapping groups (docs/spec/status.md), counted in the same pass.
+  let completed = 0;
+  let active = 0;
+  let queued = 0;
+  let stalled = 0;
+  const { slotId, status, label, tracker, size, down, up } = store;
+  const done = store.completed;
   for (let slot = 0; slot < store.capacity; slot++) {
     if (slotId[slot] < 0) continue;
     if (p.search && !p.search(store, slot)) continue;
@@ -49,7 +57,12 @@ export function countFacets(store: LiveStore, filter: Filter, faceted: boolean):
     const t = !p.tracker || p.tracker(store, slot);
     if (l && t) {
       all++;
-      byGroup[groupByStatus[status[slot]]]++;
+      const st = status[slot];
+      byGroup[groupByStatus[st]]++;
+      if (st === queuedStatus) queued++;
+      else if (st === stalledStatus) stalled++;
+      if (size[slot] > 0 && done[slot] >= size[slot]) completed++;
+      if (down[slot] > 0 || up[slot] > 0) active++;
     }
     if (s && t) byLabel[Math.min(label[slot], byLabel.length - 1)]++;
     if (s && l) {
@@ -57,7 +70,7 @@ export function countFacets(store: LiveStore, filter: Filter, faceted: boolean):
       if (store.failing[slot] === 1) failing++;
     }
   }
-  const counts = { all } as Record<StatusGroup, number>;
+  const counts = { all, completed, active, inactive: all - active, queued, stalled } as Record<StatusGroup, number>;
   groupNames.forEach((g, i) => (counts[g] = byGroup[i]));
   return { status: counts, labels: tally(byLabel, store.dict.labels), trackers: tally(byTracker, store.dict.trackers), failing };
 }

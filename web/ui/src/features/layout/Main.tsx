@@ -6,6 +6,7 @@ import { detailTab, live, selection, view } from "../../lib/app";
 import { linksIn, openDialog } from "../../lib/dialogs";
 import { handleKey, handlePaste } from "../../lib/keys";
 import type { Filter } from "../../lib/live/protocol";
+import { isStatusGroup } from "../../lib/table/filter";
 import { currentPrefs, savePrefs } from "../../lib/prefs";
 import { DetailPanel } from "../detail/DetailPanel";
 import { Sidebar } from "../sidebar/Sidebar";
@@ -23,7 +24,7 @@ function filterFromQuery(search: string): Filter {
   const q = new URLSearchParams(search);
   const filter: Filter = {};
   const status = q.get("status");
-  if (status && ["downloading", "seeding", "stopped", "checking", "errored"].includes(status)) filter.status = status as Filter["status"];
+  if (status && isStatusGroup(status)) filter.status = status;
   if (q.has("label")) filter.label = q.get("label")!;
   if (q.has("tracker")) filter.tracker = q.get("tracker")!;
   if (q.get("failing") === "1") filter.failing = true;

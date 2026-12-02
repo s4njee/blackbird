@@ -1343,13 +1343,15 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E29: Organise
 
-**E29.1 — More status views** (backlog B1.1) — in progress (story/E29.1-status-views)
+**E29.1 — More status views** (backlog B1.1)
 `Depends:` E18.4 · `Area:` `web/internal/api/targets.go`, `web/ui/src/lib/table/`, `features/sidebar/`
-- [ ] Sidebar status groups gain Completed, Active (transferring now), Inactive, Queued and Stalled, beside the existing ones; definitions in `docs/spec/status.md`
-- [ ] Groups may overlap, so faceted counting counts each group's predicate rather than one group per torrent; the property test against a brute-force filter still passes
-- [ ] `Filter.status` accepts the new groups on the server, so selectors match the browser exactly
-- [ ] Active and Inactive depend on rates, which change every second: measured at 10k and 50k, within WNFR-5 per update
+- [x] Sidebar status groups gain Completed, Active (transferring now), Inactive, Queued and Stalled, beside the existing ones; definitions in `docs/spec/status.md`
+- [x] Groups may overlap, so faceted counting counts each group's predicate rather than one group per torrent; the property test against a brute-force filter still passes
+- [x] `Filter.status` accepts the new groups on the server, so selectors match the browser exactly
+- [x] Active and Inactive depend on rates, which change every second: measured at 10k and 50k, within WNFR-5 per update
 - Verify: Vitest property test; Go `TestActionsTargetsAndFilters` cases; Playwright `views.spec.ts`
+
+*Sidebar order follows the Blackbird screenshot: All, Downloading, Seeding, Completed, Active, Inactive, Stopped, Queued, Stalled, Checking, Error. Completed means all data present whatever the status; Active and Inactive are by rate. The five base groups stay one-per-torrent (the status bar counts them); the new ones are counted in the same pass. The table only watches rate columns while Active or Inactive is chosen, so other views pay nothing for rate updates; the sidebar recounts on deltas that change rates. Measured p95 per update with Active chosen: 6.3 ms apply + 1.0 ms counts at 10k with 2,500 rate changes, 7.8 + 1.1 ms at 50k with 5,000 (`pnpm bench views`). Full e2e: 50 passed.*
 
 **E29.2 — Tags: spec and server** (backlog B1.2)
 `Depends:` E28.1 · `Area:` `docs/spec/tags.md`, `web/internal/engine`, `web/internal/hub`, `web/internal/api`, `web/protocol`
