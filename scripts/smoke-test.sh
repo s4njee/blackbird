@@ -49,6 +49,8 @@ session.path.set = $home/seed/session
 directory.default.set = $home/seed/data
 network.port_range.set = $seed_port-$seed_port
 network.port_random.set = no
+# Listen on IPv4: on macOS a socket on [::] accepts only IPv6, and the test's peers use 127.0.0.1.
+network.bind_address.set = 0.0.0.0
 dht.mode.set = disable
 protocol.pex.set = no
 trackers.use_udp.set = no
@@ -67,7 +69,7 @@ printf 'smoke-test-password\n' | "$blackbird" init --downloads "$home/Downloads"
 
 # rtorrent's own debug log for Blackbird's rtorrent too, read only if the download fails.
 mkdir -p "$XDG_STATE_HOME/blackbird/rtorrent"
-printf 'log.open_file = debug, %s\nlog.add_output = debug, debug\nlog.add_output = peer_debug, debug\nlog.add_output = tracker_debug, debug\nlog.add_output = socket_debug, debug\n' "$home/managed-debug.log" \
+printf 'network.bind_address.set = 0.0.0.0\nlog.open_file = debug, %s\nlog.add_output = debug, debug\nlog.add_output = peer_debug, debug\nlog.add_output = tracker_debug, debug\nlog.add_output = socket_debug, debug\n' "$home/managed-debug.log" \
   > "$XDG_STATE_HOME/blackbird/rtorrent/custom.rc"
 
 say "blackbird serve"
