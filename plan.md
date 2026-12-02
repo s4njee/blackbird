@@ -1776,7 +1776,7 @@ Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who
 
 *Done 2026-12-02. Five pages: what Blackbird is (the three parts, who runs rtorrent), Installing (release archive with `SHA256SUMS`, the container with its volumes and first user, the AUR, source with `make check`/`make`/`make install`, uninstalling), First run (`init`'s four questions and the unattended form, `serve`, `service install`, signing in and adding, with live screenshots), Using your own rtorrent (socket, SCGI and HTTPS addresses, permissions, `download_roots`) and Upgrading (where everything lives, what an upgrade keeps, coming from rstorrent). Followed literally as a new user on a clean `debian:trixie-slim` with the release archive: unpack, move, `PATH`, `init`, `serve`, sign in (200) with rtorrent running. That run caught a real mistake: `mv` into `~/.local/opt` fails on a fresh account, so the page now creates it first. The from-source path is what CI's `build` job and `scripts/smoke-test.sh` do; the container and AUR paths were checked by E36.2 and E33.3, macOS not at all.*
 
-**E38.3 — Feature guides**
+**E38.3 — Feature guides** — in progress (story/E38.3-feature-guides)
 `Depends:` E37.2, E38.1 · `Area:` `docs-site/`
 - [ ] One page per area of the web console and the desktop app, automation and integrations (D1.2), each with what it's for, how to use it, what rtorrent does underneath when it matters, and its limits, illustrated with live screenshots
 - Verify: site build; read-through against the running app
