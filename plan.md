@@ -1353,7 +1353,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Sidebar order follows the Blackbird screenshot: All, Downloading, Seeding, Completed, Active, Inactive, Stopped, Queued, Stalled, Checking, Error. Completed means all data present whatever the status; Active and Inactive are by rate. The five base groups stay one-per-torrent (the status bar counts them); the new ones are counted in the same pass. The table only watches rate columns while Active or Inactive is chosen, so other views pay nothing for rate updates; the sidebar recounts on deltas that change rates. Measured p95 per update with Active chosen: 6.3 ms apply + 1.0 ms counts at 10k with 2,500 rate changes, 7.8 + 1.1 ms at 50k with 5,000 (`pnpm bench views`). Full e2e: 50 passed.*
 
-**E29.2 — Tags: spec and server** (backlog B1.2)
+**E29.2 — Tags: spec and server** (backlog B1.2) — in progress (story/E29.2-tags)
 `Depends:` E28.1 · `Area:` `docs/spec/tags.md`, `web/internal/engine`, `web/internal/hub`, `web/internal/api`, `web/protocol`
 - [ ] `docs/spec/tags.md`: tags live in `d.custom=rstorrent.tags` as a sorted, comma-separated list; a tag is 1–64 characters without commas or control characters; at most 32 per torrent; the label stays the single category
 - [ ] A `tags` live column (dictionary-encoded like labels), `Filter.tag` (exact) and a `tag:` search prefix on both sides
