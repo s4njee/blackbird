@@ -1640,7 +1640,7 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 #### Epic E34: One build
 
-**E34.1 — rtorrent from pinned source**
+**E34.1 — rtorrent from pinned source** — in progress (story/E34.1-rtorrent-build)
 `Depends:` — · `Area:` `third_party/rtorrent/`, `docker/`
 - [ ] `third_party/rtorrent/build.sh` fetches the tagged libtorrent and rtorrent releases, checks recorded SHA-256 sums, and builds them into `dist/libexec/blackbird/rtorrent` on Linux and macOS (Homebrew or MacPorts libraries on macOS)
 - [ ] The Docker harness builds from the same script
