@@ -1393,7 +1393,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *`docs/spec/why.md` lists the rules in order with their wording; `internal/diagnose` implements them over a plain input struct, and `docs/spec/why-cases.json` holds 28 golden cases covering every rule (the test fails if a rule has none; `-update` rewrites the answers for review). Checking hides other answers; a blocking state answer hides swarm and speed details; an all-clear answer appears only when nothing else applies. Messages format sizes and times exactly as the console does. The share-limit rule takes its text from E31.1 once that lands.*
 
-**E30.3 — Why? tab** (backlog B2.4)
+**E30.3 — Why? tab** (backlog B2.4) — in progress (story/E30.3-why-tab)
 `Depends:` E30.2 · `Area:` `web/protocol`, `web/ui/src/features/detail/why/`
 - [ ] A `why` detail tab listing the answers, most important first; each has a button for its fix (Start, Force start, Move up the queue, open Trackers, open Settings › Bandwidth, open Files)
 - [ ] A torrent that is downloading normally says so, with its rate and ETA
