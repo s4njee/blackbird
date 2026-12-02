@@ -324,7 +324,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M20 Desktop v2 features** | D | Servers, SSH, Connect sheet, Preferences, tray, notifications | E25 | Two servers connected at once, one over SSH | not started |
 | **M21 Shared behaviour & 2.0 release** | all | Daemon-side automation, interop, release | E26, E27 | Desktop and web on one daemon for 24 h without fighting; 2.0 tagged | not started |
 | **M22 Wave 1: daily-driver parity** | W | Close the gaps that send ruTorrent and qBittorrent users back ([backlog.md](backlog.md) Wave 1); ships as 2.1 | E28–E32 | Sonarr adds a torrent through the qBittorrent API into the incomplete folder; it moves on finish, seeds to its share limit and stops; tags and views find it, the General and Why? tabs explain it, its files download from the browser, and the status bar shows the port open | done (2026-12-02) |
-| **M23 Installation** | all | One name, one build, rtorrent bundled and started by Blackbird, release builds for Linux and macOS ([backlog-docs.md](backlog-docs.md) phase 1) | E33–E36, E27.1 | On a clean Linux and a clean Mac: `git clone`, `make`, `blackbird init`, `blackbird serve`, add a torrent and watch it download; the same from a release archive | not started |
+| **M23 Installation** | all | One name, one build, rtorrent bundled and started by Blackbird, release builds for Linux and macOS ([backlog-docs.md](backlog-docs.md) phase 1) | E33–E36, E27.1 | On a clean Linux and a clean Mac: `git clone`, `make`, `blackbird init`, `blackbird serve`, add a torrent and watch it download; the same from a release archive | in progress |
 
 ### 6.2 Lanes and dependencies
 
@@ -1611,7 +1611,7 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 #### Epic E33: One name
 
-**E33.1 — Rust: crates, binaries and the desktop app**
+**E33.1 — Rust: crates, binaries and the desktop app** — in progress (story/E33.1-rust-rename)
 `Depends:` — · `Area:` `crates/`, `Cargo.toml`, `packaging/`
 - [ ] Crates `blackbird-app`, `blackbird-core`, `blackbird-cli`, `blackbird-testkit` (`rtorrent-rpc` keeps its name: it is rtorrent's client); binaries `blackbird-desktop` and `blackbird-cli`
 - [ ] Config, state and crash folders, the keyring service and the desktop app's IDs move to `blackbird`; on first start the old folders and keyring entries are copied over, with a log line
