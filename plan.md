@@ -1480,7 +1480,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Full e2e: 57 passed. Not yet: the desktop's own Add doesn't use the incomplete folder.*
 
-**E31.4 — Watched folders** (backlog B3.3)
+**E31.4 — Watched folders** (backlog B3.3) — in progress (story/E31.4-watched-folders)
 `Depends:` E28.2, E19.7 · `Area:` `web/internal/automation/watch.go`, `features/settings/`
 - [ ] Settings › Directories lists watched folders, each inside the download roots, with a label, destination, tags and start-or-paused
 - [ ] The server checks each folder every 10 seconds (no platform file-watching dependency); `.torrent` and `.magnet` files are added through the normal add path, then moved to a `.added` subfolder (or deleted, per folder)
