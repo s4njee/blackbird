@@ -1277,7 +1277,7 @@ Behaviour that must not depend on which client is running lives on the daemon, c
 - [ ] Spec in `docs/spec/automation.md` with the exact commands
 - Verify: integration test on Docker: a completing torrent ends up in the label folder
 
-**E26.2 — Stop seeding at ratio**
+**E26.2 — Stop seeding at ratio** — in progress (story/E26.2-seeding-ratio; pulled forward for E31.1)
 `Depends:` W-S5 · `Area:` both clients' settings
 - [ ] Global ratio rule via rtorrent's seeding ratio group (min/max ratio, upload threshold), editable in desktop Preferences › Transfers and web Settings › Queue; same keys, same semantics
 - Verify: integration test with the mock's simulated upload
