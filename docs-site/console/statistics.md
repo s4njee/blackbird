@@ -1,5 +1,8 @@
 # Statistics
 
+![Statistics: transfer totals and space by label](/shots/statistics.png)
+
+
 ::: info Being written
 This page will cover:
 

@@ -1,5 +1,8 @@
 # Adding torrents
 
+![The Add torrent dialog with magnet links, a destination, a label and tags](/shots/add-dialog.png)
+
+
 ::: info Being written
 This page will cover:
 

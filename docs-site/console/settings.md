@@ -1,5 +1,8 @@
 # Settings
 
+![Settings, Bandwidth section](/shots/settings-bandwidth.png)
+
+
 ::: info Being written
 This page will cover:
 

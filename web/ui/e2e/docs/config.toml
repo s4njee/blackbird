@@ -1,0 +1,12 @@
+# The console the user guide's screenshots are taken of (E38.1): a frozen mock rtorrent,
+# so every run shows the same torrents, rates and times.
+listen = "127.0.0.1:18090"
+state_file = "@STATE@/state.json"
+download_roots = ["@STATE@/downloads"]
+
+[daemon]
+url = "scgi://127.0.0.1:15690"
+
+[auth]
+users_file = "@STATE@/users.toml"
+sessions_file = "@STATE@/sessions.json"

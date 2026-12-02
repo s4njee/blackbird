@@ -55,6 +55,9 @@ enum Command {
         latency_ms: u64,
         #[arg(long, default_value_t = 0.0)]
         fault_rate: f64,
+        /// Freeze the clock at this Unix time and keep rates fixed, for screenshots.
+        #[arg(long)]
+        frozen: Option<i64>,
     },
     /// S1: audit rtorrent's method surface against the plan's field mapping.
     Audit {
@@ -132,9 +135,11 @@ fn main() -> Result<()> {
             unix,
             latency_ms,
             fault_rate,
+            frozen,
         } => {
             let mock = MockServer::start(MockConfig {
                 torrents,
+                frozen_at: frozen,
                 tcp: Some(tcp),
                 unix,
                 latency: Duration::from_millis(latency_ms),

@@ -14,7 +14,9 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "gen:protocol": "node scripts/gen-protocol.mjs",
-    "bench": "BLACKBIRD_BENCH=1 vitest run perf"
+    "bench": "BLACKBIRD_BENCH=1 vitest run perf",
+    "shots": "playwright test -c playwright.docs.config.ts --update-snapshots=changed",
+    "shots:check": "playwright test -c playwright.docs.config.ts --update-snapshots=none"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "5.3.0",

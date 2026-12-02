@@ -210,6 +210,9 @@ pub struct Sim {
     ratio_checked: Instant,
     epoch: i64,
     started: Instant,
+    /// A frozen sim's clock stands still and its rates never change (`mock --frozen`), so
+    /// screenshots of a console attached to it come out the same every time (E38.1).
+    frozen: bool,
 }
 
 impl Sim {
@@ -244,16 +247,32 @@ impl Sim {
             last_tick: Instant::now(),
             epoch: unix_now(),
             started: Instant::now(),
+            frozen: false,
         }
     }
 
     /// `n` torrents covering every status Blackbird derives (plan §3.4).
     pub fn generate(n: usize, seed: u64) -> Self {
+        Self::generate_with(n, seed, None)
+    }
+
+    /// Like [`Sim::generate`]; with `frozen_at`, the clock is fixed at that Unix time and the
+    /// torrents keep the rates of a few simulated seconds of activity forever.
+    pub fn generate_with(n: usize, seed: u64, frozen_at: Option<i64>) -> Self {
         let mut sim = Sim::empty(seed);
+        if let Some(epoch) = frozen_at {
+            sim.epoch = epoch;
+            sim.frozen = true;
+        }
         let now = sim.now();
         for i in 0..n {
             let t = sim.random_torrent(i, now);
             sim.insert(t);
+        }
+        if sim.frozen {
+            for _ in 0..5 {
+                sim.advance(1.0);
+            }
         }
         sim
     }
@@ -447,16 +466,27 @@ impl Sim {
 
     /// Simulated wall-clock seconds (real time since start, offset to a fixed epoch).
     pub fn now(&self) -> i64 {
+        if self.frozen {
+            return self.epoch;
+        }
         self.epoch + self.started.elapsed().as_secs() as i64
     }
 
     /// Advance rates and progress to the present. Cheap enough to call on every request.
     pub fn tick(&mut self) {
+        if self.frozen {
+            return;
+        }
         let dt = self.last_tick.elapsed().as_secs_f64();
         if dt < 0.25 {
             return;
         }
         self.last_tick = Instant::now();
+        self.advance(dt);
+    }
+
+    /// Moves the simulation `dt` seconds forward.
+    fn advance(&mut self, dt: f64) {
         let now = self.now();
         let (mut sum_down, mut sum_up) = (0i64, 0i64);
         let rng = &mut self.rng;

@@ -165,7 +165,7 @@ GitHub itself has no rule against it; many projects ship GPL binaries in release
 
 #### D1.6 Live screenshots · P1 · M
 - Every picture of Blackbird in the site is a live screenshot: taken by a script from the current build, running, never a design mock-up or a hand-made image. Where a live capture isn't possible, the page says so and the image carries the version it shows.
-- Web console: the script starts the mock daemon with a realistic, fixed set of torrents (names, labels, tags, a few errors and stalls) and the server, drives the console with Playwright (as the e2e specs do) into each state a page describes (a filter applied, a dialog open, the Why? tab explaining a stalled torrent), and writes light and dark captures at a fixed size and clock, so reruns differ only where the interface changed.
+- Web console: the script starts the mock daemon with a realistic, fixed set of torrents (names, labels, tags, a few errors and stalls) and the server, drives the console with Playwright (as the e2e specs do) into each state a page describes (a filter applied, a dialog open, the Why? tab explaining a stalled torrent), and writes captures at a fixed size and clock, so reruns differ only where the interface changed. (The console has one, dark, theme; done in plan E38.1.)
 - Desktop app: the same scenes through its screenshot harness (`BLACKBIRD_DEMO_COMMAND`), on Linux and macOS.
 - Integrations: Sonarr and Radarr's download-client pages captured from the containers used to verify E32.2.
 - Pages name captures by scene (`<!-- shot: share-limits-dialog -->`), so a missing or stale one fails the site build. CI regenerates them on `main` before publishing; a pull request that changes the interface shows the changed captures as a diff.

@@ -41,6 +41,16 @@ On a Linux machine nobody logs in to, also run `sudo loginctl enable-linger $USE
 
 ## 3. Sign in and add a torrent
 
-Open the address, sign in, and drop a `.torrent` file on the list or paste a magnet link with **Add**. It starts downloading into your downloads folder.
+Open the address and sign in:
+
+![The sign-in page](/shots/sign-in.png)
+
+Drop a `.torrent` file on the list, or choose **Add torrent** and paste a magnet link:
+
+![The Add torrent dialog](/shots/add-dialog.png)
+
+It starts downloading into your downloads folder, and the list shows it live:
+
+![The torrent list](/shots/torrent-list.png)
 
 From here, the [torrent list](../console/) explains what you see, and [Settings](../console/settings) covers speed limits, the queue and the rest.

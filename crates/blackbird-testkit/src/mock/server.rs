@@ -23,6 +23,8 @@ use super::sim::Sim;
 pub struct MockConfig {
     pub torrents: usize,
     pub seed: u64,
+    /// Freeze the clock at this Unix time and stop rates changing (E38.1).
+    pub frozen_at: Option<i64>,
     /// TCP bind address; port 0 picks a free one.
     pub tcp: Option<SocketAddr>,
     /// Also listen on a Unix socket (placed in the temp dir unless given).
@@ -56,6 +58,7 @@ impl Default for MockConfig {
         MockConfig {
             torrents: 100,
             seed: 0x5eed,
+            frozen_at: None,
             tcp: Some(([127, 0, 0, 1], 0).into()),
             unix: None,
             latency: Duration::ZERO,
@@ -102,7 +105,7 @@ static SOCKET_SERIAL: AtomicUsize = AtomicUsize::new(0);
 
 impl MockServer {
     pub fn start(config: MockConfig) -> io::Result<Self> {
-        let sim = Sim::generate(config.torrents, config.seed);
+        let sim = Sim::generate_with(config.torrents, config.seed, config.frozen_at);
         let shared = Arc::new(Shared {
             sim: Mutex::new(sim),
             config: config.clone(),
