@@ -52,6 +52,11 @@ network.port_random.set = no
 dht.mode.set = disable
 protocol.pex.set = no
 trackers.use_udp.set = no
+log.open_file = debug, $home/seed/debug.log
+log.add_output = debug, debug
+log.add_output = peer_debug, debug
+log.add_output = tracker_debug, debug
+log.add_output = socket_debug, debug
 load.start_verbose = $home/smoke.torrent
 RC
 HOME=$home/seed "$rtorrent" -n -o "import=$home/seed/rtorrent.rc" > "$home/seed/log" 2>&1 & pids="$pids $!"
@@ -59,6 +64,11 @@ HOME=$home/seed "$rtorrent" -n -o "import=$home/seed/rtorrent.rc" > "$home/seed/
 say "blackbird init"
 printf 'smoke-test-password\n' | "$blackbird" init --downloads "$home/Downloads" --port "$leech_port" \
   --listen "127.0.0.1:$console" --user smoke --password-stdin
+
+# rtorrent's own debug log for Blackbird's rtorrent too, read only if the download fails.
+mkdir -p "$XDG_STATE_HOME/blackbird/rtorrent"
+printf 'log.open_file = debug, %s\nlog.add_output = debug, debug\nlog.add_output = peer_debug, debug\nlog.add_output = tracker_debug, debug\nlog.add_output = socket_debug, debug\n' "$home/managed-debug.log" \
+  > "$XDG_STATE_HOME/blackbird/rtorrent/custom.rc"
 
 say "blackbird serve"
 base=http://127.0.0.1:$console
@@ -99,6 +109,10 @@ while :; do
     say "the server:"; tail -20 "$home/serve.log"
     say "Blackbird's rtorrent:"; tail -20 "$home/.local/state/blackbird/rtorrent/rtorrent.log" 2>/dev/null
     say "the seeding rtorrent:"; tail -20 "$home/seed/log"
+    for log in "$home/managed-debug.log" "$home/seed/debug.log"; do
+      say "$log (connections):"
+      grep -viE "resource_manager|file_list|chunk_list|hash_torrent" "$log" 2>/dev/null | tail -60
+    done
     exit 1
   fi
   sleep 1

@@ -43,7 +43,16 @@ def run_tracker(port: int) -> None:
 
     class Tracker(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query.encode("latin-1"))
+            url = urllib.parse.urlsplit(self.path)
+            if not url.path.endswith("/announce"):
+                # A scrape (or anything else): answer, but don't count it as a peer.
+                body = bencode({"files": {}})
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            query = urllib.parse.parse_qs(url.query.encode("latin-1"))
             info_hash = query.get(b"info_hash", [b""])[0]
             peer = (self.client_address[0], int(query.get(b"port", [b"0"])[0]))
             swarm = peers.setdefault(info_hash, {})
