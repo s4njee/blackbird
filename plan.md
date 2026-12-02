@@ -1507,7 +1507,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E32: Integrations and data
 
-**E32.1 — Download files from the browser** (backlog B5.1)
+**E32.1 — Download files from the browser** (backlog B5.1) — in progress (story/E32.1-download-files)
 `Depends:` E20.2 · `Area:` `web/internal/api/data.go`, `web/ui/src/features/detail/files/`
 - [ ] `GET /api/v1/torrents/{hash}/files/{index}/data` serves one file with HTTP range requests and the right content type; paths come from rtorrent's file list, never from the request, and must resolve inside the download roots
 - [ ] `GET /api/v1/torrents/{hash}/data.zip?folder=` streams a folder (or the whole torrent) as an uncompressed zip without buffering it
