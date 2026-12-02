@@ -6,7 +6,10 @@
     scripts/bench_check.py --update   # record the current results as the new baseline
 
 Timings are medians in nanoseconds. Record the baseline on the same kind of machine that
-checks it (the CI runner class), or the comparison means nothing.
+checks it (the CI runner class), or the comparison means nothing: CI's bench job uploads its
+results as the `criterion` artifact; unpack it into target/criterion and run --update. The
+current baseline is from GitHub's ubuntu-24.04 runner (2026-12-02); a desktop measures up to
+30% faster on some benchmarks.
 """
 import json
 import pathlib

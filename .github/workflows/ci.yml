@@ -85,8 +85,19 @@ jobs:
       - run: pnpm -C web/ui check
       - run: pnpm -C web/ui test
       - run: make -C web build
+      # The end-to-end tests run against the Rust mock rtorrent (playwright.config.ts).
+      - uses: dtolnay/rust-toolchain@1.98.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: e2e-mock
+      - run: cargo build --locked --release -p blackbird-testkit
       - run: pnpm -C web/ui exec playwright install --with-deps chromium
       - run: pnpm -C web/ui e2e
+      - if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: web/ui/test-results
 
   design-tokens:
     name: Generated design tokens and text contrast
@@ -100,7 +111,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-14]
+        os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -186,6 +197,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo bench --locked -p blackbird-core -p blackbird-app --bench scale --bench table -- --warm-up-time 1 --measurement-time 3
       - run: python3 scripts/bench_check.py
+      # The raw results, to record a new baseline on this runner class (bench_check.py --update).
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: criterion
+          path: target/criterion/**/new/estimates.json
 
   fuzz:
     name: fuzz smoke (60 s per target)
