@@ -1385,11 +1385,13 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *`internal/meta` reads `<session_dir or session.path><HASH>.torrent` (the parser now keeps comment, creator and creation date, capped and valid UTF-8). The live hub only peeks, so it never waits on disk or RPC; a miss loads in the background and shows on the next poll, and a missing file is retried after a minute. The General payload adds the session download total (`d.down.total`), wasted, connections and max, connected and swarm seeds/peers, and the earliest tracker announce the General poll already had; the poll also fetches `d.free_diskspace` for E30.2. "Time active" counts from `d.timestamp.started` and "Seeding time" from completion, as W-S6 set. General is the first tab and the default for new users; share limits join it with E31.1. The e2e server gets a `session_dir`, and `general.spec.ts` writes a session copy and reads its comment back. A race in `routing.spec.ts` (reading the readout before the snapshot) is fixed. Full e2e twice: 52 passed.*
 
-**E30.2 — Why isn't this downloading? (rules)** (backlog B2.4) — in progress (story/E30.2-why-rules)
+**E30.2 — Why isn't this downloading? (rules)** (backlog B2.4)
 `Depends:` E28.1, E28.2 · `Area:` `docs/spec/why.md`, `web/internal/diagnose/`
-- [ ] `docs/spec/why.md`: the ordered rules and their wording — stopped; queued (position); waiting for metadata; no peers or seeds; every tracker failing (with errors); a speed limit or the alt-speed schedule in force; files missing or damaged (rtorrent's two hash-check messages); probably out of disk space (a started torrent closed with no message while `d.free_diskspace` is low, or "Low diskspace."; W-S6 found write errors never reach `d.message`); a share limit reached; every file set to Skip; checking
-- [ ] `internal/diagnose` returns a list of `{code, severity, message, action}`, with golden cases in `docs/spec/why-cases.json` like the status cases
+- [x] `docs/spec/why.md`: the ordered rules and their wording — stopped; queued (position); waiting for metadata; no peers or seeds; every tracker failing (with errors); a speed limit or the alt-speed schedule in force; files missing or damaged (rtorrent's two hash-check messages); probably out of disk space (a started torrent closed with no message while `d.free_diskspace` is low, or "Low diskspace."; W-S6 found write errors never reach `d.message`); a share limit reached; every file set to Skip; checking
+- [x] `internal/diagnose` returns a list of `{code, severity, message, action}`, with golden cases in `docs/spec/why-cases.json` like the status cases
 - Verify: `go test ./internal/diagnose/...` against the golden cases
+
+*`docs/spec/why.md` lists the rules in order with their wording; `internal/diagnose` implements them over a plain input struct, and `docs/spec/why-cases.json` holds 28 golden cases covering every rule (the test fails if a rule has none; `-update` rewrites the answers for review). Checking hides other answers; a blocking state answer hides swarm and speed details; an all-clear answer appears only when nothing else applies. Messages format sizes and times exactly as the console does. The share-limit rule takes its text from E31.1 once that lands.*
 
 **E30.3 — Why? tab** (backlog B2.4)
 `Depends:` E30.2 · `Area:` `web/protocol`, `web/ui/src/features/detail/why/`

@@ -72,3 +72,7 @@ func trackerMessage(message string) bool {
 	return strings.HasPrefix(message, "Tracker:") || strings.HasPrefix(message, "Tracker ") ||
 		strings.Contains(message, "tracker") && !strings.Contains(message, "Storage")
 }
+
+// TrackerTrouble reports whether a daemon message is about trackers rather
+// than a real error (docs/spec/status.md), for the Why? rules.
+func TrackerTrouble(message string) bool { return trackerMessage(strings.TrimSpace(message)) }
