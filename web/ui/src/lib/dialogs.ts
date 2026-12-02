@@ -11,6 +11,7 @@ export type Dialog =
   | { kind: "move" }
   | { kind: "label"; name?: string }
   | { kind: "shortcuts" }
+  | { kind: "tag" }
   | { kind: "add"; mode: AddMode; uris?: string; files?: File[] };
 
 const [dialog, setDialog] = createSignal<Dialog | null>(null, { ownedWrite: true });

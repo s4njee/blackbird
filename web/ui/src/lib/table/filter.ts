@@ -58,6 +58,8 @@ export interface FilterParts {
   label: Predicate | null;
   /** The trackers group: a tracker host or "All trackers failing". */
   tracker: Predicate | null;
+  /** The tags group: torrents with one tag (E29.3). */
+  tag: Predicate | null;
   search: Predicate | null;
 }
 
@@ -84,17 +86,22 @@ export function compileParts(filter: Filter): FilterParts {
     const tracker = filter.tracker;
     trackers.push((s, slot) => s.trackerOf(slot) === tracker);
   }
-  return { status, label, tracker: all(trackers), search: all(searchTerms(filter.search ?? "")) };
+  let tag: Predicate | null = null;
+  if (filter.tag !== undefined) {
+    const wanted = filter.tag;
+    tag = (s, slot) => s.tagsOf(slot).includes(wanted);
+  }
+  return { status, label, tracker: all(trackers), tag, search: all(searchTerms(filter.search ?? "")) };
 }
 
 /** Compiles a filter. Search terms all match: name substrings, or label:, tracker:, path:, hash:, status:. */
 export function compile(filter: Filter): Predicate {
   const p = compileParts(filter);
-  return all([p.status, p.label, p.tracker, p.search].filter((t): t is Predicate => t !== null)) ?? (() => true);
+  return all([p.status, p.label, p.tracker, p.tag, p.search].filter((t): t is Predicate => t !== null)) ?? (() => true);
 }
 
 /** Columns whose changes can change whether a row matches, whatever the filter. */
-export const filterColumns = ["name", "status", "label", "tracker", "directory", "hash", "failing"] as const;
+export const filterColumns = ["name", "status", "label", "tracker", "directory", "hash", "failing", "tags"] as const;
 
 /** Columns a filter reads: rates only matter while Active or Inactive is chosen, so rate-only updates stay free otherwise. */
 export function filterColumnsFor(filter: Filter): readonly ColumnName[] {
@@ -110,5 +117,5 @@ export function filterColumnsFor(filter: Filter): readonly ColumnName[] {
 }
 
 export function isEmpty(filter: Filter): boolean {
-  return (!filter.status || filter.status === "all") && filter.label === undefined && filter.tracker === undefined && !filter.failing && !filter.search?.trim();
+  return (!filter.status || filter.status === "all") && filter.label === undefined && filter.tracker === undefined && filter.tag === undefined && !filter.failing && !filter.search?.trim();
 }

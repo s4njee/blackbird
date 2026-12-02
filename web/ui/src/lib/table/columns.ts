@@ -21,7 +21,8 @@ export type ColumnId =
   | "finished"
   | "hash"
   | "queue"
-  | "priority";
+  | "priority"
+  | "tags";
 
 export interface ColumnDef {
   id: ColumnId;
@@ -61,6 +62,7 @@ export const columnDefs: readonly ColumnDef[] = [
   { id: "hash", label: "Info hash", width: 140, min: 80, align: "left", optional: true },
   { id: "queue", label: "Queue #", width: 64, min: 44, align: "right", optional: true },
   { id: "priority", label: "Priority", width: 72, min: 56, align: "left", optional: true },
+  { id: "tags", label: "Tags", width: 150, min: 72, align: "left", optional: true },
 ];
 
 export const columnById = new Map(columnDefs.map((c) => [c.id, c]));

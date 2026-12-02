@@ -10,6 +10,7 @@ import { Account } from "./sections/Account";
 import { Advanced } from "./sections/Advanced";
 import { Directories } from "./sections/Directories";
 import { Labels } from "./sections/Labels";
+import { Tags } from "./sections/Tags";
 import { Queue } from "./sections/Queue";
 import { Interface } from "./sections/Interface";
 import { StatusBar } from "../statusbar/StatusBar";
@@ -158,7 +159,12 @@ export function SettingsPage() {
               </fieldset>
               {section() === "Queue" && <Queue />}
               {section() === "Directories" && <Directories />}
-              {section() === "Labels" && <Labels />}
+              {section() === "Labels" && (
+                <>
+                  <Labels />
+                  <Tags />
+                </>
+              )}
               {saveError() && <p role="alert" class="settings-failure">{saveError()}</p>}
               {results().length > 0 && <ul class="settings-results" aria-label="Save results" aria-live="polite">
                 <For each={results()} keyed={(result) => result.key.id}>

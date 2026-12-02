@@ -27,6 +27,7 @@ function filterFromQuery(search: string): Filter {
   if (status && isStatusGroup(status)) filter.status = status;
   if (q.has("label")) filter.label = q.get("label")!;
   if (q.has("tracker")) filter.tracker = q.get("tracker")!;
+  if (q.has("tag")) filter.tag = q.get("tag")!;
   if (q.get("failing") === "1") filter.failing = true;
   if (q.get("q")) filter.search = q.get("q")!;
   return filter;
@@ -37,6 +38,7 @@ function queryFromFilter(filter: Filter): string {
   if (filter.status && filter.status !== "all") q.set("status", filter.status);
   if (filter.label !== undefined) q.set("label", filter.label);
   if (filter.tracker !== undefined) q.set("tracker", filter.tracker);
+  if (filter.tag !== undefined) q.set("tag", filter.tag);
   if (filter.failing) q.set("failing", "1");
   if (filter.search) q.set("q", filter.search);
   const text = q.toString();

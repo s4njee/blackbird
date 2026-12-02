@@ -5,6 +5,7 @@ import { LiveStore, columnNames, statuses } from "./store";
 
 export const labels = ["", "iso", "archive", "kernel", "apps", "media"];
 export const trackers = ["", "a.example", "b.example.org", "c.example", "tracker.d.example"];
+export const tagLists = ["", "iso", "iso,linux", "seedbox", "Linux,seedbox"];
 
 export function generator(seed: number) {
   let state = seed % 2 ** 31 || 1;
@@ -39,6 +40,7 @@ function row(id: number, rand: ReturnType<typeof generator>): Record<string, unk
     queue: null,
     priority: rand.int(4),
     failing: rand.next() < 0.15,
+    tags: rand.int(tagLists.length),
   };
 }
 
@@ -47,8 +49,8 @@ function columns(ids: number[], rand: ReturnType<typeof generator>): unknown[][]
   return columnNames.map((name) => rows.map((r) => r[name]));
 }
 
-const dict = () => ({ labels: [...labels], trackers: [...trackers], directories: ["/downloads/a", "/downloads/b"], messages: [""], tags: [] });
-const base = { labels: labels.length, trackers: trackers.length, directories: 2, messages: 1, tags: 0 };
+const dict = () => ({ labels: [...labels], trackers: [...trackers], directories: ["/downloads/a", "/downloads/b"], messages: [""], tags: [...tagLists] });
+const base = { labels: labels.length, trackers: trackers.length, directories: 2, messages: 1, tags: tagLists.length };
 
 export function randomStore(n: number, seed = 1, store = new LiveStore()): LiveStore {
   store.hello({ t: "hello", columns: [...columnNames] } as unknown as Hello);
@@ -63,10 +65,10 @@ export function randomDelta(store: LiveStore, seq: number, nextId: number, rand:
   const changed: Delta["changed"] = [];
   for (let k = 0; k < 20 && ids.length; k++) {
     const id = rand.pick(ids);
-    const which = rand.int(6);
-    const column = ["status", "label", "tracker", "failing", "down", "up"][which];
+    const which = rand.int(7);
+    const column = ["status", "label", "tracker", "failing", "down", "up", "tags"][which];
     const value =
-      which === 0 ? rand.pick(statuses) : which === 1 ? rand.int(labels.length) : which === 2 ? rand.int(trackers.length) : which === 3 ? rand.next() < 0.5 : rand.next() < 0.5 ? 0 : rand.int(1e6);
+      which === 0 ? rand.pick(statuses) : which === 1 ? rand.int(labels.length) : which === 2 ? rand.int(trackers.length) : which === 3 ? rand.next() < 0.5 : which === 6 ? rand.int(tagLists.length) : rand.next() < 0.5 ? 0 : rand.int(1e6);
     changed.push([id, columnNames.indexOf(column as (typeof columnNames)[number]), value]);
   }
   const added = [nextId, nextId + 1];

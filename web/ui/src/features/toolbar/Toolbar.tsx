@@ -2,6 +2,7 @@ import { createMemo, createSignal } from "solid-js";
 import { Button } from "../../components/Button";
 import { Menu, type MenuItem } from "../../components/Menu";
 import { labelMenuItems } from "../actions/labelItems";
+import { tagMenuItems } from "../../lib/tags";
 import { Icon } from "../../components/Icon";
 import { act, actionsAvailable, bumpPriority, copyMagnet, requestRecheck, requestRemove } from "../../lib/actions";
 import { openDialog } from "../../lib/dialogs";
@@ -10,10 +11,12 @@ import { count } from "../../lib/table/format";
 import { StatusSelect } from "../sidebar/Sidebar";
 import "./toolbar.css";
 
+type MenuKind = "label" | "tags" | "priority" | "more";
+
 /** The action toolbar (frame 1a). Buttons apply to the whole selection. */
 export function Toolbar() {
-  const [menu, setMenu] = createSignal<{ kind: "label" | "priority" | "more"; x: number; y: number } | null>(null, { ownedWrite: true });
-  const open = (kind: "label" | "priority" | "more", event: MouseEvent, alignRight = false) => {
+  const [menu, setMenu] = createSignal<{ kind: MenuKind; x: number; y: number } | null>(null, { ownedWrite: true });
+  const open = (kind: MenuKind, event: MouseEvent, alignRight = false) => {
     const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
     setMenu({ kind, x: alignRight ? r.right - 196 : r.left, y: r.bottom + 2 });
   };
@@ -49,7 +52,19 @@ export function Toolbar() {
     { id: "magnet", label: "Copy magnet link", disabled: !selection.focused(), onSelect: () => copyMagnet(selection.focused()!) },
     { id: "remove-data", label: "Remove + data", shortcut: "⇧Del", separator: true, danger: true, onSelect: () => requestRemove(true) },
   ];
-  const menuItems = (): MenuItem[] => (menu()?.kind === "label" ? labelMenuItems() : menu()?.kind === "priority" ? priorityItems() : moreItems());
+  const menuItems = (): MenuItem[] => {
+    switch (menu()?.kind) {
+      case "label":
+        return labelMenuItems();
+      case "tags":
+        return tagMenuItems();
+      case "priority":
+        return priorityItems();
+      default:
+        return moreItems();
+    }
+  };
+  const menuNames: Record<MenuKind, string> = { label: "Set label", tags: "Tags", priority: "Priority", more: "More actions" };
   return (
     <div class="toolbar" role="toolbar" aria-label="Torrent actions">
       <StatusSelect />
@@ -66,6 +81,9 @@ export function Toolbar() {
       >
         Set label
       </Button>
+      <Button compact disabled={off()} tip="Add or remove tags" onClick={(e) => open("tags", e)}>
+        Tags
+      </Button>
       <Button compact disabled={off()} tip="Move to another folder" onClick={() => openDialog({ kind: "move" })}>Move data</Button>
       <Button compact class="toolbar-select" disabled={off()} tip="Set the priority" onClick={(e) => open("priority", e)}>
         <span class="toolbar-select-label">Priority</span>
@@ -80,7 +98,7 @@ export function Toolbar() {
       </span>
       {menu() && (
         <Menu
-          label={menu()!.kind === "label" ? "Set label" : menu()!.kind === "priority" ? "Priority" : "More actions"}
+          label={menuNames[menu()!.kind]}
           x={menu()!.x}
           y={menu()!.y}
           items={menuItems()}

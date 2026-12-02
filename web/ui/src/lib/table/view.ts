@@ -47,6 +47,8 @@ const keys: Record<ColumnId, Key> = {
   hash: (s, slot) => s.hash[slot],
   queue: (s, slot) => last(s.queue[slot]),
   priority: (s, slot) => s.priority[slot],
+  // Untagged sorts last ascending, like an empty string after letters would not.
+  tags: (s, slot) => (s.dict.tags[s.tags[slot]] || "\uffff").toLowerCase(),
 };
 
 /** Store columns each sort column reads. */
@@ -54,7 +56,7 @@ const sortSources: Record<ColumnId, ColumnName[]> = {
   name: ["name"], size: ["size"], done: ["size", "completed"], status: ["status"], swarm: ["seeds", "peers"],
   down: ["down"], up: ["up"], eta: ["eta"], ratio: ["ratio"], label: ["label"], added: ["added"],
   tracker: ["tracker"], downloaded: ["completed"], uploaded: ["uploaded"], remaining: ["size", "completed"],
-  directory: ["directory"], finished: ["finished"], hash: ["hash"], queue: ["queue"], priority: ["priority"],
+  directory: ["directory"], finished: ["finished"], hash: ["hash"], queue: ["queue"], priority: ["priority"], tags: ["tags"],
 };
 
 export function comparator(store: LiveStore, sort: Sort): (a: number, b: number) => number {

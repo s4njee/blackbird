@@ -7,7 +7,7 @@ import { live, view } from "../../lib/app";
 import { bit } from "../../lib/live/store";
 import type { Filter } from "../../lib/live/protocol";
 import { prefs, savePrefs } from "../../lib/prefs";
-import { countFacets, facetedLimit, labelEntries, trackerEntries } from "../../lib/table/facets";
+import { countFacets, facetedLimit, labelEntries, tagEntries, trackerEntries } from "../../lib/table/facets";
 import type { StatusGroup } from "../../lib/table/filter";
 import { count, labelTone } from "../../lib/table/format";
 import { DiskFooter } from "./DiskFooter";
@@ -72,6 +72,7 @@ function setFilter(change: Partial<Filter>) {
 /** One selection per group; clicking the active item clears it. */
 const chooseStatus = (id: StatusGroup) => setFilter({ status: id === "all" || view.state.filter.status === id ? undefined : id });
 const chooseLabel = (label: string) => setFilter({ label: view.state.filter.label === label ? undefined : label });
+const chooseTag = (tag: string) => setFilter({ tag: view.state.filter.tag === tag ? undefined : tag });
 const chooseTracker = (tracker: string) => setFilter({ tracker: view.state.filter.tracker === tracker ? undefined : tracker, failing: undefined });
 const chooseFailing = () => setFilter({ failing: view.state.filter.failing ? undefined : true, tracker: undefined });
 
@@ -128,6 +129,10 @@ export function Sidebar() {
   const filter = () => view.filter();
   const labels = () => labelEntries(facets(), filter().label);
   const trackers = () => trackerEntries(facets(), filter().tracker);
+  const tags = () => tagEntries(facets(), filter().tag);
+  const dropTag = (tag: string) => {
+    if (actionsAvailable()) void act("add_tags", { tags: [tag] });
+  };
   const dropLabel = (label: string) => {
     if (actionsAvailable()) void act("set_label", { label });
   };
@@ -161,6 +166,28 @@ export function Sidebar() {
                     marker={<span class={["label-swatch", entry()[0] ? `swatch-${labelTone(entry()[0], prefs().labelColors)}` : "swatch-none"]} aria-hidden="true" />}
                     onSelect={() => chooseLabel(entry()[0])}
                     onDropSelection={() => dropLabel(entry()[0])}
+                  />
+                )}
+              </For>
+            </ul>
+          </>
+        )}
+        {tags().length > 0 && (
+          <>
+            <hr class="sidebar-divider" />
+            <h2 class="sidebar-caption">Tags</h2>
+            <ul class="sidebar-list" aria-label="Tags">
+              <Item active={filter().tag === undefined} label="All" count={facets().tagTotal} onSelect={() => setFilter({ tag: undefined })} />
+              <For each={tags()} keyed={(entry) => entry[0]}>
+                {(entry) => (
+                  <Item
+                    active={filter().tag === entry()[0]}
+                    label={entry()[0]}
+                    count={entry()[1]}
+                    title={`${entry()[0]} — drop torrents here to tag them`}
+                    marker={<span class={["label-swatch", "tag-swatch", `swatch-${labelTone(entry()[0], prefs().tagColors)}`]} aria-hidden="true" />}
+                    onSelect={() => chooseTag(entry()[0])}
+                    onDropSelection={() => dropTag(entry()[0])}
                   />
                 )}
               </For>

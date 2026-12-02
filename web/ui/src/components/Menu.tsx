@@ -13,6 +13,8 @@ export interface MenuItem {
   /** A separator goes before this item. */
   separator?: boolean;
   items?: MenuItem[];
+  /** A checkable item: true, false, or "mixed" when it applies to part of the selection. */
+  checked?: boolean | "mixed";
   onSelect?: () => void;
 }
 
@@ -132,7 +134,8 @@ export function Menu(props: { x: number; y: number; items: MenuItem[]; label: st
             {item.separator && <div class="menu-separator" role="separator" />}
             <button
               type="button"
-              role="menuitem"
+              role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+              aria-checked={item.checked === undefined ? undefined : item.checked === "mixed" ? "mixed" : aria(item.checked)}
               class={["menu-item", { "menu-item-danger": item.danger }]}
               data-id={item.id}
               disabled={item.disabled}
@@ -147,6 +150,11 @@ export function Menu(props: { x: number; y: number; items: MenuItem[]; label: st
                 setOpen(item.items ? item.id : null);
               }}
             >
+              {item.checked !== undefined && (
+                <span class="menu-check" aria-hidden="true">
+                  {item.checked === "mixed" ? "–" : item.checked ? "✓" : ""}
+                </span>
+              )}
               <span class="menu-label">{item.label}</span>
               {item.shortcut && <span class="menu-shortcut">{item.shortcut}</span>}
               {item.items && <Icon name="chevron-right" class="menu-chevron" />}

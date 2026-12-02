@@ -3,6 +3,7 @@ import { act, actionsAvailable, copyMagnet, filesAvailable, requestRecheck, requ
 import { live, selection } from "../../lib/app";
 import { openDialog } from "../../lib/dialogs";
 import { labelMenuItems } from "../actions/labelItems";
+import { tagMenuItems } from "../../lib/tags";
 
 /** Labels in use, for the Set label submenu. */
 export function knownLabels(): string[] {
@@ -27,6 +28,7 @@ export function TorrentMenu(props: { x: number; y: number; hash: string; onClose
     { id: "recheck", label: "Force recheck", separator: true, disabled: offline, onSelect: requestRecheck },
     { id: "reannounce", label: "Force reannounce", disabled: offline, onSelect: () => act("reannounce") },
     { id: "label", label: "Set label", disabled: offline, items: labelMenuItems("label-") },
+    { id: "tags", label: "Tags", disabled: offline, items: tagMenuItems("tag-") },
     {
       id: "queue",
       label: "Queue",

@@ -13,6 +13,7 @@ import { currentPrefs } from "../../lib/prefs";
 import { bytes, count } from "../../lib/table/format";
 import { PathField, pathProblem } from "../actions/PathField";
 import { knownLabels } from "../torrents/ContextMenu";
+import { knownTags, maxTags, parseTagInput, tagProblem } from "../../lib/tags";
 import "./add.css";
 
 const maxTorrentBytes = 10 * 1024 * 1024;
@@ -56,6 +57,12 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
   const [files, setFiles] = createSignal<File[]>(props.request.files ?? [], { ownedWrite: true });
   const [label, setLabel] = createSignal("", { ownedWrite: true });
   const [customLabel, setCustomLabel] = createSignal("", { ownedWrite: true });
+  const [tagText, setTagText] = createSignal("", { ownedWrite: true });
+  const tags = () => parseTagInput(tagText());
+  const tagsProblem = () => {
+    const bad = tags().map(tagProblem).find(Boolean);
+    return bad ?? (tags().length > maxTags ? `At most ${maxTags} tags` : undefined);
+  };
   const [destination, setDestination] = createSignal("", { ownedWrite: true });
   const [fallback, setFallback] = createSignal("", { ownedWrite: true });
   const [edited, setEdited] = createSignal(false, { ownedWrite: true });
@@ -98,7 +105,7 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
   const goodLinks = () => lines().filter((l) => !lineProblem(l.line)).map((l) => l.line);
   const goodFiles = () => files().filter((f) => !fileProblem(f));
   const destinationProblem = () => (destination().trim() ? pathProblem(destination().trim()) : undefined);
-  const ready = () => (goodLinks().length > 0 || goodFiles().length > 0) && !destinationProblem() && !busy() && actionsAvailable() && (label() !== newLabel || !!customLabel().trim());
+  const ready = () => (goodLinks().length > 0 || goodFiles().length > 0) && !destinationProblem() && !busy() && actionsAvailable() && (label() !== newLabel || !!customLabel().trim()) && !tagsProblem();
 
   const chooseLabel = (value: string) => {
     setLabel(value);
@@ -114,6 +121,7 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
     const dir = destination().trim().replace(/(.)\/+$/, "$1");
     if (dir) o.directory = dir;
     if (chosenLabel()) o.label = chosenLabel();
+    if (tags().length) o.tags = tags();
     return o;
   };
 
@@ -316,6 +324,18 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
             </div>
           )}
         </div>
+      </div>
+      <div class="field add-tags">
+        <label class="field-label" for={`${textId}-tags`}>
+          Tags (optional, comma-separated)
+        </label>
+        <div class={["input", "input-tall", { "input-invalid": !!tagsProblem() }]}>
+          <input id={`${textId}-tags`} type="text" list={`${textId}-tag-list`} value={tagText()} autocomplete="off" placeholder="linux, iso" onInput={(e) => setTagText(e.currentTarget.value)} />
+        </div>
+        <datalist id={`${textId}-tag-list`}>
+          <For each={knownTags()}>{(tag) => <option value={tag} />}</For>
+        </datalist>
+        {tagsProblem() && <span class="field-error">{tagsProblem()}</span>}
       </div>
       <div class="add-checks">
         <Checkbox label="Start immediately" checked={start()} onChange={(on) => setStart(on)} />

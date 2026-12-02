@@ -1343,6 +1343,8 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E29: Organise
 
+**Status: done (2026-12-01).** Five more status views, and tags from rtorrent through the server to the console. The desktop reads the same `rstorrent.tags` field once a later milestone adds tags there.
+
 **E29.1 — More status views** (backlog B1.1)
 `Depends:` E18.4 · `Area:` `web/internal/api/targets.go`, `web/ui/src/lib/table/`, `features/sidebar/`
 - [x] Sidebar status groups gain Completed, Active (transferring now), Inactive, Queued and Stalled, beside the existing ones; definitions in `docs/spec/status.md`
@@ -1363,12 +1365,14 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *`docs/spec/tags.md` covers storage, rules, lenient reading and the three operations. `d.custom=rstorrent.tags` joins the shared download field catalogue (Rust and Go enums, `docs/field-mapping.md`), with the multicall recordings re-recorded from a fresh 0.15.7 daemon. The engine reads tags in the static tier, canonicalises them, and applies `add-tags`/`remove-tags`/`set-tags` against the current list. The hub sends a `tags` column indexing a new `tags` dictionary of whole tag lists; the browser store decodes it and caches each list's split (the console UI is E29.3). Checking quoted commas on real rtorrent showed the mock split `"Fresh,new"`; its command parser now honours quotes like rtorrent. Integration tests run every action, selector, the `tag:` prefix, tags on add and tag colours against the mock.*
 
-**E29.3 — Tags in the console** (backlog B1.2) — in progress (story/E29.3-tags-ui)
+**E29.3 — Tags in the console** (backlog B1.2)
 `Depends:` E29.2 · `Area:` `web/ui/src/features/sidebar/`, `features/actions/`, `features/add/`, `features/torrents/`
-- [ ] Sidebar Tags group with colour squares and faceted counts; a torrent can match several tags
-- [ ] Tags ▸ in the toolbar and row menu with a checkbox per tag (mixed state for a partial selection) and "New tag…"; dragging rows onto a tag adds it
-- [ ] Optional Tags column with chips; tags in the Add dialog; rename, delete and recolour in Settings › Labels
+- [x] Sidebar Tags group with colour squares and faceted counts; a torrent can match several tags
+- [x] Tags ▸ in the toolbar and row menu with a checkbox per tag (mixed state for a partial selection) and "New tag…"; dragging rows onto a tag adds it
+- [x] Optional Tags column with chips; tags in the Add dialog; rename, delete and recolour in Settings › Labels
 - Verify: Playwright `tags.spec.ts`
+
+*Tags are their own faceted sidebar group (round swatches, so they read apart from labels), counted in the same pass: each tag list counts once per dictionary entry, then goes to each of its tags; the brute-force property test covers tag filters and counts. Menu items gained a checked/mixed state (`menuitemcheckbox`); choosing a tag on every selected torrent removes it, otherwise adds it everywhere. "New tag…" opens a small dialog with the spec's rules. The optional Tags column draws chips and sorts by the tag list. The Add dialog takes comma-separated tags. Settings › Labels gains a Tags editor: rename (add the new tag where the old one is, then remove the old), remove and recolour. With tags in the filter, search stays at 2.6 + 1.1 ms (10k) and 9.9 + 1.6 ms (50k) per keystroke. Full e2e: 51 passed.*
 
 #### Epic E30: Detail
 

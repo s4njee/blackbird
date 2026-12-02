@@ -24,6 +24,9 @@ const verbs: Partial<Record<Action, string>> = {
   set_label: "Labelled",
   set_priority: "Changed the priority of",
   queue_move: "Moved in the queue",
+  add_tags: "Tagged",
+  remove_tags: "Untagged",
+  set_tags: "Retagged",
 };
 
 /** How long a local patch waits for the server to confirm it. */

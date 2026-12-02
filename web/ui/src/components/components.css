@@ -372,6 +372,12 @@
   color: var(--state-disabled);
   cursor: default;
 }
+.menu-check {
+  flex: none;
+  width: var(--space-12);
+  color: var(--accent-text);
+  text-align: center;
+}
 .menu-item-danger {
   color: var(--status-error);
 }

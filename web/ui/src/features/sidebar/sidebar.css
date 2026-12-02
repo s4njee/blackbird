@@ -182,3 +182,8 @@
 .sidebar-list + .sidebar-caption {
   margin-top: var(--space-14);
 }
+
+/* Tags are round, labels square, so the two groups read apart. */
+.tag-swatch {
+  border-radius: var(--radius-status-dot);
+}

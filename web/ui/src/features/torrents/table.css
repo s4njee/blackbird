@@ -291,3 +291,14 @@
     transition: none;
   }
 }
+
+/* Tags column: chips side by side, clipped at the cell's edge. */
+.cell-tags {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.chip-tag {
+  flex: none;
+  border-radius: var(--radius-desktop-label);
+}

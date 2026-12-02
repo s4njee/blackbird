@@ -112,10 +112,32 @@ export const cells: Record<ColumnId, (cell: HTMLElement) => Update> = {
   hash: (cell) => text(cell, () => (s, slot) => s.hash[slot].toLowerCase(), true),
   queue: (cell) => text(cell, () => (s, slot) => (Number.isNaN(s.queue[slot]) ? "—" : String(s.queue[slot]))),
   priority: (cell) => text(cell, () => (s, slot) => format.priority(s.priority[slot])),
+  tags(cell) {
+    // Chips for the torrent's tags, rebuilt only when its tag list changes.
+    let shown = -1;
+    let colors: unknown;
+    return (store, slot) => {
+      const index = store.tags[slot];
+      const palette = currentPrefs().tagColors;
+      if (index === shown && palette === colors) return;
+      shown = index;
+      colors = palette;
+      const tags = store.tagsOf(slot);
+      cell.replaceChildren(
+        ...tags.map((tag) => {
+          const chip = document.createElement("span");
+          chip.className = `chip chip-tag chip-${format.labelTone(tag, palette)}`;
+          chip.textContent = tag;
+          return chip;
+        }),
+      );
+      cell.title = tags.join(", ");
+    };
+  },
 };
 
 /** Base classes for a column's cells. */
 export function cellClass(id: ColumnId, align: "left" | "right"): string {
-  const numeric = id !== "name" && id !== "status" && id !== "label" && id !== "tracker" && id !== "directory" && id !== "hash" && id !== "priority";
+  const numeric = id !== "name" && id !== "status" && id !== "label" && id !== "tracker" && id !== "directory" && id !== "hash" && id !== "priority" && id !== "tags";
   return ["cell", align === "right" ? "cell-right" : "", numeric ? "num" : "", `cell-${id}`].filter(Boolean).join(" ");
 }

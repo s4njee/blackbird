@@ -12,6 +12,7 @@ import { parentOf, summary } from "../../lib/selected";
 import { bytes, count } from "../../lib/table/format";
 import { AddModal } from "../add/AddModal";
 import { ShortcutHelp } from "../layout/ShortcutHelp";
+import { knownTags, tagProblem } from "../../lib/tags";
 import { knownLabels } from "../torrents/ContextMenu";
 import { PathField, pathProblem } from "./PathField";
 import "./actions.css";
@@ -30,6 +31,9 @@ export function Dialogs() {
       </Match>
       <Match when={dialog()?.kind === "shortcuts"}>
         <ShortcutHelp onClose={closeDialog} />
+      </Match>
+      <Match when={dialog()?.kind === "tag"}>
+        <TagDialog />
       </Match>
       <Match when={dialog()?.kind === "move"}>
         <MoveDialog />
@@ -247,6 +251,53 @@ function LabelDialog(props: { name?: string }) {
         <div class="dialog-check">
           <Checkbox label="Move the data to this folder now" checked={move()} disabled={!filesAvailable()} onChange={(on) => setMove(on)} />
           {!filesAvailable() && <span class="field-hint">{noFilesReason}</span>}
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** New tag…: a name, added to every selected torrent (E29.3). */
+function TagDialog() {
+  const id = createUniqueId();
+  const targets = selection.targets();
+  const facts = summary();
+  const [name, setName] = createSignal("", { ownedWrite: true });
+  const [touched, setTouched] = createSignal(false, { ownedWrite: true });
+  const problem = () => tagProblem(name());
+  const submit = async (event?: Event) => {
+    event?.preventDefault();
+    setTouched(true);
+    if (!targets || problem()) return;
+    closeDialog();
+    await act("add_tags", { tags: [name()] }, targets);
+  };
+  return (
+    <Modal
+      title={`Tag ${plural(facts.count, "torrent")}`}
+      onClose={closeDialog}
+      footer={
+        <>
+          <Button onClick={closeDialog}>Cancel</Button>
+          <Button variant="primary" disabled={!targets || (touched() && !!problem())} onClick={() => submit()}>
+            Add tag
+          </Button>
+        </>
+      }
+    >
+      <form class="dialog-form" onSubmit={submit}>
+        <div class="field">
+          <label class="field-label" for={id}>
+            Tag
+          </label>
+          <div class={["input", "input-tall", { "input-invalid": touched() && !!problem() }]}>
+            <input id={id} type="text" list={`${id}-tags`} value={name()} autofocus autocomplete="off" onInput={(e) => (setName(e.currentTarget.value), setTouched(true))} />
+          </div>
+          <datalist id={`${id}-tags`}>
+            <For each={knownTags()}>{(tag) => <option value={tag} />}</For>
+          </datalist>
+          {touched() && problem() && <span class="field-error">{problem()}</span>}
+          <span class="field-hint">A torrent can have up to 32 tags, alongside its one label.</span>
         </div>
       </form>
     </Modal>
