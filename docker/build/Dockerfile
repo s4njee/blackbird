@@ -30,10 +30,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=go /usr/local/go /usr/local/go
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
-ENV PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local GOFLAGS=-buildvcs=false \
-    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 SOURCE_DATE_EPOCH=0
-RUN ln -s ../lib/node_modules/corepack/dist/corepack.js /usr/local/bin/corepack \
-    && corepack enable --install-directory /usr/local/bin pnpm
+ENV PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local GOFLAGS=-buildvcs=false SOURCE_DATE_EPOCH=0
+# Node 26 has no corepack: install the pnpm web/ui/package.json pins.
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && npm install -g --no-fund --no-audit pnpm@12.21.0
 WORKDIR /src
 COPY . .
 ARG VERSION=dev
