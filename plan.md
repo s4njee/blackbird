@@ -1640,11 +1640,13 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 #### Epic E34: One build
 
-**E34.1 — rtorrent from pinned source** — in progress (story/E34.1-rtorrent-build)
+**E34.1 — rtorrent from pinned source**
 `Depends:` — · `Area:` `third_party/rtorrent/`, `docker/`
-- [ ] `third_party/rtorrent/build.sh` fetches the tagged libtorrent and rtorrent releases, checks recorded SHA-256 sums, and builds them into `dist/libexec/blackbird/rtorrent` on Linux and macOS (Homebrew or MacPorts libraries on macOS)
-- [ ] The Docker harness builds from the same script
+- [x] `third_party/rtorrent/build.sh` fetches the tagged libtorrent and rtorrent releases, checks recorded SHA-256 sums, and builds them into `dist/libexec/blackbird/rtorrent` on Linux and macOS (Homebrew or MacPorts libraries on macOS)
+- [x] The Docker harness builds from the same script
 - Verify: the script on Debian, Fedora, Arch and macOS; the harness's integration tests
+
+*Done 2026-12-02. `versions.env` pins 0.15.7: both tarballs are assets of rtorrent's GitHub release (libtorrent has no release of its own), and the sums are GitHub's recorded asset digests, so they weren't taken from our own download. The script caches tarballs in `third_party/rtorrent/.cache` (ignored), refuses a mismatched sum, builds libtorrent static and links it into rtorrent with the tinyxml2 XML-RPC backend, and writes `libexec/blackbird/rtorrent` (3.1 MB, stripped) plus what redistributing it needs: COPYING, AUTHORS and README of both projects in `share/doc/blackbird/rtorrent`, and both tarballs, the script and `versions.env` in `share/blackbird/source`. `--static` is for E34.3's musl image. Built on Arch (30 s, 24 threads), Fedora 42 in a clean container (Fedora's package list is in the script's comments via `make check`, E34.2) and Debian trixie (the harness image). The harness now builds from the repository root with `Dockerfile.dockerignore` sending only the script, its pins and the rc files; `docker/rtorrent-daemon` builds the same image. Go integration tests and the Rust integration suite (6/6) pass against the rebuilt image. A wrong sum stops the build with both values. macOS: the Homebrew path handling is written but couldn't be run here; E34.2's CI job builds it on a macOS runner.*
 
 **E34.2 — One `make`**
 `Depends:` E34.1, E33 · `Area:` `Makefile`

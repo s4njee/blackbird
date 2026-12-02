@@ -14,3 +14,5 @@
 /docs/spikes/web/node_modules/
 /web/ui/e2e/.state/
 /web/ui/e2e/config.gen.toml
+/third_party/rtorrent/.cache/
+/dist/

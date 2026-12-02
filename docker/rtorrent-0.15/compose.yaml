@@ -7,10 +7,10 @@ name: blackbird-test
 services:
   rtorrent:
     build:
-      context: .
-      args:
-        RTORRENT_VERSION: ${RTORRENT_VERSION:-0.15.7}
-    image: blackbird/rtorrent:${RTORRENT_VERSION:-0.15.7}
+      # The repository root, so the image builds rtorrent with third_party/rtorrent/build.sh.
+      context: ../..
+      dockerfile: docker/rtorrent-0.15/Dockerfile
+    image: blackbird/rtorrent:0.15.7
     user: "${UID:-1000}:${GID:-1000}"
     volumes:
       - ./run/socket:/run/rtorrent

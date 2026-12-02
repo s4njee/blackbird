@@ -1,0 +1,7 @@
+# The build context is the repository root; send only what the image needs.
+*
+!third_party/rtorrent/build.sh
+!third_party/rtorrent/versions.env
+!third_party/rtorrent/.cache/*.tar.gz
+!docker/rtorrent-0.15/rtorrent.rc
+!docker/rtorrent-0.15/entrypoint.sh

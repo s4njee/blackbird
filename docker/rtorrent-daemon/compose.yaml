@@ -11,9 +11,9 @@ name: rstorrent-daemon
 services:
   rtorrent:
     build:
-      context: ../rtorrent-0.15
-      args:
-        RTORRENT_VERSION: ${RTORRENT_VERSION:-0.15.7}
+      # Same image as the test harness: rtorrent from third_party/rtorrent/build.sh.
+      context: ../..
+      dockerfile: docker/rtorrent-0.15/Dockerfile
     image: rstorrent/rtorrent:${RTORRENT_VERSION:-0.15.7}
     user: "${UID:-1000}:${GID:-1000}"
     network_mode: host
