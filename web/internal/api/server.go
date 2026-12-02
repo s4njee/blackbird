@@ -69,9 +69,11 @@ type Server struct {
 	// ratioCache holds rtorrent's ratio group settings for the share limits.
 	ratioCache ratioGroupCache
 	limitsRule *automation.ShareLimits
-	prefs      *prefsStore
-	observer   observer
-	handler    http.Handler
+	// downloads bounds each user's data downloads (E32.1).
+	downloads downloadLimiter
+	prefs     *prefsStore
+	observer  observer
+	handler   http.Handler
 }
 
 func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) {

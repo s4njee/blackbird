@@ -744,6 +744,19 @@ impl Sim {
             let uri = params.get(1).and_then(Value::as_str).unwrap_or_default();
             magnet_torrent(uri, now).ok_or_else(|| Fault::params("mock only loads magnet: URIs"))?
         };
+        // Fast resume data (libtorrent_resume, as "skip hash check" adds) marks the
+        // data complete, as rtorrent takes it on trust.
+        if raw {
+            let bytes: &[u8] = match params.get(1) {
+                Some(Value::Base64(b)) => b,
+                Some(Value::String(s)) => s.as_bytes(),
+                _ => &[],
+            };
+            if bytes.windows(20).any(|w| w == b"17:libtorrent_resume") {
+                t.completed_bytes = t.size_bytes;
+                t.timestamp_finished = now;
+            }
+        }
         let hash = t.hash.clone();
         if self.get(&hash).is_some() {
             // rtorrent silently ignores duplicates in non-verbose loads.

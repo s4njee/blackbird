@@ -4,7 +4,9 @@ import { Menu, type MenuItem } from "../../../components/Menu";
 import { ProgressBar, progressLabel } from "../../../components/Progress";
 import { toast } from "../../../components/Toast";
 import { api, ApiError } from "../../../lib/api";
-import { actionsAvailable } from "../../../lib/actions";
+import { actionsAvailable, filesAvailable, noFilesReason } from "../../../lib/actions";
+import { downloadFile, downloadFolder } from "../../../lib/download";
+import { Icon } from "../../../components/Icon";
 import type { File } from "../../../lib/live/protocol";
 import { bytes } from "../../../lib/table/format";
 import { createWindow } from "../common";
@@ -133,6 +135,7 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
         <span role="columnheader">Progress</span>
         <span role="columnheader" class="cell-right">Done</span>
         <span role="columnheader">Priority</span>
+        <span role="columnheader" class="visually-hidden">Download</span>
       </div>
       <div class="detail-track" role="none" style={{ height: `${rows().length * rowHeight}px` }}>
         <For each={visible()} keyed={false}>
@@ -195,6 +198,25 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
                     </button>
                   ) : (
                     <span class={["priority-chip", `priority-${node().priority}`]}>{chipText[node().priority]}</span>
+                  )}
+                </span>
+                <span role="gridcell" class="file-download-cell">
+                  {(folder() || fraction() >= 1) && (
+                    <button
+                      type="button"
+                      class="file-download"
+                      tabindex={-1}
+                      disabled={!filesAvailable()}
+                      aria-label={folder() ? `Download ${node().name} as a zip` : `Download ${node().name}`}
+                      title={!filesAvailable() ? noFilesReason : folder() ? `Download ${node().name} as a zip` : `Download ${node().name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (folder()) void downloadFolder(props.hash, node().key.replace(/\/$/, ""));
+                        else void downloadFile(props.hash, node().files[0]);
+                      }}
+                    >
+                      <Icon name="download" size={12} />
+                    </button>
                   )}
                 </span>
               </div>

@@ -54,6 +54,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     cache: "no-store",
   });
   if (!response.ok) throw await errorFrom(response);
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 

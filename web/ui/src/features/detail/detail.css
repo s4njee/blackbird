@@ -235,8 +235,8 @@
 /* Files: File · Size 80 · Progress 110 · Done 70 · Priority 120. */
 .files-grid {
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) var(--width-files-size) var(--width-files-progress) var(--width-files-done) var(--width-files-priority);
-  min-width: 560px;
+  grid-template-columns: minmax(160px, 1fr) var(--width-files-size) var(--width-files-progress) var(--width-files-done) var(--width-files-priority) var(--space-28);
+  min-width: 588px;
 }
 .files-table .detail-row {
   height: var(--height-file-row);
@@ -716,4 +716,30 @@
   .why-fix {
     justify-self: start;
   }
+}
+
+/* Download buttons in the Files tab (E32.1). */
+.file-download-cell {
+  display: flex;
+  justify-content: center;
+}
+.file-download {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-20);
+  height: var(--space-20);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.file-download:hover:not(:disabled) {
+  background: var(--bg-control-active);
+  color: var(--accent-text);
+}
+.file-download:disabled {
+  cursor: default;
+  color: var(--state-disabled);
 }

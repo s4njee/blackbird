@@ -18,6 +18,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	}
 	mux.Handle("GET /api/v1/torrents/{hash}/magnet", s.read(s.magnet))
 	mux.Handle("GET /api/v1/torrents/{hash}/why", s.read(s.why))
+	mux.Handle("GET /api/v1/torrents/{hash}/files/{index}/data", s.read(s.fileData))
+	mux.Handle("GET /api/v1/torrents/{hash}/data.zip", s.read(s.zipData))
 	mux.Handle("POST /api/v1/torrents/{hash}/files/priority", s.mutation(s.filePriority))
 	mux.Handle("POST /api/v1/torrents/{hash}/trackers", s.mutation(s.trackerMutation))
 	mux.Handle("POST /api/v1/torrents/{hash}/peers", s.mutation(s.peerAction))

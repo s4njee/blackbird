@@ -3,6 +3,7 @@ import { act, actionsAvailable, copyMagnet, filesAvailable, requestRecheck, requ
 import { live, selection } from "../../lib/app";
 import { openDialog } from "../../lib/dialogs";
 import { labelMenuItems } from "../actions/labelItems";
+import { downloadTorrent } from "../../lib/download";
 import { tagMenuItems } from "../../lib/tags";
 
 /** Labels in use, for the Set label submenu. */
@@ -41,6 +42,12 @@ export function TorrentMenu(props: { x: number; y: number; hash: string; onClose
     },
     { id: "move", label: "Move data…", disabled: offline, onSelect: () => openDialog({ kind: "move" }) },
     { id: "limits", label: "Share limits…", disabled: offline, onSelect: () => openDialog({ kind: "limits" }) },
+    {
+      id: "download",
+      label: filesAvailable() ? "Download" : "Download (files not reachable)",
+      disabled: !filesAvailable(),
+      onSelect: () => void downloadTorrent(selection.focused() ?? props.hash),
+    },
     { id: "magnet", label: "Copy magnet link", onSelect: () => copyMagnet(selection.focused() ?? props.hash) },
     { id: "remove", label: "Remove", shortcut: "Del", separator: true, disabled: offline, onSelect: () => requestRemove(false) },
     {

@@ -1507,13 +1507,40 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E32: Integrations and data
 
-**E32.1 — Download files from the browser** (backlog B5.1) — in progress (story/E32.1-download-files)
+**E32.1 — Download files from the browser** (backlog B5.1)
 `Depends:` E20.2 · `Area:` `web/internal/api/data.go`, `web/ui/src/features/detail/files/`
-- [ ] `GET /api/v1/torrents/{hash}/files/{index}/data` serves one file with HTTP range requests and the right content type; paths come from rtorrent's file list, never from the request, and must resolve inside the download roots
-- [ ] `GET /api/v1/torrents/{hash}/data.zip?folder=` streams a folder (or the whole torrent) as an uncompressed zip without buffering it
-- [ ] Download buttons in the Files tab and "Download" in the row menu; unavailable with an explanation when the server can't see the files
-- [ ] Rate-limited per user, audited, and not cached by proxies
+- [x] `GET /api/v1/torrents/{hash}/files/{index}/data` serves one file with HTTP range requests and the right content type; paths come from rtorrent's file list, never from the request, and must resolve inside the download roots
+- [x] `GET /api/v1/torrents/{hash}/data.zip?folder=` streams a folder (or the whole torrent) as an uncompressed zip without buffering it
+- [x] Download buttons in the Files tab and "Download" in the row menu; unavailable with an explanation when the server can't see the files
+- [x] Rate-limited per user, audited, and not cached by proxies
 - Verify: Go tests for ranges, traversal and roots; Playwright `data.spec.ts` downloads a file and a folder from the e2e root
+
+*Paths are rtorrent's file list joined to the torrent's folder. A multi-file torrent's paths must be local to it (`filepath.IsLocal`), and the resolved path, with symlinks followed, must lie inside the roots; a link out is 403.*
+
+*Single files:*
+- *Go's `http.ServeContent` handles ranges and conditional requests. The type comes from the extension, with `nosniff`, as an attachment.*
+- *Only complete files are served.*
+
+*Zips are uncompressed (`zip.Store`), copied file by file into the response:*
+- *Every path is checked before the first byte.*
+- *Files set to Skip are left out, and the zip is refused while any other file there is incomplete.*
+- *An error mid-stream aborts the connection rather than finishing a corrupt zip.*
+
+*Limits and logging: 4 streams at once and 60 starts a minute per user (429 with `Retry-After`), an audit line per download, `Cache-Control: no-store, private`.*
+
+*`?check=1` runs every check without sending data. The console checks first, so a refusal is a toast rather than the browser saving the error as a file; the API helper now accepts 204.*
+
+*Console:*
+- *A download column in the Files tab: files once complete, folders as zips.*
+- *"Download" in the row menu: the file, or the whole torrent as a zip. With no download roots it reads "Download (files not reachable)" and is disabled; the buttons explain why.*
+
+*The mock now treats a .torrent with `libtorrent_resume` (skip hash check) as complete, as rtorrent does.*
+
+*Tests:*
+- *Go: whole file, ranges, an unsatisfiable range, headers, the audit line, bad indexes, an incomplete file, a symlink out of the roots, zips of the whole torrent and of a sub-folder read back with `archive/zip`, Skip left out, folder traversal, path rules, and the limiter.*
+- *`data.spec.ts` downloads a file from the Files tab and compares its bytes, a folder zip, and the whole album from the row menu, and gets a toast for an incomplete torrent.*
+
+*Found while writing it: just after the filter changes, the first pooled row briefly still holds the previous torrent, so an instant click selects it. People can't click that fast; the spec waits for the row's name. Full e2e: 59 passed.*
 
 **E32.2 — qBittorrent-compatible API** (backlog B7.1)
 `Depends:` E29.2, E15.2 · `Area:` `web/internal/qbt/`, `docs/spec/qbittorrent-api.md`

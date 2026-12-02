@@ -21,6 +21,7 @@ export const icons = {
   "link": { width: 2, body: `<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>` },
   "arrow-up": { width: 2, body: `<path d="M12 19V5M5 12l7-7 7 7"/>` },
   "arrow-down": { width: 2, body: `<path d="M12 5v14M19 12l-7 7-7-7"/>` },
+  "download": { width: 2, body: `<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>` },
   "check": { width: 3, body: `<path d="M5 12l5 5 9-10"/>` },
   "copy": { width: 2, body: `<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>` },
   "globe": { width: 2, body: `<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>` },
