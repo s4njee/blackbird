@@ -37,6 +37,7 @@ func main() {
 const usage = `Usage:
   blackbird init [--downloads DIR] [--port N] [--listen ADDR] [--user NAME] [--password-stdin] [--config PATH] [--force]
   blackbird serve [--config PATH] [--dev] [--no-auth]
+  blackbird service install|uninstall [--config PATH] [--no-start] [--print]
   blackbird config check [--config PATH]
   blackbird user add|passwd|remove|list [NAME] [--config PATH] [--password-stdin]
   blackbird rpc [--url ENDPOINT] call|list|stats|bench [options]
@@ -102,6 +103,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return api.Serve(ctx, cfg, newLogger(stderr, *dev), api.Options{Version: version, NoAuth: *noAuth})
 	case "init":
 		return runInit(args[1:], os.Stdin, stdout, stderr)
+	case "service":
+		return runService(args[1:], stdout, stderr)
 	case "user":
 		return runUser(args[1:], os.Stdin, stdout, stderr)
 	case "rpc":

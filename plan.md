@@ -1680,10 +1680,12 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 *Done 2026-12-02. In a terminal `blackbird init` asks four questions with defaults (downloads folder, peer port, console address, first user) and the password twice; otherwise it takes `--downloads`, `--port`, `--listen`, `--user` and `--password-stdin`, and without `--user` leaves the server's setup link to create the first account. It writes a commented `config.toml` with only those answers (0600), checks it with `config.Load`, adds the user, and prints how to start and where to open the console. It refuses to overwrite an existing config without `--force`, and asks for the password before writing anything, so a rejected one leaves nothing behind. `TestInitThenServe` goes from an empty home folder through `init`, `serve` with the managed rtorrent (0.15.7), the console reporting rtorrent connected (`/readyz`), to signing in; with the interactive path checked by hand in a pseudo-terminal.*
 
-**E35.3 — Running as a service** — in progress (story/E35.3-service)
+**E35.3 — Running as a service**
 `Depends:` E35.1 · `Area:` `web/cmd/`, `packaging/`
-- [ ] `blackbird service install` writes a systemd user unit on Linux and a launchd agent on macOS
+- [x] `blackbird service install` writes a systemd user unit on Linux and a launchd agent on macOS
 - Verify: both on CI runners
+
+*Done 2026-12-02. `blackbird service install` checks the config loads (else it says to run `init`), writes `~/.config/systemd/user/blackbird.service` (`Restart=on-failure`, `TimeoutStopSec=45` so the managed rtorrent stops cleanly) or `~/Library/LaunchAgents/local.blackbird.plist` (`RunAtLoad`, `KeepAlive` on failure, log in `~/Library/Logs/blackbird.log`), runs `ExecStart`/`ProgramArguments` from the resolved binary and absolute config path, then enables and starts it (`systemctl --user enable --now`, `launchctl bootstrap`) and mentions `loginctl enable-linger` for headless machines. `--no-start` only writes, `--print` prints, `uninstall` stops and removes it. Verified here with tests: the unit passes `systemd-analyze verify --user`, the plist is well-formed XML with quoting checked, and install/uninstall round-trip with `--no-start`. Not verified: actually starting the units (that changes this machine's services, and GitHub's Linux runners have no user systemd); the launchd agent hasn't run on a Mac. Both are left to the release smoke test (E36.3).*
 
 **E35.4 — The desktop app and the managed rtorrent**
 `Depends:` E35.1, E33.1 · `Area:` `crates/blackbird-app`
