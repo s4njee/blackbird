@@ -16,6 +16,9 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || sed -n 's
 OS := $(shell uname -s)
 
 .PHONY: all check server desktop rtorrent licences install uninstall clean
+# Each part already builds in parallel inside (cargo, go, the rtorrent script); running them
+# one after another keeps `make check` first and the output readable.
+.NOTPARALLEL:
 
 all: check rtorrent server desktop licences
 	@echo "Built Blackbird $(VERSION) into $(DIST)"
@@ -59,7 +62,7 @@ install:
 uninstall:
 	@test -d $(DIST) || { echo "uninstall uses dist/ to know what was installed: run make first"; exit 1; }
 	cd $(DIST) && find . -type f | while read -r file; do rm -f "$(DESTDIR)$(PREFIX)/$${file#./}"; done
-	-rmdir "$(DESTDIR)$(PREFIX)/libexec/blackbird" "$(DESTDIR)$(PREFIX)/share/doc/blackbird/rtorrent" \
+	@-rmdir "$(DESTDIR)$(PREFIX)/libexec/blackbird" "$(DESTDIR)$(PREFIX)/share/doc/blackbird/rtorrent" \
 		"$(DESTDIR)$(PREFIX)/share/doc/blackbird" "$(DESTDIR)$(PREFIX)/share/blackbird/source" \
 		"$(DESTDIR)$(PREFIX)/share/blackbird" "$(DESTDIR)$(PREFIX)/share/licenses/blackbird" 2>/dev/null
 	@echo "Removed Blackbird from $(DESTDIR)$(PREFIX); config, state and downloads are left alone"

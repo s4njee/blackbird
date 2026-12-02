@@ -95,6 +95,49 @@ jobs:
       - uses: actions/checkout@v5
       - run: python3 scripts/gen_tokens.py --check
 
+  build:
+    name: make from a clean checkout (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: System packages (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config curl \
+            libcurl4-openssl-dev libssl-dev zlib1g-dev libncurses-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev
+      - name: System packages (macOS)
+        if: runner.os == 'macOS'
+        run: brew install pkg-config curl openssl@3 ncurses
+      - uses: dtolnay/rust-toolchain@1.98.0
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: web/go.mod
+          cache-dependency-path: web/go.sum
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/ui/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: web/ui/pnpm-lock.yaml
+      - run: make check
+      - run: make
+      - name: The built programs run
+        run: |
+          dist/bin/blackbird version
+          dist/bin/blackbird-cli --help >/dev/null
+          dist/libexec/blackbird/rtorrent -h | head -1
+      - run: make install PREFIX="$RUNNER_TEMP/prefix" && test -x "$RUNNER_TEMP/prefix/libexec/blackbird/rtorrent"
+
   notices:
     name: Third-party notices up to date, licences allowed
     runs-on: ubuntu-24.04
