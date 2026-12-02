@@ -91,7 +91,8 @@ jobs:
         with:
           key: e2e-mock
       - run: cargo build --locked --release -p blackbird-testkit
-      - run: pnpm -C web/ui exec playwright install --with-deps chromium
+      # Firefox runs the scroll performance check (playwright.config.ts).
+      - run: pnpm -C web/ui exec playwright install --with-deps chromium firefox
       - run: pnpm -C web/ui e2e
       - if: failure()
         uses: actions/upload-artifact@v5
