@@ -1666,7 +1666,7 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 #### Epic E35: Blackbird runs rtorrent
 
-**E35.1 — Managed rtorrent → ADR-0014**
+**E35.1 — Managed rtorrent → ADR-0014** — in progress (story/E35.1-managed-rtorrent)
 `Depends:` E34.1 · `Area:` `web/internal/daemon/`
 - [ ] Without `[daemon] url`, `blackbird serve` writes an rtorrent config (RPC socket private to the user, session and download folders, port, DHT and PeX), starts the bundled rtorrent, restarts it with backoff and stops it cleanly; an existing rtorrent still works with `url`
 - Verify: Go tests against the built rtorrent: start, crash and restart, clean stop with the session kept
