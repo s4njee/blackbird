@@ -36,7 +36,7 @@ server:
 	pnpm -C web/ui install --frozen-lockfile
 	pnpm -C web/ui build
 	mkdir -p $(DIST)/bin
-	cd web && go build -trimpath -tags ui_dist -ldflags "-X main.version=$(VERSION)" -o $(DIST)/bin/blackbird ./cmd/blackbird
+	cd web && CGO_ENABLED=0 go build -trimpath -tags ui_dist -ldflags "-X main.version=$(VERSION)" -o $(DIST)/bin/blackbird ./cmd/blackbird
 
 desktop:
 	cargo build --release --locked -p blackbird-app -p blackbird-cli
@@ -69,9 +69,10 @@ uninstall:
 	@echo "Removed Blackbird from $(DESTDIR)$(PREFIX); config, state and downloads are left alone"
 
 # Linux artifacts built in docker/build's pinned images, with a fully static rtorrent (E34.3).
+# DOCKER_BUILD_FLAGS=--no-cache rebuilds every layer.
 DIST_DOCKER ?= $(CURDIR)/dist-docker
 dist-docker:
-	docker build -f docker/build/Dockerfile --build-arg VERSION=$(VERSION) --target dist \
+	docker build $(DOCKER_BUILD_FLAGS) -f docker/build/Dockerfile --build-arg VERSION=$(VERSION) --target dist \
 		--output type=local,dest=$(DIST_DOCKER) .
 	@echo "Built Blackbird $(VERSION) for Linux into $(DIST_DOCKER)"
 
