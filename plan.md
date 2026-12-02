@@ -1752,7 +1752,7 @@ Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who
 
 #### Epic E38: Pictures and guides
 
-**E38.1 — Live screenshots**
+**E38.1 — Live screenshots** — in progress (story/E38.1-live-screenshots)
 `Depends:` E37.2 · `Area:` `docs-site/`, `web/ui/e2e/`, `scripts/`
 - [ ] A script captures each scene a page names from the running build, as backlog-docs.md D1.6 describes: the console against the mock daemon with a fixed torrent set, light and dark, fixed size and clock; the desktop app through its screenshot harness; a page naming a missing capture fails the build; CI retakes them before deploying
 - Verify: two runs produce identical images; the site build fails when a scene is removed
