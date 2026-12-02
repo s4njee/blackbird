@@ -218,7 +218,23 @@ jobs:
           fi
       - run: cargo bench --locked -p blackbird-core -p blackbird-app --bench scale --bench table -- --warm-up-time 1 --measurement-time 3
       - if: steps.before.outputs.compare == 'yes'
-        run: python3 scripts/bench_check.py --against before
+        id: check
+        continue-on-error: true
+        run: python3 scripts/bench_check.py --against before --regressed "$RUNNER_TEMP/regressed"
+      # Shared runners are noisy, the 50k-row benchmarks most of all: measure whatever read
+      # slow again, both commits, three times as long, and fail only if it's still slow.
+      - if: steps.before.outputs.compare == 'yes' && steps.check.outcome == 'failure'
+        name: Measure the slow benchmarks again
+        run: |
+          bench() { # dir baseline-flag
+            while read -r name; do
+              (cd "$1" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo bench --locked -p blackbird-core -p blackbird-app \
+                --bench scale --bench table -- --exact "$name" --warm-up-time 3 --measurement-time 10 $2)
+            done < "$RUNNER_TEMP/regressed"
+          }
+          bench ../before "--save-baseline before"
+          bench "$GITHUB_WORKSPACE" ""
+          python3 scripts/bench_check.py --against before --only "$(paste -sd, "$RUNNER_TEMP/regressed")"
       - if: steps.before.outputs.compare != 'yes'
         run: python3 scripts/bench_check.py || true
       - if: always()

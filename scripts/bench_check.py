@@ -6,6 +6,8 @@
     scripts/bench_check.py --update   # record the current results as the new baseline
     scripts/bench_check.py --against NAME   # compare with criterion's saved baseline NAME
                                             # (cargo bench … -- --save-baseline NAME)
+    --only A,B          compare only these benchmarks
+    --regressed FILE    write the names of slow benchmarks to FILE, one per line
 
 Timings are medians in nanoseconds. A comparison only means something on one machine:
 benches/baseline.json is for checking on a developer's machine. GitHub's shared runners vary
@@ -46,8 +48,11 @@ def main():
         print(f"comparing with the {name!r} run on this machine")
     else:
         base = json.loads(BASELINE.read_text())
+    only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
     worse = []
     for name, ns in sorted(now.items()):
+        if only is not None and name not in only:
+            continue
         if name not in base:
             print(f"  new   {name}: {ns / 1e6:.3f} ms")
             continue
@@ -56,6 +61,8 @@ def main():
         print(f"  {mark} {name}: {ns / 1e6:.3f} ms ({change:+.1%})")
         if change > THRESHOLD:
             worse.append(name)
+    if "--regressed" in sys.argv:
+        pathlib.Path(sys.argv[sys.argv.index("--regressed") + 1]).write_text("".join(f"{n}\n" for n in worse))
     if worse:
         sys.exit(f"{len(worse)} benchmark(s) regressed by more than {THRESHOLD:.0%}: {', '.join(worse)}")
 
