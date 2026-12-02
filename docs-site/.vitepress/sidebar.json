@@ -220,6 +220,10 @@
       {
         "text": "Specs and design decisions",
         "link": "/developing/specs"
+      },
+      {
+        "text": "This guide",
+        "link": "/developing/docs"
       }
     ]
   }
