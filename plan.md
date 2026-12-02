@@ -1376,7 +1376,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E30: Detail
 
-**E30.1 — General tab** (backlog B2.1)
+**E30.1 — General tab** (backlog B2.1) — in progress (story/E30.1-general-tab)
 `Depends:` E28.1, E20.1 · `Area:` `web/internal/detail`, `web/protocol`, `web/ui/src/features/detail/general/`
 - [ ] A `general` detail tab (first in the strip) with: time active and seeding time, downloaded and uploaded (session and total), ratio, reannounce in, connections, seeds and peers (connected and in the swarm), wasted, piece size and count, total size, save path, added and completed dates, created by and on, comment, private, hash, and the effective share limits once E31.1 lands
 - [ ] .torrent metadata is read once per torrent from `<session.path><HASH>.torrent` (W-S6) and cached; a `session_dir` setting in `config.toml` maps rtorrent's path when the server sees it elsewhere; an unreadable file leaves comment and creator blank (the creation date still comes from `d.creation_date`) rather than failing the tab
