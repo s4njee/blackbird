@@ -1680,7 +1680,7 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 *Done 2026-12-02. In a terminal `blackbird init` asks four questions with defaults (downloads folder, peer port, console address, first user) and the password twice; otherwise it takes `--downloads`, `--port`, `--listen`, `--user` and `--password-stdin`, and without `--user` leaves the server's setup link to create the first account. It writes a commented `config.toml` with only those answers (0600), checks it with `config.Load`, adds the user, and prints how to start and where to open the console. It refuses to overwrite an existing config without `--force`, and asks for the password before writing anything, so a rejected one leaves nothing behind. `TestInitThenServe` goes from an empty home folder through `init`, `serve` with the managed rtorrent (0.15.7), the console reporting rtorrent connected (`/readyz`), to signing in; with the interactive path checked by hand in a pseudo-terminal.*
 
-**E35.3 — Running as a service**
+**E35.3 — Running as a service** — in progress (story/E35.3-service)
 `Depends:` E35.1 · `Area:` `web/cmd/`, `packaging/`
 - [ ] `blackbird service install` writes a systemd user unit on Linux and a launchd agent on macOS
 - Verify: both on CI runners
