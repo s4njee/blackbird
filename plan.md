@@ -1762,6 +1762,8 @@ Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who
 
 #### Epic E38: Pictures and guides
 
+**Status: done (2026-12-02).** Every page of the guide has its text, and the console's pages show live screenshots. Left open: desktop screenshots (by hand until a display can be captured in CI) and the macOS paths, unverified.
+
 **E38.1 — Live screenshots**
 `Depends:` E37.2 · `Area:` `docs-site/`, `web/ui/e2e/`, `scripts/`
 - [x] A script captures each scene a page names from the running build, as backlog-docs.md D1.6 describes: the console against the mock daemon with a fixed torrent set, light and dark, fixed size and clock; the desktop app through its screenshot harness; a page naming a missing capture fails the build; CI retakes them before deploying
@@ -1776,10 +1778,12 @@ Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who
 
 *Done 2026-12-02. Five pages: what Blackbird is (the three parts, who runs rtorrent), Installing (release archive with `SHA256SUMS`, the container with its volumes and first user, the AUR, source with `make check`/`make`/`make install`, uninstalling), First run (`init`'s four questions and the unattended form, `serve`, `service install`, signing in and adding, with live screenshots), Using your own rtorrent (socket, SCGI and HTTPS addresses, permissions, `download_roots`) and Upgrading (where everything lives, what an upgrade keeps, coming from rstorrent). Followed literally as a new user on a clean `debian:trixie-slim` with the release archive: unpack, move, `PATH`, `init`, `serve`, sign in (200) with rtorrent running. That run caught a real mistake: `mv` into `~/.local/opt` fails on a fresh account, so the page now creates it first. The from-source path is what CI's `build` job and `scripts/smoke-test.sh` do; the container and AUR paths were checked by E36.2 and E33.3, macOS not at all.*
 
-**E38.3 — Feature guides** — in progress (story/E38.3-feature-guides)
+**E38.3 — Feature guides**
 `Depends:` E37.2, E38.1 · `Area:` `docs-site/`
-- [ ] One page per area of the web console and the desktop app, automation and integrations (D1.2), each with what it's for, how to use it, what rtorrent does underneath when it matters, and its limits, illustrated with live screenshots
+- [x] One page per area of the web console and the desktop app, automation and integrations (D1.2), each with what it's for, how to use it, what rtorrent does underneath when it matters, and its limits, illustrated with live screenshots
 - Verify: site build; read-through against the running app
+
+*Done 2026-12-02. 37 pages: the web console (list, filters and statuses, adding, the detail panel and Why?, data, statistics, shortcuts, settings), the desktop app (connecting and starting Blackbird's rtorrent, the window, settings, notifications and the tray), automation (share limits, seeding ratio, move on complete, the incomplete folder, watched folders, the queue, each saying what rtorrent does itself and what needs Blackbird running), integrations (Sonarr and Radarr, reverse proxies with Caddy and nginx, TLS, proxy sign-in), running it (users and sessions, port forwarding, the security model, backups, logs and troubleshooting), developing (building, testing, the Docker harness, the mock, specs) and a glossary. Sources: the specs (status, share limits, automation, qBittorrent API, port forwarding, ADR-0010) and the code. The read-through against the code corrected several claims before commit: the status names (the spec's Paused, Completed and Fetching metadata), the Settings sections (Interface and Labels; no separate Connection-only page), no saved views (the Completed, Active and Inactive groups), the queue's menu items, the desktop tray's menu and that closing the window quits. The console pages carry E38.1's live screenshots; the desktop pages have none yet (E38.1's note). Site build passes with the dead-link and screenshot checks.*
 
 #### Epic E39: Upkeep
 
