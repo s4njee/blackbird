@@ -1,6 +1,40 @@
 # Installing
 
-Blackbird runs on Linux (x86_64 and aarch64) and macOS (Apple silicon and Intel).
+Blackbird runs on Linux (x86_64 and aarch64) and macOS (Apple silicon and Intel). Pick one way to install it:
+
+| Way | Best for |
+|---|---|
+| [A release archive](#from-a-release) | Most people: download, unpack, run |
+| [The container image](#in-a-container) | Servers that run everything in containers |
+| [Arch Linux](#arch-linux) | The desktop app from the AUR |
+| [From source](#from-source) | Building it yourself |
+
+## From a release
+
+Each [release](https://github.com/s4njee/blackbird/releases) has an archive per system: `blackbird-<version>-linux-x86_64.tar.gz`, `-linux-aarch64`, `-macos-arm64` and `-macos-x86_64`. Each holds everything, rtorrent included, and runs from wherever you unpack it:
+
+```bash
+tar -xzf blackbird-*-linux-x86_64.tar.gz
+mkdir -p ~/.local/opt && mv blackbird-*/ ~/.local/opt/blackbird
+export PATH="$HOME/.local/opt/blackbird/bin:$PATH"   # add this to your shell's profile
+```
+
+Check the download against `SHA256SUMS` from the same release (`sha256sum -c SHA256SUMS --ignore-missing`). Then go on to the [first run](./first-run).
+
+The Linux rtorrent is built fully static, so it runs on any distribution. The desktop app also comes as an AppImage (`Blackbird-<version>-x86_64.AppImage`); it needs Vulkan, Wayland or X11 and fontconfig from your system.
+
+## In a container
+
+The image `ghcr.io/s4njee/blackbird` runs the web console and its rtorrent:
+
+```bash
+docker run -d --name blackbird --restart unless-stopped \
+  -p 8080:8080 -p 51413:51413 -p 51413:51413/udp \
+  -v blackbird:/data -v ~/Downloads:/downloads \
+  ghcr.io/s4njee/blackbird:latest
+```
+
+`/data` keeps the settings, users and rtorrent's session; `/downloads` receives the downloads. Create the first user with `docker exec -it blackbird blackbird user add NAME`, or open the setup link in `docker logs blackbird`. The console listens on port 8080 inside the container; put TLS in front before exposing it beyond your network ([TLS](../integrations/tls)).
 
 ## From source
 
