@@ -1687,7 +1687,7 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 *Done 2026-12-02. `blackbird service install` checks the config loads (else it says to run `init`), writes `~/.config/systemd/user/blackbird.service` (`Restart=on-failure`, `TimeoutStopSec=45` so the managed rtorrent stops cleanly) or `~/Library/LaunchAgents/local.blackbird.plist` (`RunAtLoad`, `KeepAlive` on failure, log in `~/Library/Logs/blackbird.log`), runs `ExecStart`/`ProgramArguments` from the resolved binary and absolute config path, then enables and starts it (`systemctl --user enable --now`, `launchctl bootstrap`) and mentions `loginctl enable-linger` for headless machines. `--no-start` only writes, `--print` prints, `uninstall` stops and removes it. Verified here with tests: the unit passes `systemd-analyze verify --user`, the plist is well-formed XML with quoting checked, and install/uninstall round-trip with `--no-start`. Not verified: actually starting the units (that changes this machine's services, and GitHub's Linux runners have no user systemd); the launchd agent hasn't run on a Mac. Both are left to the release smoke test (E36.3).*
 
-**E35.4 — The desktop app and the managed rtorrent**
+**E35.4 — The desktop app and the managed rtorrent** — in progress (story/E35.4-desktop-managed)
 `Depends:` E35.1, E33.1 · `Area:` `crates/blackbird-app`
 - [ ] The desktop app finds and connects to the managed rtorrent, and offers to start one when no server is installed
 - Verify: a desktop engine test against a managed rtorrent
