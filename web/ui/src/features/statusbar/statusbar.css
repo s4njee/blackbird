@@ -38,3 +38,29 @@
   font-size: var(--type-control);
 }
 .statusbar-link { color: var(--text-muted); }
+
+/* Port check (E32.3). */
+.port-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-faint);
+  text-decoration: none;
+}
+.port-state:hover {
+  color: var(--text-secondary);
+  text-decoration: underline;
+}
+.port-dot {
+  width: var(--size-status-dot);
+  height: var(--size-status-dot);
+  border-radius: var(--radius-status-dot);
+  background: var(--state-disabled);
+}
+.port-open .port-dot {
+  background: var(--progress-complete);
+}
+.port-closed .port-dot,
+.port-probably-closed .port-dot {
+  background: var(--status-warn);
+}

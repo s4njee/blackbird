@@ -245,6 +245,7 @@ const GLOBALS: &[&str] = &[
     "group2.seeding.ratio.upload.set",
     "group2.seeding.view",
     "method.has_key",
+    "mock.incoming.set",
     "method.insert",
     "method.set_key",
     "view.add",
@@ -367,6 +368,15 @@ impl Sim {
             }
             "group.seeding.ratio.command" => Err(Fault::params("Target of wrong type to command.")),
             "group2.seeding.view" => Ok("seeding".into()),
+            "mock.incoming.set" => {
+                // Mock-only: force peers' p.is_incoming (1 or 0), or -1 for the random mix.
+                self.globals.incoming = match params.get(1).and_then(Value::as_i64) {
+                    Some(1) => Some(true),
+                    Some(0) => Some(false),
+                    _ => None,
+                };
+                Ok(Value::Int(0))
+            }
             "method.set_key" => {
                 // (target, event, key, [command]); no command removes the key.
                 let arg = |i: usize| {
@@ -685,7 +695,17 @@ impl Sim {
                     let id = format!("{}:p{}:{}", t.hash, p.address, p.port);
                     self.dropped_peers.contains(&id)
                 };
-                let peers: Vec<SimPeer> = sim_peers(t).into_iter().filter(|p| !gone(p)).collect();
+                let forced = self.globals.incoming;
+                let peers: Vec<SimPeer> = sim_peers(t)
+                    .into_iter()
+                    .filter(|p| !gone(p))
+                    .map(|mut p| {
+                        if let Some(incoming) = forced {
+                            p.incoming = incoming;
+                        }
+                        p
+                    })
+                    .collect();
                 peers
                     .iter()
                     .map(|p| {

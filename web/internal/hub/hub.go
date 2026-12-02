@@ -76,6 +76,7 @@ type Hub struct {
 	conn     engine.ConnectionState
 	queue    engine.QueueState
 	alt      bool
+	port     *protocol.PortStatus
 	clients  map[*client]struct{}
 	perUser  map[string]int
 	details  map[engine.Focus]cachedDetail
@@ -166,6 +167,13 @@ func (h *Hub) Handle(update engine.Update) {
 }
 
 // SetAltLimits reports whether alternative speed limits are on, for global frames.
+// SetPortStatus updates the port check shown in global frames (E32.3).
+func (h *Hub) SetPortStatus(status protocol.PortStatus) {
+	h.mu.Lock()
+	h.port = &status
+	h.mu.Unlock()
+}
+
 func (h *Hub) SetAltLimits(on bool) {
 	h.mu.Lock()
 	h.alt = on
@@ -304,7 +312,7 @@ func (h *Hub) globalLocked(now time.Time) protocol.Global {
 	g := h.global
 	data := protocol.GlobalData{
 		Down: g.DownRate, Up: g.UpRate, DownLimit: g.DownLimit, UpLimit: g.UpLimit,
-		AltLimits: h.alt, Downloaded: g.DownTotal, Uploaded: g.UpTotal,
+		AltLimits: h.alt, Downloaded: g.DownTotal, Uploaded: g.UpTotal, PortStatus: h.port,
 		Connected: h.conn.Phase == engine.Connected,
 	}
 	if g.DHTNodes != nil {

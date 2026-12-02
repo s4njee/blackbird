@@ -17,3 +17,7 @@ sessions_file = ".state/sessions.json"
 
 [polling]
 full = "1s"
+
+# Sample incoming peers every 2 s instead of every 5 minutes (E32.3).
+[port_check]
+interval = "2s"

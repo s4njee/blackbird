@@ -222,6 +222,11 @@ export interface GlobalData {
   uptime: number | null;
   connected: boolean;
   queueLease: string | null;
+  portStatus?: PortStatus;
+}
+export interface PortStatus {
+  status: "open" | "closed" | "probably-closed" | "unknown";
+  how: string;
 }
 export interface HistoryPoint {
   ts: number;

@@ -106,6 +106,14 @@ type GlobalData struct {
 	Uptime     *uint64 `json:"uptime"`
 	Connected  bool    `json:"connected"`
 	QueueLease *string `json:"queueLease"`
+	// PortStatus says whether rtorrent's port is reachable (E32.3); nil before the first check.
+	PortStatus *PortStatus `json:"portStatus,omitempty"`
+}
+
+// PortStatus is the port check's verdict and how it was reached.
+type PortStatus struct {
+	Status string `json:"status"` // open, closed, probably-closed or unknown
+	How    string `json:"how"`
 }
 
 type Global struct {

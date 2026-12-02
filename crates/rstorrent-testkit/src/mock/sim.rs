@@ -163,6 +163,9 @@ pub struct Globals {
     /// Whether the seeding ratio group's schedule is installed
     /// (`group.seeding.ratio.enable`); rtorrent can't report it.
     pub ratio_enabled: bool,
+    /// Forces every peer's `p.is_incoming` (set with the mock-only `mock.incoming.set`
+    /// 0 or 1; -1 goes back to a random mix), for port-check tests (E32.3).
+    pub incoming: Option<bool>,
 }
 
 /// Settings the mock exposes like rtorrent 0.15.7 does, with its defaults.
@@ -233,6 +236,7 @@ impl Sim {
                 methods: Default::default(),
                 handlers: Default::default(),
                 ratio_enabled: false,
+                incoming: None,
             },
             ratio_every: Duration::from_secs(1),
             ratio_checked: Instant::now(),

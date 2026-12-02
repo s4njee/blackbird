@@ -45,11 +45,26 @@ type Config struct {
 	// SessionDir is where this server can read rtorrent's session folder
 	// (session.path), for .torrent details such as the comment. Empty means
 	// the path rtorrent reports, which works when both share a filesystem.
-	SessionDir string   `toml:"session_dir"`
-	Volumes    []Volume `toml:"volumes"`
-	Fetch      Fetch    `toml:"fetch"`
-	Polling    Polling  `toml:"polling"`
-	Live       Live     `toml:"live"`
+	SessionDir string    `toml:"session_dir"`
+	Volumes    []Volume  `toml:"volumes"`
+	Fetch      Fetch     `toml:"fetch"`
+	Polling    Polling   `toml:"polling"`
+	Live       Live      `toml:"live"`
+	PortCheck  PortCheck `toml:"port_check"`
+}
+
+// PortCheck tunes the port check (E32.3). Zero durations keep the defaults.
+type PortCheck struct {
+	// Interval between samples of incoming peers. Default 5 minutes.
+	Interval Duration `toml:"interval"`
+	// Window without an incoming peer, while torrents are active, after
+	// which the port counts as probably closed. Default 1 hour.
+	Window Duration `toml:"window"`
+	// ExternalURL, when set, is asked whether the port is reachable from
+	// outside; {port} is replaced by rtorrent's listening port. It answers
+	// JSON with a boolean "open", or text containing "open" or "closed".
+	// Off by default: it tells a third party your address and port.
+	ExternalURL string `toml:"external_url"`
 }
 
 // Live limits WebSocket connections to /api/live. Zero keeps the default.
@@ -174,6 +189,12 @@ func (c *Config) configure(directory string) error {
 	}
 	if c.Live.MaxBrowsers < 0 || c.Live.MaxBrowsersPerUser < 0 {
 		return errors.New("live: limits can't be negative")
+	}
+	if c.PortCheck.Interval < 0 || c.PortCheck.Window < 0 {
+		return errors.New("port_check: durations can't be negative")
+	}
+	if u := c.PortCheck.ExternalURL; u != "" && !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
+		return errors.New("port_check.external_url must be an http(s) URL")
 	}
 	return nil
 }

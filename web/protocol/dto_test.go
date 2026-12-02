@@ -58,6 +58,7 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"Snapshot", Snapshot{T: "snapshot", Epoch: "e", Rows: Rows{IDs: []uint32{1}, Cols: [][]any{{hash}, {1024}}}, Dict: emptyDict}},
 		{"Delta", Delta{T: "delta", Seq: 1, Added: emptyRows, Removed: []uint32{}, Changed: [][]any{{1, 1, 1024}}, Dict: emptyDict}},
 		{"Global", Global{T: "global", Point: point, Data: GlobalData{Connected: true}}},
+		{"Global", Global{T: "global", Point: point, Data: GlobalData{Connected: true, PortStatus: &PortStatus{Status: "probably-closed", How: "No peer has connected."}}}},
 		{"History", History{T: "history", Points: []HistoryPoint{point}}},
 		{"Event", Event{T: "event", TS: point.TS, Level: "info", Message: "connected"}},
 		{"Event", Event{T: "event", TS: point.TS, Level: "warn", Hash: hash, Message: "tracker timeout"}},

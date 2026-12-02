@@ -49,6 +49,11 @@ max_browsers_per_user = 20
 [polling]                          # override polling intervals; omit a key to keep its default
 full = "20s"                       # also: visible, active, static, swarm, global, detail,
                                    #       idle_active, idle_full, idle_global (minimum 250ms)
+
+[port_check]                       # whether rtorrent's port is reachable (docs/port-forwarding.md)
+interval = "5m"                    # how often incoming peers are sampled
+window = "1h"                      # an hour of activity without one counts as probably closed
+external_url = ""                  # optional, off by default: asks a third party, e.g. "https://checker.example/?port={port}"
 ```
 
 `RSTORRENT_WEB_LISTEN` and `RSTORRENT_WEB_BASE_PATH` take precedence over `listen` and `base_path`. Relative file paths resolve next to the config file. `download_roots` must be existing absolute directories other than `/`. `config check` explains each error and prints warnings, for example when the server accepts plain HTTP from other machines.

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLoadPrecedence(t *testing.T) {
@@ -121,5 +122,24 @@ password = "inline-secret"
 `))
 	if err == nil || !strings.Contains(err.Error(), "daemon.password") || strings.Contains(err.Error(), "inline-secret") {
 		t.Fatal("config check should report the inline password key without its value")
+	}
+}
+
+func TestPortCheckSettings(t *testing.T) {
+	for body, want := range map[string]string{
+		"[port_check]\ninterval = \"-1s\"\n":          "negative",
+		"[port_check]\nexternal_url = \"ftp://x/\"\n": "http(s) URL",
+	} {
+		path := filepath.Join(t.TempDir(), "config.toml")
+		os.WriteFile(path, []byte(body), 0o600)
+		if _, err := Load(path); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", body, err)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "config.toml")
+	os.WriteFile(path, []byte("[port_check]\ninterval = \"30s\"\nexternal_url = \"https://checker.example/?port={port}\"\n"), 0o600)
+	cfg, err := Load(path)
+	if err != nil || cfg.PortCheck.Interval.Std() != 30*time.Second || cfg.PortCheck.ExternalURL == "" {
+		t.Fatalf("%+v %v", cfg.PortCheck, err)
 	}
 }

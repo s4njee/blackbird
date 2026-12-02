@@ -1550,12 +1550,33 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 - [ ] Calls go through the same command path, audit log and guards as the native API
 - Verify: Go tests replay requests recorded from Sonarr and Radarr; a documented manual check with both in Docker adding and removing a torrent
 
-**E32.3 — Port check** (backlog B9.3) — in progress (story/E32.3-port-check)
+**E32.3 — Port check** (backlog B9.3)
 `Depends:` E28.1 · `Area:` `web/internal/engine`, `web/protocol`, `web/ui/src/features/statusbar/`
-- [ ] Every 5 minutes the server reads `p.is_incoming` for the peers of up to 50 active torrents (W-S6: no per-torrent incoming count exists); any incoming peer in the last hour marks the port open, and none for an hour with active torrents marks it probably closed
-- [ ] An optional external check against a URL set in `config.toml` (off by default, since it contacts a third party)
-- [ ] The status bar shows open, probably closed or unknown next to the port, with a tooltip saying how it was decided and linking to port-forwarding help
+- [x] Every 5 minutes the server reads `p.is_incoming` for the peers of up to 50 active torrents (W-S6: no per-torrent incoming count exists); any incoming peer in the last hour marks the port open, and none for an hour with active torrents marks it probably closed
+- [x] An optional external check against a URL set in `config.toml` (off by default, since it contacts a third party)
+- [x] The status bar shows open, probably closed or unknown next to the port, with a tooltip saying how it was decided and linking to port-forwarding help
 - Verify: Go tests with mock incoming peers; Playwright checks the status bar states
+
+*The logic is `engine.PortCheck`, a clock-driven state:*
+- *An incoming peer means open for the window.*
+- *Active torrents with no incoming peer for the whole window mean probably closed. Samples without active torrents reset that count, since idleness isn't evidence.*
+- *An external answer wins while it is fresher than two intervals; it can also say "closed".*
+
+*Sampling: every interval the server takes the started, open torrents with the most peers (up to 50) and reads `p.is_incoming` for each until one shows an incoming peer.*
+
+*`[port_check]` in `config.toml`: `interval` (5m), `window` (1h), and an opt-in `external_url` whose `{port}` is filled in. Its JSON `open` or "open"/"closed" text is accepted; anything else is ignored with a warning.*
+
+*The verdict and its sentence travel in the global frame as `portStatus`. The status bar shows "Port 51413 · open" with a coloured dot, the sentence as its tooltip, and a link to the new `docs/port-forwarding.md`, which covers routers, firewalls, containers, VPNs and carrier-grade NAT.*
+
+*Tests:*
+- *The state with a fake clock.*
+- *The mock's peers forced to non-incoming and then incoming (new mock-only `mock.incoming.set`): unknown, probably closed an hour later, then open.*
+- *An `httptest` checker answering JSON and text, and an unusable answer ignored.*
+- *Config validation.*
+- *Vitest renders all four states and the before-first-check default.*
+- *`port.spec.ts` sees the real "open" from the mock, whose peers include incoming ones, with the e2e config sampling every 2 s.*
+
+*Full e2e: 60 passed.*
 
 
 ---

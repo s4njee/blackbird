@@ -3,6 +3,7 @@ import { A } from "../../lib/links";
 import { live, view } from "../../lib/app";
 import { groupOf } from "../../lib/table/filter";
 import { count, ratio } from "../../lib/table/format";
+import { PortState } from "./PortState";
 import "./statusbar.css";
 
 function uptime(seconds: number): string {
@@ -37,7 +38,11 @@ export function StatusBar() {
         {count(totals().all)} torrents · {count(totals().seeding)} seeding · {count(totals().downloading)} downloading
       </span>
       {live.global()?.dhtNodes != null && <span class="statusbar-item">DHT {count(live.global()!.dhtNodes!)} nodes</span>}
-      {live.global()?.port != null && <span class="statusbar-item">Port {live.global()!.port}</span>}
+      {live.global()?.port != null && (
+        <span class="statusbar-item">
+          Port {live.global()!.port} <PortState status={live.global()!.portStatus} />
+        </span>
+      )}
       <span class="statusbar-spacer" />
       {live.global() && (
         <span class="statusbar-item">

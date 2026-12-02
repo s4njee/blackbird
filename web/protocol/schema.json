@@ -278,6 +278,9 @@
               "type": "null"
             }
           ]
+        },
+        "portStatus": {
+          "$ref": "#/definitions/PortStatus"
         }
       },
       "required": [
@@ -2795,6 +2798,27 @@
       },
       "required": [
         "folders"
+      ]
+    },
+    "PortStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "open",
+            "closed",
+            "probably-closed",
+            "unknown"
+          ]
+        },
+        "how": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "how"
       ]
     }
   }

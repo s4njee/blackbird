@@ -278,6 +278,7 @@ func (s *Server) Run(ctx context.Context) error {
 			}
 		}()
 		go s.runAltSchedule(background)
+		go s.runPortCheck(background)
 		go s.automation.Run(background)
 	} else {
 		s.log.Warn("no [daemon] url configured; the console shows rtorrent as disconnected")
