@@ -649,3 +649,71 @@
 .general-copy:focus-visible {
   opacity: 1;
 }
+
+/* Why? tab: answers, most important first, each with its fix (E30.3). */
+.why {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-10) var(--space-14);
+}
+.why-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  font-size: var(--type-detail);
+}
+.why-answer {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: var(--space-10);
+  align-items: center;
+  padding: var(--space-6) var(--space-10);
+  border-left: var(--space-2) solid var(--why-tone);
+  border-radius: var(--space-2);
+  background: var(--bg-row-alt);
+}
+.why-blocking {
+  --why-tone: var(--status-error);
+}
+.why-warning {
+  --why-tone: var(--status-warn);
+}
+.why-info {
+  --why-tone: var(--status-checking);
+}
+.why-ok {
+  --why-tone: var(--progress-complete);
+}
+.why-severity {
+  font-size: var(--type-caption);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-caption);
+  color: var(--why-tone);
+}
+.why-message {
+  margin: 0;
+  min-width: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.why-fix {
+  white-space: nowrap;
+}
+.why-stale {
+  margin: var(--space-8) 0 0;
+  color: var(--text-faint);
+  font-size: var(--type-caption);
+}
+@media (max-width: 600px) {
+  .why-answer {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+  .why-fix {
+    justify-self: start;
+  }
+}

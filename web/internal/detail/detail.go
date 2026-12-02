@@ -24,7 +24,15 @@ const (
 	TrackersTab Tab = "trackers"
 	TransferTab Tab = "transfer"
 	PiecesTab   Tab = "pieces"
+	// WhyTab is answered over REST only (E30.3); focusing it polls nothing.
+	WhyTab Tab = "why"
 )
+
+// Known reports whether the console has a tab by this name.
+func Known(tab Tab) bool {
+	_, polled := EngineTab(tab)
+	return polled || tab == WhyTab
+}
 
 // EngineTab maps a console tab to the engine's polling tab. Transfer and
 // Pieces both come from the General poll.

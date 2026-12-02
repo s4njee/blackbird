@@ -67,6 +67,8 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"Sub", Sub{T: "sub", Torrents: true, Global: true, History: true}},
 		{"Focus", Focus{T: "focus", Hash: &hash, Tab: "peers"}},
 		{"Focus", Focus{T: "focus", Tab: "files"}},
+		{"Focus", Focus{T: "focus", Hash: &hash, Tab: "why"}},
+		{"Why", Why{Hash: hash, Answers: []WhyAnswer{{Code: "stopped", Severity: "blocking", Message: "Stopped. Start it to download.", Action: "start"}, {Code: "no_peers", Severity: "warning", Message: "No peers are connected."}}}},
 		{"Visible", Visible{T: "visible", IDs: []uint32{1, 2}}},
 		{"Visibility", Visibility{T: "visibility", Hidden: true}},
 		{"Login", Login{Username: "demo", Password: "example"}},

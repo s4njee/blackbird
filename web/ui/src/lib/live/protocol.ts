@@ -12,7 +12,7 @@ export type Status =
   | "Seeding"
   | "Completed"
   | "Fetching metadata";
-export type DetailTab = "general" | "files" | "peers" | "trackers" | "transfer" | "pieces";
+export type DetailTab = "general" | "files" | "peers" | "trackers" | "transfer" | "pieces" | "why";
 export type ColumnName =
   | "hash"
   | "name"
@@ -600,6 +600,19 @@ export interface AutomationAction {
 }
 export interface AutomationPreview {
   actions: AutomationAction[];
+}
+export interface WhyAnswer {
+  code: string;
+  severity: "blocking" | "warning" | "info" | "ok";
+  message: string;
+  action?: "start" | "force_start" | "recheck" | "trackers" | "bandwidth" | "files" | "move";
+}
+export interface Why {
+  hash: Hash;
+  /**
+   * @minItems 1
+   */
+  answers: [WhyAnswer, ...WhyAnswer[]];
 }
 
 export type LiveFrame = ServerFrame | ClientFrame;

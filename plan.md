@@ -1376,6 +1376,8 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E30: Detail
 
+**Status: done (2026-12-01).** A General tab with everything about a torrent, including what only its .torrent file knows, and a Why? tab that says in plain sentences what is holding a torrent back and offers the fix.
+
 **E30.1 — General tab** (backlog B2.1)
 `Depends:` E28.1, E20.1 · `Area:` `web/internal/detail`, `web/protocol`, `web/ui/src/features/detail/general/`
 - [x] A `general` detail tab (first in the strip) with: time active and seeding time, downloaded and uploaded (session and total), ratio, reannounce in, connections, seeds and peers (connected and in the swarm), wasted, piece size and count, total size, save path, added and completed dates, created by and on, comment, private, hash, and the effective share limits once E31.1 lands
@@ -1393,11 +1395,13 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *`docs/spec/why.md` lists the rules in order with their wording; `internal/diagnose` implements them over a plain input struct, and `docs/spec/why-cases.json` holds 28 golden cases covering every rule (the test fails if a rule has none; `-update` rewrites the answers for review). Checking hides other answers; a blocking state answer hides swarm and speed details; an all-clear answer appears only when nothing else applies. Messages format sizes and times exactly as the console does. The share-limit rule takes its text from E31.1 once that lands.*
 
-**E30.3 — Why? tab** (backlog B2.4) — in progress (story/E30.3-why-tab)
+**E30.3 — Why? tab** (backlog B2.4)
 `Depends:` E30.2 · `Area:` `web/protocol`, `web/ui/src/features/detail/why/`
-- [ ] A `why` detail tab listing the answers, most important first; each has a button for its fix (Start, Force start, Move up the queue, open Trackers, open Settings › Bandwidth, open Files)
-- [ ] A torrent that is downloading normally says so, with its rate and ETA
+- [x] A `why` detail tab listing the answers, most important first; each has a button for its fix (Start, Force start, Move up the queue, open Trackers, open Settings › Bandwidth, open Files)
+- [x] A torrent that is downloading normally says so, with its rate and ETA
 - Verify: Playwright `why.spec.ts` against mock torrents in each state
+
+*`GET /api/v1/torrents/{hash}/why` (`Why` in the protocol) feeds the E30.2 rules from the live row, the global rate and limit, the alternative-limit state and the queue settings. It asks rtorrent for `d.free_diskspace` only for a started torrent rtorrent closed, and for file priorities only while the torrent should be downloading, so the common case makes no RPC calls. Focusing `why` over the live connection is accepted but polls nothing; the tab fetches the endpoint every 3 s and again after a fix. Fixes: Start, Force start (the queue's fix, as E30.2 settled, rather than moving it up), Force recheck, Move data…, open the Trackers or Files tab, and a link to Settings › Bandwidth. Answers show their severity as a coloured edge and label. Go tests drive the endpoint against the mock (stopped → Start, started, every file skipped → Files, unknown hash 404) and check a `why` focus keeps the connection. `why.spec.ts` covers stopped → Start, peers without seeds, every file skipped → Open Files, queued → Force start, seeding all clear, downloading all clear with rate and ETA, and a download limit in use → Settings › Bandwidth; it clears limits other specs leave behind and restores them. Full e2e: 53 passed. `settings.spec.ts` still fails when repeated against one server (its saves are no-ops the second time); this was already the case before this story.*
 
 #### Epic E31: Automation
 

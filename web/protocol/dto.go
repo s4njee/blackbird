@@ -362,6 +362,20 @@ type General struct {
 	Private   bool   `json:"private"`
 }
 
+// WhyAnswer is one reason from the Why? rules (docs/spec/why.md).
+type WhyAnswer struct {
+	Code     string `json:"code"`
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
+	Action   string `json:"action,omitempty"`
+}
+
+// Why is GET /torrents/{hash}/why: the answers, most important first.
+type Why struct {
+	Hash    string      `json:"hash"`
+	Answers []WhyAnswer `json:"answers"`
+}
+
 type Pieces struct {
 	Count        uint32 `json:"count"`
 	Size         uint32 `json:"size"`

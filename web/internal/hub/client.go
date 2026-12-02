@@ -391,7 +391,7 @@ func (h *Hub) apply(c *client, frame incoming) error {
 		c.signal()
 	case "focus":
 		tab := detail.Tab(frame.Tab)
-		if _, ok := detail.EngineTab(tab); !ok {
+		if !detail.Known(tab) {
 			return errors.New("unknown detail tab")
 		}
 		hash := ""
@@ -405,9 +405,8 @@ func (h *Hub) apply(c *client, frame incoming) error {
 		c.focusHash, c.focus = hash, tab
 		c.mu.Unlock()
 		h.src.SetInterest(c.id, c.interest())
-		if hash != "" {
+		if engineTab, polled := detail.EngineTab(tab); hash != "" && polled {
 			// Show the last result at once; the engine refreshes it shortly.
-			engineTab, _ := detail.EngineTab(tab)
 			h.mu.Lock()
 			if cached, ok := h.details[engine.Focus{Hash: hash, Tab: engineTab}]; ok {
 				h.sendDetailLocked(cached.detail, c)

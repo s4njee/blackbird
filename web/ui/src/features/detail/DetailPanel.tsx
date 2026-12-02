@@ -11,6 +11,7 @@ import { PeersTab } from "./peers/Peers";
 import { PiecesTab } from "./pieces/Pieces";
 import { TrackersTab } from "./trackers/Trackers";
 import { TransferTab } from "./transfer/Transfer";
+import { WhyTab } from "./why/Why";
 import "./detail.css";
 
 const tabs: { id: DetailTab; label: string }[] = [
@@ -20,6 +21,7 @@ const tabs: { id: DetailTab; label: string }[] = [
   { id: "trackers", label: "Trackers" },
   { id: "transfer", label: "Transfer" },
   { id: "pieces", label: "Pieces" },
+  { id: "why", label: "Why?" },
 ];
 
 /** The detail panel (frame 1a/1b, E20): the focused torrent's tabs beside its facts. */
@@ -73,6 +75,9 @@ export function DetailPanel(props: { onHide?: () => void }) {
                     <Match when={detailTab() === "trackers" && data<Tracker[]>("trackers")}>{(trackers) => <TrackersTab hash={h()} trackers={trackers()} />}</Match>
                     <Match when={detailTab() === "transfer" && data<Transfer>("transfer")}>{(transfer) => <TransferTab hash={h()} transfer={transfer()} />}</Match>
                     <Match when={detailTab() === "pieces" && data<Pieces>("pieces")}>{(pieces) => <PiecesTab pieces={pieces()} />}</Match>
+                    <Match when={detailTab() === "why"}>
+                      <WhyTab hash={h()} />
+                    </Match>
                   </Switch>
                 </div>
                 <Facts hash={h()} />
