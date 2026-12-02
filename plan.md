@@ -1315,16 +1315,18 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E28: Groundwork
 
-**E28.1 — W-S6 rtorrent checks for Wave 1 → `docs/field-mapping.md`** — in progress (story/E28.1-wave1-checks)
+**E28.1 — W-S6 rtorrent checks for Wave 1 → `docs/field-mapping.md`**
 `Depends:` — · `Area:` `docs/spikes/`, `docs/field-mapping.md` (time-boxed to 2 days, against Docker rtorrent 0.15.7)
-- [ ] Custom fields for tags and per-torrent limits: `d.custom.set` with a namespaced key (`rstorrent.tags`, `rstorrent.limits`), maximum value length, survival across a daemon restart (session files)
-- [ ] The loaded .torrent: `d.session_file` and `d.loaded_file` (or equivalents) and whether the server can read them from its own filesystem; fields for comment, created by and creation date
-- [ ] Inactivity: `d.timestamp.last_active` or the nearest equivalent; otherwise the server tracks it from rates
-- [ ] Seeding start: `d.timestamp.finished` for torrents completed before the server started, and after a recheck
-- [ ] Load-time directory for the incomplete folder (`d.directory.set` vs `d.directory_base.set` in `load.*` commands) and how it combines with E26.1's move
-- [ ] Incoming connections: `p.is_incoming` and the listening port (`network.listen.port`), for the port check
-- [ ] Messages rtorrent sets when the disk is full or files are missing, for the Why? rules
+- [x] Custom fields for tags and per-torrent limits: `d.custom.set` with a namespaced key (`rstorrent.tags`, `rstorrent.limits`), maximum value length, survival across a daemon restart (session files)
+- [x] The loaded .torrent: `d.session_file` and `d.loaded_file` (or equivalents) and whether the server can read them from its own filesystem; fields for comment, created by and creation date
+- [x] Inactivity: `d.timestamp.last_active` or the nearest equivalent; otherwise the server tracks it from rates
+- [x] Seeding start: `d.timestamp.finished` for torrents completed before the server started, and after a recheck
+- [x] Load-time directory for the incomplete folder (`d.directory.set` vs `d.directory_base.set` in `load.*` commands) and how it combines with E26.1's move
+- [x] Incoming connections: `p.is_incoming` and the listening port (`network.listen.port`), for the port check
+- [x] Messages rtorrent sets when the disk is full or files are missing, for the Why? rules
 - Verify: findings and recorded fixtures checked in; open questions turned into defaults in the stories below
+
+*Run against Docker rtorrent 0.15.7; results and defaults in `docs/field-mapping.md` (Wave 1 capability audit), with `docs/spikes/ws6-probe.sh` and its recorded responses. Custom fields round-trip, survive a restart and can't be deleted (empty means unset). There's no `d.session_file`; the session copy `<session.path><HASH>.torrent` keeps comment and creator. There's no last-active timestamp, so the server tracks inactivity. `d.timestamp.finished` survives restarts and rechecks. A full disk never reaches `d.message`, so the Why? rules infer it. E30.1, E30.2 and E32.3 now name these defaults.*
 
 **E28.2 — Automation runner → ADR-0013**
 `Depends:` E28.1, E14.6 · `Area:` `web/internal/automation/`
@@ -1365,13 +1367,13 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 **E30.1 — General tab** (backlog B2.1)
 `Depends:` E28.1, E20.1 · `Area:` `web/internal/detail`, `web/protocol`, `web/ui/src/features/detail/general/`
 - [ ] A `general` detail tab (first in the strip) with: time active and seeding time, downloaded and uploaded (session and total), ratio, reannounce in, connections, seeds and peers (connected and in the swarm), wasted, piece size and count, total size, save path, added and completed dates, created by and on, comment, private, hash, and the effective share limits once E31.1 lands
-- [ ] .torrent metadata is read once per torrent and cached; a missing file leaves those fields blank rather than failing the tab
+- [ ] .torrent metadata is read once per torrent from `<session.path><HASH>.torrent` (W-S6) and cached; a `session_dir` setting in `config.toml` maps rtorrent's path when the server sees it elsewhere; an unreadable file leaves comment and creator blank (the creation date still comes from `d.creation_date`) rather than failing the tab
 - [ ] Two columns of labelled values as in qBittorrent, with copy buttons for hash, path and comment
 - Verify: Go tests with recorded fixtures; Playwright `general.spec.ts`
 
 **E30.2 — Why isn't this downloading? (rules)** (backlog B2.4)
 `Depends:` E28.1, E28.2 · `Area:` `docs/spec/why.md`, `web/internal/diagnose/`
-- [ ] `docs/spec/why.md`: the ordered rules and their wording — stopped; queued (position); waiting for metadata; no peers or seeds; every tracker failing (with errors); a speed limit or the alt-speed schedule in force; disk full or files missing; a share limit reached; every file set to Skip; checking
+- [ ] `docs/spec/why.md`: the ordered rules and their wording — stopped; queued (position); waiting for metadata; no peers or seeds; every tracker failing (with errors); a speed limit or the alt-speed schedule in force; files missing or damaged (rtorrent's two hash-check messages); probably out of disk space (a started torrent closed with no message while `d.free_diskspace` is low, or "Low diskspace."; W-S6 found write errors never reach `d.message`); a share limit reached; every file set to Skip; checking
 - [ ] `internal/diagnose` returns a list of `{code, severity, message, action}`, with golden cases in `docs/spec/why-cases.json` like the status cases
 - Verify: `go test ./internal/diagnose/...` against the golden cases
 
@@ -1432,7 +1434,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 **E32.3 — Port check** (backlog B9.3)
 `Depends:` E28.1 · `Area:` `web/internal/engine`, `web/protocol`, `web/ui/src/features/statusbar/`
-- [ ] The server counts incoming peer connections; any in the last hour marks the port open, and none for an hour with active torrents marks it probably closed
+- [ ] Every 5 minutes the server reads `p.is_incoming` for the peers of up to 50 active torrents (W-S6: no per-torrent incoming count exists); any incoming peer in the last hour marks the port open, and none for an hour with active torrents marks it probably closed
 - [ ] An optional external check against a URL set in `config.toml` (off by default, since it contacts a third party)
 - [ ] The status bar shows open, probably closed or unknown next to the port, with a tooltip saying how it was decided and linking to port-forwarding help
 - Verify: Go tests with mock incoming peers; Playwright checks the status bar states

@@ -1,0 +1,19 @@
+{"call": ["system.listMethods"], "response": {"d.custom": true, "d.custom.set": true, "d.custom.keys": true, "d.custom.items": true, "d.loaded_file": true, "d.tied_to_file": true, "session.path": true, "d.timestamp.finished": true, "d.timestamp.started": true, "d.timestamp.last_active": false, "d.load_date": true, "d.creation_date": true, "p.is_incoming": true, "network.listen.port": true, "d.free_diskspace": true, "add_peer": true, "d.add_peer": false, "ipv4_filter.load": true, "ipv4_filter.add_address": true, "network.bind_address.set": true, "network.proxy_address.set": true, "network.http.proxy_address.set": true, "f.prioritize_first.enable": true, "f.prioritize_last.enable": true, "d.session_file": false}}
+{"call": ["d.custom.set", "FA46376F5E1F84B811480A1D18FA326975F32337", "rstorrent.ws6", "linux,iso"], "response": 0}
+{"call": ["d.custom", "FA46376F5E1F84B811480A1D18FA326975F32337", "rstorrent.ws6"], "response": "linux,iso"}
+{"call": ["d.custom", "FA46376F5E1F84B811480A1D18FA326975F32337", "rstorrent.ws6-unset"], "response": ""}
+{"call": ["d.custom.keys", "FA46376F5E1F84B811480A1D18FA326975F32337"], "response": ["addtime", "rstorrent.limits", "rstorrent.long", "rstorrent.qpos", "rstorrent.queued", "rstorrent.tags", "rstorrent.ws6"]}
+{"call": ["d.custom.set", "FA46376F5E1F84B811480A1D18FA326975F32337", "rstorrent.ws6", ""], "response": 0}
+{"call": ["session.path"], "response": "/session/"}
+{"call": ["d.loaded_file", "FA46376F5E1F84B811480A1D18FA326975F32337"], "response": "/session/FA46376F5E1F84B811480A1D18FA326975F32337.torrent"}
+{"call": ["d.timestamp.finished", "FA46376F5E1F84B811480A1D18FA326975F32337"], "response": 1794442557}
+{"call": ["d.creation_date", "FA46376F5E1F84B811480A1D18FA326975F32337"], "response": 1700000001}
+{"call": ["network.listen.port"], "response": 51413}
+{"call": ["d.directory", "13344B50D3AA43BDC569920FABCC5BF7980C711A"], "response": "/downloads/ws6/incomplete/ws6-multi-dir"}
+{"call": ["d.loaded_file", "13344B50D3AA43BDC569920FABCC5BF7980C711A"], "response": "/downloads/ws6/ws6-multi-dir.torrent"}
+{"call": ["d.directory", "9201D4FCC7C8AB77022697ACA199D1AF4C9D047B"], "response": "/downloads/ws6/incomplete"}
+{"call": ["d.loaded_file", "9201D4FCC7C8AB77022697ACA199D1AF4C9D047B"], "response": "/downloads/ws6/ws6-multi-base.torrent"}
+{"call": ["d.directory", "34B580A887FB1C8040B788159E01F51952E5AB7A"], "response": "/downloads/ws6/incomplete"}
+{"call": ["d.loaded_file", "34B580A887FB1C8040B788159E01F51952E5AB7A"], "response": "/downloads/ws6/ws6-single-dir.torrent"}
+{"call": ["d.directory", "F00C7FBF814DF60C5D02FE5F0FE1E1716A41BC38"], "response": "/downloads/ws6/incomplete"}
+{"call": ["d.loaded_file", "F00C7FBF814DF60C5D02FE5F0FE1E1716A41BC38"], "response": "/downloads/ws6/ws6-single-base.torrent"}

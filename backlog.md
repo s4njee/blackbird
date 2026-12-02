@@ -107,7 +107,7 @@ Everything else, ordered by how often it's asked for.
 
 #### B1.5 Add peer · P2 · S `[ ]`
 - **Parity:** qBittorrent "Add peers"; ruTorrent peer menu.
-- **rtorrent:** verify `d.add_peer`.
+- **rtorrent:** there's no `d.add_peer`; only a global `add_peer` command exists (W-S6), so check what it does before building on it.
 - From the Peers tab and the row menu: one `host:port` per line.
 
 #### B1.6 Speed limits per torrent · P2 · M `[ ]`
@@ -117,12 +117,12 @@ Everything else, ordered by how often it's asked for.
 
 #### B1.7 First and last pieces first · P2 · S `[ ]`
 - **Parity:** qBittorrent "Download first and last pieces first", so media can be previewed early.
-- **rtorrent:** verify `f.prioritize_first` and `f.prioritize_last`.
+- **rtorrent:** native `f.prioritize_first.enable` and `f.prioritize_last.enable` (they exist, W-S6; behaviour still to check).
 - Toggle per torrent and per file; offer it in the Add dialog.
 
 #### B1.8 Export .torrent · P2 · S `[ ]`
 - **Parity:** qBittorrent "Export .torrent".
-- **rtorrent:** the session folder holds `<hash>.torrent`; the server reads it within its allowed folders (`d.session_file`, verify).
+- **rtorrent:** rtorrent keeps a copy at `<session.path><HASH>.torrent` (W-S6); the server reads it when it can see the session folder.
 - Download the .torrent for one torrent, or a zip for a selection. Magnets with no metadata yet can't be exported; say so.
 
 #### B1.9 Edit a torrent's trackers in bulk · P2 · M `[ ]`
@@ -269,17 +269,17 @@ All automation runs in the Go server, so it works whatever browser is open, and 
 
 #### B6.1 Bind to a network interface or address · P2 · S `[ ]`
 - **Parity:** qBittorrent "Network interface" and "Optional IP address to bind to"; needed by anyone using a VPN as a kill switch.
-- **rtorrent:** native `network.bind_address.set` (verify the interface-name form).
+- **rtorrent:** native `network.bind_address.set` (exists, W-S6; verify whether it takes an interface name or only an address).
 - In Settings › Connection, with a warning shown when the daemon reports a different address.
 
 #### B6.2 IP blocklist · P2 · M `[ ]`
 - **Parity:** qBittorrent IP filtering (.dat, .p2p, .p2b); ruTorrent `ipad`.
-- **rtorrent:** verify `ipv4_filter.load` and `ipv4_filter.add_address`.
+- **rtorrent:** native `ipv4_filter.load` and `ipv4_filter.add_address` (they exist, W-S6; behaviour still to check).
 - Lists from a URL or a file, refreshed on a schedule, with the number of ranges loaded and peers blocked. Manual bans from the Peers tab join the same list.
 
 #### B6.3 Proxy · P3 · S `[ ]`
 - **Parity:** qBittorrent proxy settings.
-- **rtorrent:** verify `network.proxy_address.set` and `network.http.proxy_address.set` (tracker and HTTP fetches).
+- **rtorrent:** native `network.proxy_address.set` and `network.http.proxy_address.set` (they exist, W-S6) for peer and tracker/HTTP traffic.
 
 #### B6.4 Port forwarding help · P3 · S `[ ]`
 - **Parity:** qBittorrent UPnP / NAT-PMP.
