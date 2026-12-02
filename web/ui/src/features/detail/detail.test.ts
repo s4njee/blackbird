@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { buildTree, flatten } from "./files/tree";
-import { availability, cellState, downsample, parseHave, parseSeen } from "./pieces/pieces";
+import { availability, cellState, downsample, parseHave, parseSeen } from "./pieces/piecemap";
 import { geometry, indexAt, niceMax, series } from "./transfer/chart";
 
 describe("files tree (E20.2)", () => {

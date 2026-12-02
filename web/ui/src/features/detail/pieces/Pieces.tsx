@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import type { Pieces } from "../../../lib/live/protocol";
 import { bytes, count } from "../../../lib/table/format";
-import { availability, cellState, downsample, parseHave, parseSeen } from "./pieces";
+import { availability, cellState, downsample, parseHave, parseSeen } from "./piecemap";
 
 const cell = 6;
 const gap = 1;
