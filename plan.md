@@ -1328,7 +1328,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Run against Docker rtorrent 0.15.7; results and defaults in `docs/field-mapping.md` (Wave 1 capability audit), with `docs/spikes/ws6-probe.sh` and its recorded responses. Custom fields round-trip, survive a restart and can't be deleted (empty means unset). There's no `d.session_file`; the session copy `<session.path><HASH>.torrent` keeps comment and creator. There's no last-active timestamp, so the server tracks inactivity. `d.timestamp.finished` survives restarts and rechecks. A full disk never reaches `d.message`, so the Why? rules infer it. E30.1, E30.2 and E32.3 now name these defaults.*
 
-**E28.2 — Automation runner → ADR-0013**
+**E28.2 — Automation runner → ADR-0013** — in progress (story/E28.2-automation-runner)
 `Depends:` E28.1, E14.6 · `Area:` `web/internal/automation/`
 - [ ] One loop per daemon that evaluates rules (share limits, watched folders, incomplete-folder moves) on engine updates and timers, without blocking the poller
 - [ ] Actions go through the same command path as the REST API (audit log, optimistic engine updates), are idempotent, and are recorded in the engine's event log with the rule that caused them
