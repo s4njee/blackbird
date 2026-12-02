@@ -1550,7 +1550,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 - [ ] Calls go through the same command path, audit log and guards as the native API
 - Verify: Go tests replay requests recorded from Sonarr and Radarr; a documented manual check with both in Docker adding and removing a torrent
 
-**E32.3 — Port check** (backlog B9.3)
+**E32.3 — Port check** (backlog B9.3) — in progress (story/E32.3-port-check)
 `Depends:` E28.1 · `Area:` `web/internal/engine`, `web/protocol`, `web/ui/src/features/statusbar/`
 - [ ] Every 5 minutes the server reads `p.is_incoming` for the peers of up to 50 active torrents (W-S6: no per-torrent incoming count exists); any incoming peer in the last hour marks the port open, and none for an hour with active torrents marks it probably closed
 - [ ] An optional external check against a URL set in `config.toml` (off by default, since it contacts a third party)
