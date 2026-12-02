@@ -1,9 +1,9 @@
-# systemd user unit for rtorrent 0.15 with the socket rstorrent expects by default.
+# systemd user unit for rtorrent 0.15 with the socket Blackbird expects by default.
 # Install: cp docs/rtorrent.service ~/.config/systemd/user/ && systemctl --user enable --now rtorrent
 # ~/.rtorrent.rc needs:  network.scgi.open_local = (cat,(session.path),rpc.socket)
 #                        session.path.set = ~/.local/share/rtorrent/session
 [Unit]
-Description=rtorrent (BitTorrent daemon for rstorrent)
+Description=rtorrent (BitTorrent daemon for Blackbird)
 After=network-online.target
 Wants=network-online.target
 

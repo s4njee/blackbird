@@ -1,15 +1,17 @@
-# Maintainer: rstorrent contributors
+# Maintainer: Blackbird contributors
 # Release package. Before publishing: set the source URL and sha256sums for the tagged release.
-pkgname=rstorrent
+pkgname=blackbird
 pkgver=0.0.1
 pkgrel=1
-pkgdesc='Native desktop client for rtorrent 0.15 (Rust, GPUI), built for tens of thousands of torrents'
+pkgdesc='Blackbird: a fast desktop client for rtorrent 0.15 (Rust, GPUI), built for tens of thousands of torrents'
 arch=('x86_64' 'aarch64')
-url='https://github.com/s4njee/rstorrent'
+url='https://github.com/s4njee/blackbird'
 license=('MIT')
 depends=('fontconfig' 'freetype2' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland' 'libx11' 'libxcb' 'dbus')
 makedepends=('cargo' 'clang')
-optdepends=('rtorrent: the daemon rstorrent controls (0.15.x)')
+optdepends=('rtorrent: the daemon Blackbird controls (0.15.x)')
+replaces=('rstorrent')
+conflicts=('rstorrent')
 options=('!lto')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 sha256sums=('SKIP')

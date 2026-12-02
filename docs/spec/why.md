@@ -43,7 +43,7 @@ The rules read the torrent's live row (status per [status.md](status.md), starte
 | `error` | Any other message that isn't tracker trouble | blocking, `start` | rtorrent reports an error: *message* |
 | `share_limit` | A share limit stopped it (E31) | info | Stopped because it reached its share limit: *which limit*. |
 | `queued` | Queued | blocking, `force_start` | Waiting in the queue at position 4; 3 may download at once. Force start skips the queue. (position and limit only when known) |
-| `stopped_unexpectedly` | The external-pause flag (started, paused, not by rstorrent) | blocking, `start` | rtorrent stopped it without saying why, which usually means a storage problem such as a full disk or missing permissions. Check rtorrent's log, then start it. |
+| `stopped_unexpectedly` | The external-pause flag (started, paused, not by Blackbird) | blocking, `start` | rtorrent stopped it without saying why, which usually means a storage problem such as a full disk or missing permissions. Check rtorrent's log, then start it. |
 | `stopped` | Not started and complete | info, `start` | Finished and stopped, so it isn't seeding. Start it to seed. |
 | `stopped` | Not started | blocking, `start` | Stopped. Start it to download. |
 | `paused` | Paused | blocking, `start` | Paused. Start it to continue. |

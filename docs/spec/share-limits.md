@@ -1,6 +1,6 @@
 # Share limits
 
-Share limits stop or remove a torrent once it has seeded enough (plan E31, backlog B3.1). The web server enforces them through its automation runner (ADR-0013); the global ratio is rtorrent's own seeding ratio group ([automation.md](automation.md#stop-seeding-at-ratio-e262)), so it holds even when no rstorrent client is running.
+Share limits stop or remove a torrent once it has seeded enough (plan E31, backlog B3.1). The web server enforces them through its automation runner (ADR-0013); the global ratio is rtorrent's own seeding ratio group ([automation.md](automation.md#stop-seeding-at-ratio-e262)), so it holds even when no Blackbird client is running.
 
 ## Limits
 

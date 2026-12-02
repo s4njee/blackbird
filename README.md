@@ -1,30 +1,48 @@
-# rstorrent
+# Blackbird
 
-A native desktop client for [rtorrent](https://github.com/rakshasa/rtorrent) 0.15, written in Rust with [GPUI](https://www.gpui.rs) and the mkit component kit. It is built to stay fast with tens of thousands of torrents.
+Blackbird is a client for [rtorrent](https://github.com/rakshasa/rtorrent) 0.15, built to stay fast with tens of thousands of torrents. It has three parts:
 
-**Status: desktop milestones M0–M9 are complete.** See the [desktop v1 plan](docs/plans/desktop-v1.md) for their scope and remaining items, and the [v2 plan](plan.md) for the web console and desktop updates.
+- **The web console** (`blackbird`): a Go server with a SolidJS interface that runs next to rtorrent and works from any browser. Live torrent list with filters, labels, tags and saved views; a detail panel (General, Files, Peers, Trackers, Transfer, Pieces, Why?); adding by file, magnet or URL; moving and downloading data; statistics; users and sessions. Automation runs in the server: share limits, move on complete, an incomplete folder, watched folders and a download queue. Sonarr, Radarr and other tools can use it as a qBittorrent download client. See the [web server guide](web/README.md).
+- **The desktop app** (`blackbird-desktop`): a native app written in Rust with [GPUI](https://www.gpui.rs) and the mkit component kit. It connects to rtorrent directly (first-run dialog, profiles, keyring) and has the same live table, filters, detail pane, limits, queue and notifications.
+- **The CLI** (`blackbird-cli`): a headless client for scripts and debugging.
 
-The desktop app connects to rtorrent (first-run dialog, profiles, keyring) and shows thousands of live torrents in a virtualized, sortable table with sidebar filters, search and a status bar. You can add `.torrent` files and magnet links (picker, drag and drop, or a second launch from the browser), and start, pause, stop, recheck, remove (with guarded data deletion), move storage and set categories. The detail pane has General (piece map, availability, speed chart), Peers, Files (tree with priorities), Trackers and Log tabs. Global, alternative (with a schedule) and per-torrent speed limits, a Settings window that also edits the running daemon, desktop notifications and a client-managed download queue round it out. `rtorrent-rpc` talks to rtorrent over Unix sockets, TCP and HTTP(S), in XML-RPC or JSON-RPC. `blackbird-core` keeps a live, diffed model of every torrent with tiered polling, optimistic commands, speed history, an event log and auto-reconnect.
+**Status:** the web console and desktop app are in daily use; [plan.md](plan.md) tracks the work. Milestone M23 is making installation one build with rtorrent included, and M24 a user guide published on GitHub Pages. The finished desktop v1 plan is in [docs/plans/desktop-v1.md](docs/plans/desktop-v1.md).
 
 ## Install
 
-**Arch Linux:** `packaging/aur/rstorrent` (release) and `packaging/aur/rstorrent-git` hold the PKGBUILDs. Until they're on the AUR, build from a checkout:
+Blackbird is built from source for now; release archives with rtorrent included come with plan M23.
+
+**Web console.** Needs Go (pinned in `web/go.mod`), Node 26 and pnpm 12:
 
 ```bash
-cd packaging/aur/rstorrent-git && makepkg -si
+pnpm -C web/ui install --frozen-lockfile && make -C web build
 ```
 
-**Any Linux:** `packaging/appimage/build.sh` makes an AppImage (needs `appimagetool`). Or build and install into `~/.local`:
+```bash
+web/bin/blackbird serve
+```
+
+Open the address it prints and follow the one-time setup link to create the first user. The [web server guide](web/README.md) covers its configuration.
+
+**Desktop app on Arch Linux.** `packaging/aur/blackbird` (release) and `packaging/aur/blackbird-git` hold the PKGBUILDs. Until they're on the AUR, build from a checkout:
+
+```bash
+cd packaging/aur/blackbird-git && makepkg -si
+```
+
+**Desktop app on any Linux.** `packaging/appimage/build.sh` makes an AppImage (needs `appimagetool`). Or build and install into `~/.local`:
 
 ```bash
 cargo build --release -p blackbird-app -p blackbird-cli && packaging/linux/install.sh ~/.local target/release
 ```
 
-The app needs Vulkan, Wayland or X11, xkbcommon and fontconfig at runtime. Installing the `.desktop` file registers rstorrent for `magnet:` links and `.torrent` files.
+The desktop app needs Vulkan, Wayland or X11, xkbcommon and fontconfig at runtime. Installing its `.desktop` file registers Blackbird for `magnet:` links and `.torrent` files.
+
+**Upgrading from rstorrent.** The programs were called `rstorrent`, `rstorrent-cli` and `rstorrent-web`. On first start Blackbird copies their settings to its own folders (`~/.config/blackbird`, `~/.local/share/blackbird`, `~/.local/state/blackbird`; the desktop app's under `blackbird/desktop`), reads the old `RSTORRENT_*` environment variables with a warning, keeps signed-in browsers signed in, and copies saved passwords from the `rstorrent` keyring entries. The old folders are left in place. Prometheus metrics are now named `blackbird_*`.
 
 ## Connecting to rtorrent
 
-rstorrent needs rtorrent **0.15.x** with its XML-RPC/JSON-RPC interface open. The first launch asks how to reach it and tries the usual socket paths for you.
+Blackbird needs rtorrent **0.15.x** with its XML-RPC/JSON-RPC interface open. The desktop app's first launch asks how to reach it and tries the usual socket paths for you.
 
 **Local socket (recommended).** In `~/.rtorrent.rc`:
 
@@ -43,8 +61,8 @@ Then connect to `unix:///home/you/.local/share/rtorrent/session/rpc.socket` (or 
 - **"socket not found"**: rtorrent isn't running, or `network.scgi.open_local` points somewhere else. `blackbird-cli profile detect` lists the sockets it can find.
 - **"permission denied"**: the socket belongs to another user (rtorrent running as a service user). Run rtorrent as yourself, or add yourself to its group and give the socket group access.
 - **"answered, but not like rtorrent"**: something else is listening there (an SSH or web server), or the HTTP path is wrong (it's usually `/RPC2`).
-- **"stopped mid-response"**: the daemon restarted or is overloaded; rstorrent reconnects on its own. With tens of thousands of torrents, raise the polling intervals in Settings → Polling.
-- **The queue does nothing**: it's off by default (Settings → Queue), and it only acts while rstorrent is running.
+- **"stopped mid-response"**: the daemon restarted or is overloaded; Blackbird reconnects on its own. With tens of thousands of torrents, raise the polling intervals in Settings → Polling.
+- **The queue does nothing**: it's off by default (Settings → Queue), and it only acts while Blackbird is running.
 - **Per-torrent limits don't apply**: rtorrent only enforces them while a global limit is set.
 - **A crash**: the report is in `~/.local/state/blackbird/desktop/crash/`, and the next launch says so.
 
@@ -54,17 +72,18 @@ Blackbird is released under the [MIT License](LICENSE). [THIRD_PARTY_NOTICES.md]
 
 ## Workspace
 
-| Crate | What it is |
+| Folder | What it is |
 |---|---|
 | `crates/rtorrent-rpc` | Transports (SCGI over Unix socket/TCP, HTTP(S) with auth and certificate pinning), XML-RPC and JSON-RPC codecs, streaming row decoders, typed commands. No GUI. |
 | `crates/blackbird-core` | Profiles and keyring, the torrent store, status derivation, and the polling engine (tiers, commands, history, event log, reconnect). No GUI. |
 | `crates/blackbird-app` | The GPUI desktop app (`blackbird-desktop` binary): theme, window shell, torrent table, connection dialog. |
 | `crates/blackbird-cli` | `blackbird-cli`, a headless debug client. |
 | `crates/blackbird-testkit` | Mock rtorrent daemon, fixture generator/loader, Docker harness, spike tooling. |
+| `web/` | The web server (`blackbird`, Go) and the console (`web/ui`, SolidJS), built into one binary; see [web/README.md](web/README.md). |
 
 Design decisions are in [docs/adr](docs/adr). Spike results are in [docs/spikes](docs/spikes/README.md). The rtorrent field mapping is in [docs/field-mapping.md](docs/field-mapping.md).
 
-The [web server quickstart](web/README.md) covers running and configuring the Go scaffold.
+The [web server guide](web/README.md) covers running, configuring and developing it.
 
 ## Developing
 
@@ -117,7 +136,7 @@ cargo run --release -p blackbird-app
 
 The first run opens the connection dialog. `BLACKBIRD_CONFIG` and `BLACKBIRD_STATE` point at alternative config and state files. `BLACKBIRD_FRAME_STATS=1` prints frame-time percentiles, and `BLACKBIRD_AUTOSCROLL=3` scrolls continuously as a benchmark. Tab and Shift+Tab move between the toolbar, search, sidebar, table and detail tabs; Enter or Space activates the focused control.
 
-Only one instance runs per user. Launching `blackbird-desktop <magnet or .torrent path>` again hands the links to the running window over `$XDG_RUNTIME_DIR/blackbird.sock` (override with `BLACKBIRD_SOCKET`; `BLACKBIRD_MULTI_INSTANCE=1` turns this off). `packaging/linux/rstorrent.desktop` registers the app for `magnet:` links and `.torrent` files. Removing with data on a remote profile, and moving data there, only touch paths under the profile's `download_roots`:
+Only one instance runs per user. Launching `blackbird-desktop <magnet or .torrent path>` again hands the links to the running window over `$XDG_RUNTIME_DIR/blackbird.sock` (override with `BLACKBIRD_SOCKET`; `BLACKBIRD_MULTI_INSTANCE=1` turns this off). `packaging/linux/blackbird.desktop` registers the app for `magnet:` links and `.torrent` files. Removing with data on a remote profile, and moving data there, only touch paths under the profile's `download_roots`:
 
 ```toml
 [[profile]]
@@ -128,7 +147,7 @@ download_roots = ["/srv/torrents"]
 
 ### Queue
 
-rtorrent has no download queue, so rstorrent keeps one (Settings → Queue, off by default). Positions are stored on the daemon as `d.custom=rstorrent.qpos`, so they survive restarts and every rstorrent connected to the same daemon sees the same order. Torrents waiting their turn are stopped and marked `rstorrent.queued=1`; force-started ones (`rstorrent.forced=1`, shown as `[F]`) bypass the limits. The queue is only enforced while rstorrent is running and connected, unless you also import [docs/rtorrent-queue.rc](docs/rtorrent-queue.rc) into `~/.rtorrent.rc`: then rtorrent itself starts waiting torrents in queue order every 10 seconds (set `rst.queue.max` to the same limit; it doesn't apply the seed limit or the slow-torrent rule).
+rtorrent has no download queue, so Blackbird keeps one (Settings → Queue, off by default). Positions are stored on the daemon as `d.custom=rstorrent.qpos`, so they survive restarts and every Blackbird client connected to the same daemon (desktop or web) sees the same order. Torrents waiting their turn are stopped and marked `rstorrent.queued=1`; force-started ones (`rstorrent.forced=1`, shown as `[F]`) bypass the limits. The desktop app's queue is only enforced while it is running and connected, unless you also import [docs/rtorrent-queue.rc](docs/rtorrent-queue.rc) into `~/.rtorrent.rc`: then rtorrent itself starts waiting torrents in queue order every 10 seconds (set `rst.queue.max` to the same limit; it doesn't apply the seed limit or the slow-torrent rule).
 
 `BLACKBIRD_DEMO_COMMAND=<row command>` (for example `remove-data` or `move`) runs a row menu command on the first row once loaded; `app:settings:<section>`, `app:global-limits`, `app:alt` and `app:panic` (to check crash reports) work too. It's for screenshots and manual checks.
 

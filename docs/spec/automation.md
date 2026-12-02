@@ -10,7 +10,7 @@ rtorrent's seeding ratio group stops torrents that have shared enough. The deskt
 
 | Key | rtorrent | Console | Meaning |
 |---|---|---|---|
-| `rstorrent.ratio.enabled` | a daemon variable (`method.insert … value`), 0 or 1 | "Stop seeding at ratio" | Whether rstorrent turned the group's schedule on. rtorrent can't report the schedule, so this records it. A missing variable reads as off. |
+| `rstorrent.ratio.enabled` | a daemon variable (`method.insert … value`), 0 or 1 | "Stop seeding at ratio" | Whether Blackbird turned the group's schedule on. rtorrent can't report the schedule, so this records it. A missing variable reads as off. |
 | `group2.seeding.ratio.min` | percent, default 200 | "…once the ratio reaches", % | The ratio to reach, together with the upload threshold. |
 | `group2.seeding.ratio.upload` | bytes, default 20 MiB | "…and it has uploaded", MiB | The least a torrent must have uploaded before the minimum ratio counts. |
 | `group2.seeding.ratio.max` | percent, default 300; 0 = none | "Or once the ratio passes", % | Stops regardless of the upload threshold. |
@@ -24,9 +24,9 @@ While the schedule is on, rtorrent checks every 60 seconds (`on_ratio=seeding` i
     (uploaded ≥ upload threshold and uploaded × 100 ≥ bytes done × minimum)
     or (maximum > 0 and uploaded × 100 > bytes done × maximum)
 
-where uploaded is the torrent's total upload (`d.up.total`) and bytes done its completed bytes. "Stopped" is the group's command, `d.try_close= ;d.ignore_commands.set=1`: the torrent is stopped and closed, and `d.ignore_commands` is set so the rule leaves it alone from then on. Starting it again keeps it seeding until someone clears `d.ignore_commands`; no rstorrent client changes that flag except E31.1's share limits, which document their own use of it.
+where uploaded is the torrent's total upload (`d.up.total`) and bytes done its completed bytes. "Stopped" is the group's command, `d.try_close= ;d.ignore_commands.set=1`: the torrent is stopped and closed, and `d.ignore_commands` is set so the rule leaves it alone from then on. Starting it again keeps it seeding until someone clears `d.ignore_commands`; no Blackbird client changes that flag except E31.1's share limits, which document their own use of it.
 
-The group works without any rstorrent client running. The schedule doesn't survive a daemon restart unless `.rtorrent.rc` enables it; both clients' rc snippets include the lines below.
+The group works without any Blackbird client running. The schedule doesn't survive a daemon restart unless `.rtorrent.rc` enables it; both clients' rc snippets include the lines below.
 
 ### Reading
 

@@ -1,16 +1,17 @@
-# Maintainer: rstorrent contributors
-pkgname=rstorrent-git
+# Maintainer: Blackbird contributors
+pkgname=blackbird-git
 pkgver=0.0.1.r0.g0000000
 pkgrel=1
-pkgdesc='Native desktop client for rtorrent 0.15 (Rust, GPUI), development version'
+pkgdesc='Blackbird: a fast desktop client for rtorrent 0.15 (Rust, GPUI), development version'
 arch=('x86_64' 'aarch64')
-url='https://github.com/s4njee/rstorrent'
+url='https://github.com/s4njee/blackbird'
 license=('MIT')
 depends=('fontconfig' 'freetype2' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland' 'libx11' 'libxcb' 'dbus')
 makedepends=('cargo' 'clang' 'git')
-optdepends=('rtorrent: the daemon rstorrent controls (0.15.x)')
-provides=('rstorrent')
-conflicts=('rstorrent')
+optdepends=('rtorrent: the daemon Blackbird controls (0.15.x)')
+provides=('blackbird')
+conflicts=('blackbird' 'rstorrent' 'rstorrent-git')
+replaces=('rstorrent-git')
 options=('!lto')
 source=("$pkgname::git+$url.git")
 sha256sums=('SKIP')

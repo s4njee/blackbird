@@ -1,4 +1,4 @@
-# blackbird
+# Blackbird web server
 
 Build the Solid console and Go server into one binary. Use Node 26 with pnpm 12.21.0 and the Go toolchain pinned in `go.mod`.
 

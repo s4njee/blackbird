@@ -1,6 +1,6 @@
-# rstorrent's queue, enforced by rtorrent itself while rstorrent isn't running (plan E10.3).
+# Blackbird's queue, enforced by rtorrent itself while Blackbird isn't running (plan E10.3).
 #
-# rstorrent keeps its queue on the daemon: positions in d.custom=rstorrent.qpos, waiting
+# Blackbird keeps its queue on the daemon: positions in d.custom=rstorrent.qpos, waiting
 # torrents stopped and marked d.custom=rstorrent.queued=1, force-started ones marked
 # rstorrent.forced=1. With this file imported, rtorrent starts waiting torrents in queue
 # order (lowest position first) whenever fewer than rst.queue.max downloads are running,
