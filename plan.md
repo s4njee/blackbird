@@ -1363,7 +1363,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *`docs/spec/tags.md` covers storage, rules, lenient reading and the three operations. `d.custom=rstorrent.tags` joins the shared download field catalogue (Rust and Go enums, `docs/field-mapping.md`), with the multicall recordings re-recorded from a fresh 0.15.7 daemon. The engine reads tags in the static tier, canonicalises them, and applies `add-tags`/`remove-tags`/`set-tags` against the current list. The hub sends a `tags` column indexing a new `tags` dictionary of whole tag lists; the browser store decodes it and caches each list's split (the console UI is E29.3). Checking quoted commas on real rtorrent showed the mock split `"Fresh,new"`; its command parser now honours quotes like rtorrent. Integration tests run every action, selector, the `tag:` prefix, tags on add and tag colours against the mock.*
 
-**E29.3 — Tags in the console** (backlog B1.2)
+**E29.3 — Tags in the console** (backlog B1.2) — in progress (story/E29.3-tags-ui)
 `Depends:` E29.2 · `Area:` `web/ui/src/features/sidebar/`, `features/actions/`, `features/add/`, `features/torrents/`
 - [ ] Sidebar Tags group with colour squares and faceted counts; a torrent can match several tags
 - [ ] Tags ▸ in the toolbar and row menu with a checkbox per tag (mixed state for a partial selection) and "New tag…"; dragging rows onto a tag adds it
