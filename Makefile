@@ -56,7 +56,8 @@ install:
 	@test -d $(DIST) || { echo "Nothing built yet: run make first"; exit 1; }
 	cd $(DIST) && find . -type f | while read -r file; do \
 		mode=644; [ -x "$$file" ] && mode=755; \
-		install -D -m $$mode "$$file" "$(DESTDIR)$(PREFIX)/$${file#./}" || exit 1; \
+		target="$(DESTDIR)$(PREFIX)/$${file#./}"; \
+		mkdir -p "$$(dirname "$$target")" && install -m $$mode "$$file" "$$target" || exit 1; \
 	done
 	@echo "Installed into $(DESTDIR)$(PREFIX)"
 
