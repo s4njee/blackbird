@@ -1407,7 +1407,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E31: Automation
 
-**E31.1 — Share limits: spec and enforcement** (backlog B3.1)
+**E31.1 — Share limits: spec and enforcement** (backlog B3.1) — in progress (story/E31.1-share-limits)
 `Depends:` E28.2, E26.2 · `Area:` `docs/spec/share-limits.md`, `web/internal/automation/limits.go`, `web/internal/api`
 - [ ] `docs/spec/share-limits.md`: limits on ratio, seeding time and inactive seeding time; levels torrent → label → global, where the most specific set value wins; actions Stop, Remove and Remove with data; an optional minimum seeding time that no action may undercut (for private trackers)
 - [ ] E26.2's global ratio group supplies the global ratio default, so a client without the server still stops at that ratio; per-label, per-torrent and time limits are enforced by the server and documented as such
