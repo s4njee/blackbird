@@ -1315,7 +1315,7 @@ Behaviour that must not depend on which client is running lives on the daemon, c
 
 #### Epic E27: 2.0 release
 
-**E27.1 — Licence** — `Depends:` Q6 (pulled forward for M23; decided 2026-12-02: MIT)
+**E27.1 — Licence** — `Depends:` Q6 (pulled forward for M23; decided 2026-12-02: MIT) — in progress (story/E27.1-licence)
 - [ ] A licence chosen and added; PKGBUILD placeholders replaced; third-party notices for fonts and dependencies (`cargo deny`, `go-licenses`, `pnpm licenses`)
 
 **E27.2 — v1 leftovers**
