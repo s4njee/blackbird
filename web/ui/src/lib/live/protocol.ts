@@ -676,5 +676,25 @@ export interface TorrentLimitList {
     [k: string]: ShareLimits;
   };
 }
+/**
+ * A watched folder (plan E31.4).
+ */
+export interface WatchFolder {
+  path: string;
+  label?: string;
+  destination?: string;
+  /**
+   * @maxItems 32
+   */
+  tags?: string[];
+  start: boolean;
+  delete?: boolean;
+}
+export interface WatchFolders {
+  /**
+   * @maxItems 50
+   */
+  folders: WatchFolder[];
+}
 
 export type LiveFrame = ServerFrame | ClientFrame;

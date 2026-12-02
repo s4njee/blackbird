@@ -2744,6 +2744,58 @@
       "required": [
         "torrents"
       ]
+    },
+    "WatchFolder": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A watched folder (plan E31.4).",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 32
+        },
+        "start": {
+          "type": "boolean"
+        },
+        "delete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "start"
+      ]
+    },
+    "WatchFolders": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "folders": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/definitions/WatchFolder"
+          }
+        }
+      },
+      "required": [
+        "folders"
+      ]
     }
   }
 }

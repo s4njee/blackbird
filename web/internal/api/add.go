@@ -44,34 +44,51 @@ func (s *Server) add(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if options.Sequential != nil && *options.Sequential {
-		httpx.Error(w, http.StatusBadRequest, "rtorrent has no sequential download mode")
+	options, err := validAddOptions(options)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "%v", err)
 		return
+	}
+	result, hashes, err := s.addItems(r.Context(), options, items)
+	if err != nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "%v", err)
+		return
+	}
+	s.audit(r, "add", hashes, "items", len(items), "accepted", len(result.Accepted))
+	httpx.WriteJSON(w, http.StatusOK, result)
+}
+
+// validAddOptions checks and normalises an add request's options.
+func validAddOptions(options protocol.AddOptions) (protocol.AddOptions, error) {
+	if options.Sequential != nil && *options.Sequential {
+		return options, errors.New("rtorrent has no sequential download mode")
 	}
 	if options.Directory != "" && (!filepath.IsAbs(options.Directory) || strings.ContainsAny(options.Directory, "\x00\n\r")) {
-		httpx.Error(w, http.StatusBadRequest, "directory must be an absolute path")
-		return
+		return options, errors.New("directory must be an absolute path")
 	}
 	if strings.ContainsAny(options.Label, "\x00\n\r") {
-		httpx.Error(w, http.StatusBadRequest, "the label has control characters")
-		return
+		return options, errors.New("the label has control characters")
 	}
 	if options.Tags != nil {
 		tags, err := engine.NormalizeTags(options.Tags)
 		if err != nil {
-			httpx.Error(w, http.StatusBadRequest, "%v", err)
-			return
+			return options, err
 		}
 		options.Tags = tags
 	}
-	client, err := s.daemon.Client(r.Context())
+	return options, nil
+}
+
+// addItems loads items into rtorrent; the REST add and watched folders use it.
+// The error is set only when rtorrent can't be reached; per-item problems are in the result.
+func (s *Server) addItems(ctx context.Context, options protocol.AddOptions, items []addItem) (protocol.AddResult, []string, error) {
+	client, err := s.daemon.Client(ctx)
 	if err != nil {
-		httpx.Error(w, http.StatusServiceUnavailable, "%v", s.daemon.check(err))
-		return
+		return protocol.AddResult{}, nil, s.daemon.check(err)
 	}
 
-	place := s.placementFor(r.Context(), options)
-	s.prepareItems(r.Context(), items, place.resumeDir(), options)
+	place := s.placementFor(ctx, options)
+	s.prepareItems(ctx, items, place.resumeDir(), options)
 	result := protocol.AddResult{Accepted: []string{}, Failed: []protocol.AddFailure{}}
 	var calls []rpc.Call
 	var callers []int
@@ -83,7 +100,7 @@ func (s *Server) add(w http.ResponseWriter, r *http.Request) {
 			if existing, ok := s.source.Torrent(item.hash); ok {
 				item.fault = "already added as " + existing.Name
 				if options.MergeTrackers != nil && *options.MergeTrackers {
-					if added := s.mergeTrackers(r.Context(), client, existing.Hash, existing.TrackerURLs, item); added > 0 {
+					if added := s.mergeTrackers(ctx, client, existing.Hash, existing.TrackerURLs, item); added > 0 {
 						item.fault = fmt.Sprintf("already added as %s; added %d new trackers", existing.Name, added)
 					}
 				}
@@ -105,12 +122,12 @@ func (s *Server) add(w http.ResponseWriter, r *http.Request) {
 	}
 	if place.incomplete != "" && len(calls) > 0 {
 		// The move to the final folder is rtorrent's rule; make sure it's there.
-		if err := s.ensureMoveRule(r.Context()); err != nil {
+		if err := s.ensureMoveRule(ctx); err != nil {
 			s.log.Warn("move-on-complete rule", "error", err)
 		}
 	}
 	if len(calls) > 0 {
-		replies, err := client.Bulk(r.Context(), calls)
+		replies, err := client.Bulk(ctx, calls)
 		s.daemon.check(err)
 		for j, i := range callers {
 			switch {
@@ -132,8 +149,7 @@ func (s *Server) add(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	s.audit(r, "add", hashes, "items", len(items), "accepted", len(result.Accepted))
-	httpx.WriteJSON(w, http.StatusOK, result)
+	return result, hashes, nil
 }
 
 // readAdd accepts JSON AddLinks or multipart with repeated "files" parts

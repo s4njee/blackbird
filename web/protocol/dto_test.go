@@ -70,6 +70,8 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"General", general},
 		{"General", withLimits},
 		{"TorrentShareLimits", TorrentShareLimits{Hash: hash, Own: ShareLimits{Ratio: &ratio}, Effective: effective}},
+		{"WatchFolders", WatchFolders{Folders: []WatchFolder{{Path: "/srv/downloads/watch", Label: "tv", Tags: []string{"auto"}, Start: true}, {Path: "/srv/downloads/films", Delete: true}}}},
+		{"WatchFolders", WatchFolders{Folders: []WatchFolder{}}},
 		{"TorrentLimitList", TorrentLimitList{Torrents: map[string]ShareLimits{hash: {SeedingMinutes: &sixty}}}},
 		{"Detail", Detail[Pieces]{T: "detail", Hash: hash, Tab: "pieces", Data: pieces}},
 		{"Sub", Sub{T: "sub", Torrents: true, Global: true, History: true}},

@@ -125,3 +125,26 @@
   padding-block: var(--space-8);
 }
 .settings-session { display: flex; flex-direction: column; }
+
+/* Watched folders (E31.4). */
+.settings-subsection fieldset.watch-folder {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-8) var(--space-12);
+  margin: 0 0 var(--space-10);
+  padding: var(--space-10) var(--space-12);
+  border: var(--space-1) solid var(--border-default);
+  border-radius: var(--radius-control);
+}
+.watch-folder legend {
+  padding: 0 var(--space-4);
+  font-size: var(--type-detail);
+  color: var(--text-secondary);
+}
+.watch-folder-options {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+}

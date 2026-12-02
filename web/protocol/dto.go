@@ -236,6 +236,23 @@ type TorrentLimitList struct {
 	Torrents map[string]ShareLimits `json:"torrents"`
 }
 
+// WatchFolder is one watched folder (plan E31.4): .torrent and .magnet
+// files dropped in it are added with these options.
+type WatchFolder struct {
+	Path        string   `json:"path"`
+	Label       string   `json:"label,omitempty"`
+	Destination string   `json:"destination,omitempty"` // empty: the default (or the incomplete folder)
+	Tags        []string `json:"tags,omitempty"`
+	Start       bool     `json:"start"`
+	// Delete removes a file once added, instead of moving it to .added.
+	Delete bool `json:"delete,omitempty"`
+}
+
+// WatchFolders is GET/PUT /watch-folders.
+type WatchFolders struct {
+	Folders []WatchFolder `json:"folders"`
+}
+
 // ShareLimitSettings is GET/PUT /share-limits: the server's levels. In
 // GET, global.ratio mirrors rtorrent's ratio group; PUT must leave it out.
 type ShareLimitSettings struct {

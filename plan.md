@@ -1423,6 +1423,8 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E31: Automation
 
+**Status: done (2026-12-02).** Share limits (with rtorrent's ratio group as the global ratio), the incomplete folder (with rtorrent moving finished downloads itself) and watched folders. E26.2 and E26.1 were pulled forward for them.
+
 **E31.1 — Share limits: spec and enforcement** (backlog B3.1)
 `Depends:` E28.2, E26.2 · `Area:` `docs/spec/share-limits.md`, `web/internal/automation/limits.go`, `web/internal/api`
 - [x] `docs/spec/share-limits.md`: limits on ratio, seeding time and inactive seeding time; levels torrent → label → global, where the most specific set value wins; actions Stop, Remove and Remove with data; an optional minimum seeding time that no action may undercut (for private trackers)
@@ -1480,12 +1482,28 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Full e2e: 57 passed. Not yet: the desktop's own Add doesn't use the incomplete folder.*
 
-**E31.4 — Watched folders** (backlog B3.3) — in progress (story/E31.4-watched-folders)
+**E31.4 — Watched folders** (backlog B3.3)
 `Depends:` E28.2, E19.7 · `Area:` `web/internal/automation/watch.go`, `features/settings/`
-- [ ] Settings › Directories lists watched folders, each inside the download roots, with a label, destination, tags and start-or-paused
-- [ ] The server checks each folder every 10 seconds (no platform file-watching dependency); `.torrent` and `.magnet` files are added through the normal add path, then moved to a `.added` subfolder (or deleted, per folder)
-- [ ] Symlinks leaving the roots, unreadable files and invalid torrents are skipped and reported in the event log and notifications, once per file
+- [x] Settings › Directories lists watched folders, each inside the download roots, with a label, destination, tags and start-or-paused
+- [x] The server checks each folder every 10 seconds (no platform file-watching dependency); `.torrent` and `.magnet` files are added through the normal add path, then moved to a `.added` subfolder (or deleted, per folder)
+- [x] Symlinks leaving the roots, unreadable files and invalid torrents are skipped and reported in the event log and notifications, once per file
 - Verify: `go test ./internal/automation/...` with temporary folders; Playwright `watch.spec.ts` drops a file into the e2e root and sees the torrent appear
+
+*Storage and API: watched folders live in the state file behind `GET`/`PUT /api/v1/watch-folders`. Each must be inside a download root, isn't a `.added` folder or listed twice, and is created when saved. Label, destination and tags are checked as the add options are.*
+
+*The `watch` rule lists each folder on the runner's 10-second tick and considers files as follows:*
+- *It ignores hidden files and other extensions, and waits for files changed in the last 2 seconds.*
+- *`.torrent` files are parsed; `.magnet` files take their first non-empty line.*
+- *Valid files are added through the REST add's code, now shared as `addItems` with the incomplete folder applied, and audited as `automation`.*
+- *Each added file then moves to `.added` (keeping both if a name is taken) or is deleted.*
+- *Skipped once per file, as warning events, so they show as toasts: links leading outside the roots, unreadable files, files over 10 MiB, invalid torrents, bad magnets, unreadable folders, and torrents already in rtorrent (moved aside). A file that changes is a new file. An unreachable rtorrent is retried with the runner's backoff, and the file stays.*
+
+*Tests:*
+- *`watch_test.go` with temporary folders: adding with the folder's options, `.added` and delete, name clashes, each skip reported once, write settling, retry, duplicates, missing folders.*
+- *An API test against the mock: validation, creation, a dropped file added with label and tags, moved to `.added`, audited and logged.*
+- *`watch.spec.ts`: sets a folder up through the UI, drops a .torrent and a broken file into the e2e root, sees the torrent appear with its label and exactly one warning toast for the broken file, and checks the files' fate.*
+
+*Full e2e: 58 passed.*
 
 #### Epic E32: Integrations and data
 

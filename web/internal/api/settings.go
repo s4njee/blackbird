@@ -38,6 +38,8 @@ type serverState struct {
 	Automation map[string]*automation.RuleState `json:"automation,omitempty"`
 	// ShareLimits are the label and global share limits (E31.1).
 	ShareLimits automation.LimitSettings `json:"shareLimits"`
+	// WatchFolders are the watched folders (E31.4).
+	WatchFolders []automation.WatchFolder `json:"watchFolders,omitempty"`
 }
 
 type stateStore struct {
@@ -70,6 +72,7 @@ func openState(path string) (*stateStore, error) {
 	store.data.Normal, store.data.ScheduleActive = saved.Normal, saved.ScheduleActive
 	store.data.Automation = saved.Automation
 	store.data.ShareLimits = saved.ShareLimits
+	store.data.WatchFolders = saved.WatchFolders
 	return store, nil
 }
 
