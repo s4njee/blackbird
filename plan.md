@@ -68,6 +68,9 @@ The Go toolchain is pinned in `web/go.mod`. See [the web server quickstart](web/
 - **Desktop v2**: restyle to frames 2a–2d, several servers at once in the source list, SCGI over SSH, the new Connect sheet and Preferences window, a tray / menu bar popover, richer notifications.
 - Shared, daemon-side behaviour both clients rely on: queue ownership, move-on-complete, seed-ratio stop.
 
+### After 2.0
+- [`backlog.md`](backlog.md) lists what a full-featured client needs beyond 2.0. Its Wave 1 is planned here as **M22** (release 2.1); later waves graduate the same way.
+
 ### Out of scope (v2.0)
 - A mobile layout (none is designed). The web console targets ≥ 1280px and degrades to ~900px (§3.2).
 - Several daemons behind one web server. The data model is keyed by daemon id so it can come later (Q3).
@@ -276,6 +279,7 @@ rtorrent's RPC can run shell commands (`execute.*`). Anyone who can send arbitra
 | 0010 | Web security model (auth, sessions, CSRF, fs ops, SSRF) | E15.2 |
 | 0011 | SSH transport for the desktop (system OpenSSH tunnel vs a Rust SSH library) | E25.2 |
 | 0012 | Queue ownership lease between clients | E26.3 |
+| 0013 | Server-side automation runner (rules, persistence, dry-run) | E28.2 |
 
 ---
 
@@ -319,6 +323,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M19 Desktop v2 look** | D | Restyle to frames 2a | E24 | Desktop matches 2a side by side; desktop NFRs unchanged | not started |
 | **M20 Desktop v2 features** | D | Servers, SSH, Connect sheet, Preferences, tray, notifications | E25 | Two servers connected at once, one over SSH | not started |
 | **M21 Shared behaviour & 2.0 release** | all | Daemon-side automation, interop, release | E26, E27 | Desktop and web on one daemon for 24 h without fighting; 2.0 tagged | not started |
+| **M22 Wave 1: daily-driver parity** | W | Close the gaps that send ruTorrent and qBittorrent users back ([backlog.md](backlog.md) Wave 1); ships as 2.1 | E28–E32 | Sonarr adds a torrent through the qBittorrent API into the incomplete folder; it moves on finish, seeds to its share limit and stops; tags and views find it, the General and Why? tabs explain it, its files download from the browser, and the status bar shows the port open | not started |
 
 ### 6.2 Lanes and dependencies
 
@@ -326,6 +331,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 M10 ──┬──▶ M11 ──▶ M12 ──▶ M13 ─────────────┐                 (W-back: Go)
       │                                     ▼
       ├──▶ M14 ──▶ M15 ──▶ M16 ──▶ M17 ──▶ M18 ──┐            (W-front: SolidJS)
+      │                            └──▶ M22      │            (W: backlog Wave 1, 2.1)
       │    (runs against the fake live server     │
       │     from E12.6 until M13 lands)           ▼
       └──▶ M19 ──▶ M20 ─────────────────────────▶ M21          (D: desktop)
@@ -334,6 +340,7 @@ M10 ──┬──▶ M11 ──▶ M12 ──▶ M13 ────────�
 - **W-back** (Go) and **W-front** (SolidJS) run in parallel after M10. W-front develops against `fakelive` (E12.6), a tiny server that speaks the protocol with synthetic data; it switches to the real server once E15.3 lands. M15's actions need E15.4–E15.6, M16 needs E15.7, M17 needs E15.8.
 - **D** depends only on E12.4 (tokens) and can start as soon as that story is done.
 - E26 (shared automation) needs M12 and M20; E27 needs everything else.
+- **M22** (backlog Wave 1, release 2.1) runs on both web lanes once M17 is done and doesn't block 2.0. E31.1 builds on E26.2 and E31.3 on E26.1, so those two E26 stories may be pulled forward on the W-back lane.
 
 ---
 
@@ -1297,6 +1304,139 @@ Behaviour that must not depend on which client is running lives on the daemon, c
 **E27.3 — Release**
 `Depends:` M18, M20, E26, E27.1
 - [ ] Version 2.0.0 for desktop and web; changelog; perf reports in `docs/perf/`; AUR packages for both; Docker image published; tag
+
+---
+
+### M22 — Wave 1: daily-driver parity
+
+Wave 1 of [`backlog.md`](backlog.md): the gaps that most often send ruTorrent and qBittorrent users back to their old client. It runs on both web lanes after M17, doesn't block 2.0, and ships as 2.1. Everything here is web-only unless a story says otherwise. Behaviour the desktop must respect later (tags, share limits) gets a `docs/spec/` page first, as §0 rule 7 requires.
+
+Every story keeps the web NFRs (§5): anything that adds work per torrent per second is measured at 10k and 50k and recorded in its italic note.
+
+#### Epic E28: Groundwork
+
+**E28.1 — W-S6 rtorrent checks for Wave 1 → `docs/field-mapping.md`**
+`Depends:` — · `Area:` `docs/spikes/`, `docs/field-mapping.md` (time-boxed to 2 days, against Docker rtorrent 0.15.7)
+- [ ] Custom fields for tags and per-torrent limits: `d.custom.set` with a namespaced key (`rstorrent.tags`, `rstorrent.limits`), maximum value length, survival across a daemon restart (session files)
+- [ ] The loaded .torrent: `d.session_file` and `d.loaded_file` (or equivalents) and whether the server can read them from its own filesystem; fields for comment, created by and creation date
+- [ ] Inactivity: `d.timestamp.last_active` or the nearest equivalent; otherwise the server tracks it from rates
+- [ ] Seeding start: `d.timestamp.finished` for torrents completed before the server started, and after a recheck
+- [ ] Load-time directory for the incomplete folder (`d.directory.set` vs `d.directory_base.set` in `load.*` commands) and how it combines with E26.1's move
+- [ ] Incoming connections: `p.is_incoming` and the listening port (`network.listen.port`), for the port check
+- [ ] Messages rtorrent sets when the disk is full or files are missing, for the Why? rules
+- Verify: findings and recorded fixtures checked in; open questions turned into defaults in the stories below
+
+**E28.2 — Automation runner → ADR-0013**
+`Depends:` E28.1, E14.6 · `Area:` `web/internal/automation/`
+- [ ] One loop per daemon that evaluates rules (share limits, watched folders, incomplete-folder moves) on engine updates and timers, without blocking the poller
+- [ ] Actions go through the same command path as the REST API (audit log, optimistic engine updates), are idempotent, and are recorded in the engine's event log with the rule that caused them
+- [ ] Rule state (what already fired, per-folder processed files) persists in the server's state file, so a restart doesn't repeat actions
+- [ ] A dry-run mode that reports what would happen, used by the settings UIs
+- [ ] Respects the queue lease (E26.3) where actions start torrents
+- Verify: `go test -race ./internal/automation/...` with a fake clock and the mock engine; ADR-0013 written
+
+#### Epic E29: Organise
+
+**E29.1 — More status views** (backlog B1.1)
+`Depends:` E18.4 · `Area:` `web/internal/api/targets.go`, `web/ui/src/lib/table/`, `features/sidebar/`
+- [ ] Sidebar status groups gain Completed, Active (transferring now), Inactive, Queued and Stalled, beside the existing ones; definitions in `docs/spec/status.md`
+- [ ] Groups may overlap, so faceted counting counts each group's predicate rather than one group per torrent; the property test against a brute-force filter still passes
+- [ ] `Filter.status` accepts the new groups on the server, so selectors match the browser exactly
+- [ ] Active and Inactive depend on rates, which change every second: measured at 10k and 50k, within WNFR-5 per update
+- Verify: Vitest property test; Go `TestActionsTargetsAndFilters` cases; Playwright `views.spec.ts`
+
+**E29.2 — Tags: spec and server** (backlog B1.2)
+`Depends:` E28.1 · `Area:` `docs/spec/tags.md`, `web/internal/engine`, `web/internal/hub`, `web/internal/api`, `web/protocol`
+- [ ] `docs/spec/tags.md`: tags live in `d.custom=rstorrent.tags` as a sorted, comma-separated list; a tag is 1–64 characters without commas or control characters; at most 32 per torrent; the label stays the single category
+- [ ] A `tags` live column (dictionary-encoded like labels), `Filter.tag` (exact) and a `tag:` search prefix on both sides
+- [ ] Actions `add_tags`, `remove_tags` and `set_tags` for hashes or selectors; `AddOptions.tags`
+- [ ] Tag colours stored in preferences like label colours
+- Verify: Go unit and mock-integration tests; schema and DTO tests
+
+**E29.3 — Tags in the console** (backlog B1.2)
+`Depends:` E29.2 · `Area:` `web/ui/src/features/sidebar/`, `features/actions/`, `features/add/`, `features/torrents/`
+- [ ] Sidebar Tags group with colour squares and faceted counts; a torrent can match several tags
+- [ ] Tags ▸ in the toolbar and row menu with a checkbox per tag (mixed state for a partial selection) and "New tag…"; dragging rows onto a tag adds it
+- [ ] Optional Tags column with chips; tags in the Add dialog; rename, delete and recolour in Settings › Labels
+- Verify: Playwright `tags.spec.ts`
+
+#### Epic E30: Detail
+
+**E30.1 — General tab** (backlog B2.1)
+`Depends:` E28.1, E20.1 · `Area:` `web/internal/detail`, `web/protocol`, `web/ui/src/features/detail/general/`
+- [ ] A `general` detail tab (first in the strip) with: time active and seeding time, downloaded and uploaded (session and total), ratio, reannounce in, connections, seeds and peers (connected and in the swarm), wasted, piece size and count, total size, save path, added and completed dates, created by and on, comment, private, hash, and the effective share limits once E31.1 lands
+- [ ] .torrent metadata is read once per torrent and cached; a missing file leaves those fields blank rather than failing the tab
+- [ ] Two columns of labelled values as in qBittorrent, with copy buttons for hash, path and comment
+- Verify: Go tests with recorded fixtures; Playwright `general.spec.ts`
+
+**E30.2 — Why isn't this downloading? (rules)** (backlog B2.4)
+`Depends:` E28.1, E28.2 · `Area:` `docs/spec/why.md`, `web/internal/diagnose/`
+- [ ] `docs/spec/why.md`: the ordered rules and their wording — stopped; queued (position); waiting for metadata; no peers or seeds; every tracker failing (with errors); a speed limit or the alt-speed schedule in force; disk full or files missing; a share limit reached; every file set to Skip; checking
+- [ ] `internal/diagnose` returns a list of `{code, severity, message, action}`, with golden cases in `docs/spec/why-cases.json` like the status cases
+- Verify: `go test ./internal/diagnose/...` against the golden cases
+
+**E30.3 — Why? tab** (backlog B2.4)
+`Depends:` E30.2 · `Area:` `web/protocol`, `web/ui/src/features/detail/why/`
+- [ ] A `why` detail tab listing the answers, most important first; each has a button for its fix (Start, Force start, Move up the queue, open Trackers, open Settings › Bandwidth, open Files)
+- [ ] A torrent that is downloading normally says so, with its rate and ETA
+- Verify: Playwright `why.spec.ts` against mock torrents in each state
+
+#### Epic E31: Automation
+
+**E31.1 — Share limits: spec and enforcement** (backlog B3.1)
+`Depends:` E28.2, E26.2 · `Area:` `docs/spec/share-limits.md`, `web/internal/automation/limits.go`, `web/internal/api`
+- [ ] `docs/spec/share-limits.md`: limits on ratio, seeding time and inactive seeding time; levels torrent → label → global, where the most specific set value wins; actions Stop, Remove and Remove with data; an optional minimum seeding time that no action may undercut (for private trackers)
+- [ ] E26.2's global ratio group supplies the global ratio default, so a client without the server still stops at that ratio; per-label, per-torrent and time limits are enforced by the server and documented as such
+- [ ] Per-torrent limits stored in `d.custom=rstorrent.limits` (so the desktop can show them later); label and global limits in server settings
+- [ ] Each action is logged with the limit that triggered it and appears in the torrent's log and notifications
+- Verify: Go tests with a fake clock: each limit, each level, each action, the minimum-time guard, restart without repeats
+
+**E31.2 — Share limits in the console** (backlog B3.1)
+`Depends:` E31.1 · `Area:` `web/ui/src/features/settings/`, `features/actions/`, `features/detail/`
+- [ ] Settings gains a Seeding section for the global defaults and the minimum seeding time; Settings › Labels gains per-label limits
+- [ ] "Share limits…" in the row menu for the selection, showing inherited values and where they come from
+- [ ] Optional columns for seeding time and limit progress; the General tab shows the effective limits
+- Verify: Playwright `share-limits.spec.ts` using the dry-run to show what would stop
+
+**E31.3 — Incomplete folder** (backlog B3.2)
+`Depends:` E26.1, E28.1 · `Area:` `web/internal/automation/`, `web/internal/api/add.go`, `features/settings/`
+- [ ] Settings › Directories: "Keep incomplete downloads in" (inside the download roots), with a per-label override
+- [ ] Torrents added without an explicit destination download there and move to their final folder (the label's default path, or the default directory) on completion, using E26.1's mechanism; moves are logged
+- [ ] Torrents already complete when added go straight to the final folder
+- Verify: Docker integration test: a torrent downloads into the incomplete folder and ends up in the final one; Playwright for the settings
+
+**E31.4 — Watched folders** (backlog B3.3)
+`Depends:` E28.2, E19.7 · `Area:` `web/internal/automation/watch.go`, `features/settings/`
+- [ ] Settings › Directories lists watched folders, each inside the download roots, with a label, destination, tags and start-or-paused
+- [ ] The server checks each folder every 10 seconds (no platform file-watching dependency); `.torrent` and `.magnet` files are added through the normal add path, then moved to a `.added` subfolder (or deleted, per folder)
+- [ ] Symlinks leaving the roots, unreadable files and invalid torrents are skipped and reported in the event log and notifications, once per file
+- Verify: `go test ./internal/automation/...` with temporary folders; Playwright `watch.spec.ts` drops a file into the e2e root and sees the torrent appear
+
+#### Epic E32: Integrations and data
+
+**E32.1 — Download files from the browser** (backlog B5.1)
+`Depends:` E20.2 · `Area:` `web/internal/api/data.go`, `web/ui/src/features/detail/files/`
+- [ ] `GET /api/v1/torrents/{hash}/files/{index}/data` serves one file with HTTP range requests and the right content type; paths come from rtorrent's file list, never from the request, and must resolve inside the download roots
+- [ ] `GET /api/v1/torrents/{hash}/data.zip?folder=` streams a folder (or the whole torrent) as an uncompressed zip without buffering it
+- [ ] Download buttons in the Files tab and "Download" in the row menu; unavailable with an explanation when the server can't see the files
+- [ ] Rate-limited per user, audited, and not cached by proxies
+- Verify: Go tests for ranges, traversal and roots; Playwright `data.spec.ts` downloads a file and a folder from the e2e root
+
+**E32.2 — qBittorrent-compatible API** (backlog B7.1)
+`Depends:` E29.2, E15.2 · `Area:` `web/internal/qbt/`, `docs/spec/qbittorrent-api.md`
+- [ ] Off by default; turned on in `config.toml`; served under `/api/v2` with qBittorrent's cookie login, using Blackbird's users
+- [ ] The subset Sonarr, Radarr, Lidarr, Readarr and Prowlarr use: `auth/login`, `app/version`, `app/webapiVersion`, `app/preferences` (save path), `torrents/info` (filters, category, tag, hashes), `torrents/properties`, `torrents/files`, `torrents/trackers`, `torrents/add` (urls, files, savepath, category, tags, paused, skip_checking), `torrents/delete`, `torrents/pause` and `resume` (and their 5.x names `stop` and `start`), `torrents/setCategory`, `torrents/categories`, `torrents/createCategory`, `torrents/addTags`, `removeTags`, `torrents/tags`, `torrents/setLocation`, `torrents/recheck`, `torrents/reannounce`
+- [ ] `docs/spec/qbittorrent-api.md` maps qBittorrent states and fields to Blackbird's (categories are labels; tags are E29 tags), and lists what isn't supported
+- [ ] Calls go through the same command path, audit log and guards as the native API
+- Verify: Go tests replay requests recorded from Sonarr and Radarr; a documented manual check with both in Docker adding and removing a torrent
+
+**E32.3 — Port check** (backlog B9.3)
+`Depends:` E28.1 · `Area:` `web/internal/engine`, `web/protocol`, `web/ui/src/features/statusbar/`
+- [ ] The server counts incoming peer connections; any in the last hour marks the port open, and none for an hour with active torrents marks it probably closed
+- [ ] An optional external check against a URL set in `config.toml` (off by default, since it contacts a third party)
+- [ ] The status bar shows open, probably closed or unknown next to the port, with a tooltip saying how it was decided and linking to port-forwarding help
+- Verify: Go tests with mock incoming peers; Playwright checks the status bar states
+
 
 ---
 
