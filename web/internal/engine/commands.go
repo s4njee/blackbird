@@ -24,6 +24,9 @@ const (
 	SetPriority   Action = "set-priority"
 	ForceStart    Action = "force-start"
 	ReturnToQueue Action = "return-to-queue"
+	AddTags       Action = "add-tags"
+	RemoveTags    Action = "remove-tags"
+	SetTags       Action = "set-tags"
 )
 
 const (
@@ -41,8 +44,9 @@ type Command struct {
 	Hashes   []string
 	Label    string
 	Priority uint8
-	Move     string // QueueMove direction
-	Position uint32 // QueueMove target place, 1-based
+	Move     string   // QueueMove direction
+	Position uint32   // QueueMove target place, 1-based
+	Tags     []string // AddTags, RemoveTags and SetTags; normalised by QueueCommand
 }
 
 type CommandResult struct {
@@ -79,6 +83,15 @@ func (e *Engine) QueueCommand(command Command) (<-chan CommandReport, error) {
 		if command.Priority > 3 {
 			return nil, errors.New("torrent priority must be between 0 and 3")
 		}
+	case AddTags, RemoveTags, SetTags:
+		tags, err := NormalizeTags(command.Tags)
+		if err != nil {
+			return nil, err
+		}
+		if len(tags) == 0 && command.Action != SetTags {
+			return nil, errors.New("name at least one tag")
+		}
+		command.Tags = tags
 	case QueueMove:
 		if err := validQueueMove(command); err != nil {
 			return nil, err
@@ -264,7 +277,21 @@ func (s *scheduler) execute(ctx context.Context, request queuedCommand) error {
 				optimistic.Changed = append(optimistic.Changed, changed)
 			}
 		}
-		for _, call := range commandCalls(request.Command, hash, paused) {
+		commandHashCalls := commandCalls(request.Command, hash, paused)
+		if tagAction(request.Action) {
+			// Tags change relative to what the torrent has now.
+			current := ""
+			if known {
+				current = e.store.static[id].Tags
+			}
+			value, err := tagsAfter(request.Action, current, request.Tags)
+			if err != nil {
+				results[index].Error = err.Error()
+				continue
+			}
+			commandHashCalls = []rpc.Call{rpc.DownloadCustomSet(hash, TagsKey, value)}
+		}
+		for _, call := range commandHashCalls {
 			calls = append(calls, call)
 			caller = append(caller, index)
 		}
@@ -288,13 +315,17 @@ func (s *scheduler) execute(ctx context.Context, request queuedCommand) error {
 	switch request.Action {
 	case Remove:
 		s.refreshFull = true
-	case SetLabel, SetPriority:
+	case SetLabel, SetPriority, AddTags, RemoveTags, SetTags:
 		s.refreshStatic = true
 	default:
 		s.markReconcile(request.Hashes)
 	}
 	e.finishCommand(request, results)
 	return rpcErr
+}
+
+func tagAction(action Action) bool {
+	return action == AddTags || action == RemoveTags || action == SetTags
 }
 
 func (s *scheduler) markReconcile(hashes []string) {

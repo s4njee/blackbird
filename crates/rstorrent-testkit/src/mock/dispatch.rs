@@ -1033,14 +1033,33 @@ fn parse_cmd(v: &Value) -> (String, Vec<String>) {
     let s = v.as_str().unwrap_or_default();
     match s.split_once('=') {
         Some((name, "")) => (name.to_owned(), Vec::new()),
-        Some((name, args)) => (
-            name.to_owned(),
-            args.split(',')
-                .map(|a| a.trim_matches('"').to_owned())
-                .collect(),
-        ),
+        Some((name, args)) => (name.to_owned(), split_args(args)),
         None => (s.to_owned(), Vec::new()),
     }
+}
+
+/// Splits command arguments on commas outside double quotes, as rtorrent
+/// does: `"a,b",c` is two arguments, and `\"` or `\\` inside quotes is a
+/// literal quote or backslash (W-S6 checked `"Fresh,new"` on 0.15.7).
+fn split_args(args: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut quoted = false;
+    let mut chars = args.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => quoted = !quoted,
+            '\\' if quoted => {
+                if let Some(next) = chars.next() {
+                    current.push(next);
+                }
+            }
+            ',' if !quoted => out.push(std::mem::take(&mut current)),
+            _ => current.push(c),
+        }
+    }
+    out.push(current);
+    out
 }
 
 fn torrent_from_bytes(data: &[u8], now: i64) -> Option<SimTorrent> {
@@ -1139,4 +1158,21 @@ fn base32_to_hex(s: &str) -> Option<String> {
         }
     }
     Some(out.iter().map(|b| format!("{b:02X}")).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_args;
+
+    #[test]
+    fn command_arguments_respect_quotes() {
+        assert_eq!(split_args("a,b"), ["a", "b"]);
+        assert_eq!(
+            split_args(r#""rstorrent.tags","Fresh,new""#),
+            ["rstorrent.tags", "Fresh,new"]
+        );
+        assert_eq!(split_args(r#""Linux ISOs""#), ["Linux ISOs"]);
+        assert_eq!(split_args(r#""say \"hi\", \\ok""#), [r#"say "hi", \ok"#]);
+        assert_eq!(split_args(""), [""]);
+    }
 }

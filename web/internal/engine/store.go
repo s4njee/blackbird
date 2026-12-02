@@ -32,10 +32,11 @@ const (
 	StatusChanged
 	ETAChanged
 	SwarmChanged
+	TagsChanged
 )
 
 const AllFields = Rates | Progress | FlagsChanged | Peers | Uploaded | Message |
-	Name | Size | Label | Tracker | Directory | Dates | Queue | Priority | StatusChanged | ETAChanged | SwarmChanged
+	Name | Size | Label | Tracker | Directory | Dates | Queue | Priority | StatusChanged | ETAChanged | SwarmChanged | TagsChanged
 
 type IDMask struct {
 	ID   ID
@@ -110,12 +111,14 @@ type SlimRow struct {
 // StaticRow carries one row from T3.
 type StaticRow struct {
 	Hash, Name, Label, Directory, TrackerHost, TrackerURLs, Throttle string
-	Size                                                             uint64
-	AddedAt, CreatedAt, StartedAt, FinishedAt                        int64
-	ChunkSize, SizeChunks, Files                                     uint32
-	Priority                                                         uint8
-	QueuePosition                                                    OptionalUint32
-	Flags                                                            Flags
+	// Tags is the canonical stored list: sorted, comma-separated (E29.2).
+	Tags                                      string
+	Size                                      uint64
+	AddedAt, CreatedAt, StartedAt, FinishedAt int64
+	ChunkSize, SizeChunks, Files              uint32
+	Priority                                  uint8
+	QueuePosition                             OptionalUint32
+	Flags                                     Flags
 }
 
 // Torrent is a read-only copy of one live row.
@@ -256,7 +259,7 @@ func (s *Store) remove(id ID) {
 	delete(s.unconfirmed, id)
 	s.queueRevision++
 	row := s.static[id]
-	for _, text := range []string{row.Label, row.Directory, row.TrackerHost, row.TrackerURLs, row.Throttle, s.messages[id]} {
+	for _, text := range []string{row.Label, row.Directory, row.TrackerHost, row.TrackerURLs, row.Throttle, row.Tags, s.messages[id]} {
 		s.strings.release(text)
 	}
 	delete(s.index, row.Hash)
@@ -428,6 +431,7 @@ func (s *Store) applyStatic(id ID, old *StaticRow, row StaticRow) Mask {
 	mask := change(&old.Name, row.Name, Name)
 	mask |= change(&s.sizes[id], row.Size, Size)
 	mask |= s.setText(&old.Label, row.Label, Label)
+	mask |= s.setText(&old.Tags, row.Tags, TagsChanged)
 	mask |= s.setText(&old.TrackerHost, trackerDomain(row.TrackerHost), Tracker)
 	mask |= s.setText(&old.TrackerURLs, row.TrackerURLs, Tracker)
 	mask |= s.setText(&old.Directory, row.Directory, Directory)

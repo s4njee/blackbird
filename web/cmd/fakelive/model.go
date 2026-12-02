@@ -20,6 +20,7 @@ var dictionary = protocol.Dictionary{
 	Trackers:    []string{"", "torrent.ubuntu.com", "bittorrent.debian.org", "linuxtracker.org", "academictorrents.com"},
 	Directories: []string{"/mnt/data", "/mnt/archive", "/mnt/scratch"},
 	Messages:    []string{"", "Tracker: timed out"},
+	Tags:        []string{"", "linux", "iso,linux", "seedbox"},
 }
 
 var mockUser = protocol.User{Name: "demo", Role: "admin"}
@@ -159,7 +160,7 @@ func (m *model) snapshot(seq uint64) protocol.Snapshot {
 			hash(id), name(id), size, done, status(id), seeds, id % 119, down, up, eta,
 			float64(id%700) / 100, id % len(dictionary.Labels), m.start.Unix() - int64(id)*600,
 			id % len(dictionary.Trackers), id % len(dictionary.Directories), msg,
-			done * uint64(id%700) / 100, finishedAt(id, m.start), queuePosition(id), id % 4, status(id) == "Errored",
+			done * uint64(id%700) / 100, finishedAt(id, m.start), queuePosition(id), id % 4, status(id) == "Errored", id % len(dictionary.Tags),
 		}
 		rows.IDs = append(rows.IDs, uint32(id))
 		for col, value := range row {
@@ -179,7 +180,7 @@ func (m *model) delta(seq uint64) protocol.Delta {
 	}
 	return protocol.Delta{
 		T: "delta", Seq: seq, Added: emptyRows(0), Removed: []uint32{}, Changed: changed,
-		Dict: protocol.Dictionary{Labels: []string{}, Trackers: []string{}, Directories: []string{}, Messages: []string{}},
+		Dict: protocol.Dictionary{Labels: []string{}, Trackers: []string{}, Directories: []string{}, Messages: []string{}, Tags: []string{}},
 	}
 }
 

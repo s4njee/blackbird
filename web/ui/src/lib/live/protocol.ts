@@ -34,7 +34,8 @@ export type ColumnName =
   | "finished"
   | "queue"
   | "priority"
-  | "failing";
+  | "failing"
+  | "tags";
 export type Cell = (boolean | number | string) | null;
 export type Level = "info" | "warn" | "error";
 export type SettingValue = boolean | number | string | null;
@@ -97,11 +98,18 @@ export type ActionRequest =
         | "set_label"
         | "set_priority"
         | "queue_move"
-        | "force_start";
+        | "force_start"
+        | "add_tags"
+        | "remove_tags"
+        | "set_tags";
       label?: string;
       priority?: number;
       queuePosition?: number;
       queueMove?: "top" | "up" | "down" | "bottom";
+      /**
+       * @maxItems 32
+       */
+      tags?: string[];
     }
   | {
       selector: Selector;
@@ -114,11 +122,18 @@ export type ActionRequest =
         | "set_label"
         | "set_priority"
         | "queue_move"
-        | "force_start";
+        | "force_start"
+        | "add_tags"
+        | "remove_tags"
+        | "set_tags";
       label?: string;
       priority?: number;
       queuePosition?: number;
       queueMove?: "top" | "up" | "down" | "bottom";
+      /**
+       * @maxItems 32
+       */
+      tags?: string[];
     };
 export type MoveRequest =
   | {
@@ -182,6 +197,7 @@ export interface Dictionary {
   trackers: string[];
   directories: string[];
   messages: string[];
+  tags: string[];
 }
 export interface GlobalData {
   down: number;
@@ -292,6 +308,7 @@ export interface DictionaryBase {
   trackers: number;
   directories: number;
   messages: number;
+  tags: number;
 }
 export interface Global {
   t: "global";
@@ -355,6 +372,7 @@ export interface Filter {
   label?: string;
   tracker?: string;
   failing?: boolean;
+  tag?: string;
 }
 export interface Selector {
   filter: Filter;
@@ -379,6 +397,10 @@ export interface AddOptions {
   sequential?: boolean;
   topOfQueue?: boolean;
   mergeTrackers?: boolean;
+  /**
+   * @maxItems 32
+   */
+  tags?: string[];
 }
 export interface AddResult {
   accepted: string[];
@@ -481,6 +503,9 @@ export interface Preferences {
   notifications?: boolean;
   labelPaths?: {
     [k: string]: string;
+  };
+  tagColors?: {
+    [k: string]: "accent" | "up" | "warn" | "apps" | "error" | "neutral";
   };
 }
 export interface OK {

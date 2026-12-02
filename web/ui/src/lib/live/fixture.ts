@@ -47,8 +47,8 @@ function columns(ids: number[], rand: ReturnType<typeof generator>): unknown[][]
   return columnNames.map((name) => rows.map((r) => r[name]));
 }
 
-const dict = () => ({ labels: [...labels], trackers: [...trackers], directories: ["/downloads/a", "/downloads/b"], messages: [""] });
-const base = { labels: labels.length, trackers: trackers.length, directories: 2, messages: 1 };
+const dict = () => ({ labels: [...labels], trackers: [...trackers], directories: ["/downloads/a", "/downloads/b"], messages: [""], tags: [] });
+const base = { labels: labels.length, trackers: trackers.length, directories: 2, messages: 1, tags: 0 };
 
 export function randomStore(n: number, seed = 1, store = new LiveStore()): LiveStore {
   store.hello({ t: "hello", columns: [...columnNames] } as unknown as Hello);
@@ -74,7 +74,7 @@ export function randomDelta(store: LiveStore, seq: number, nextId: number, rand:
   const delta = {
     t: "delta", seq, added: { ids: added, cols: columns(added, rand) }, removed,
     changed: changed.filter((c) => !removed.includes(c[0] as number)),
-    dict: { labels: [], trackers: [], directories: [], messages: [] }, dictBase: base,
+    dict: { labels: [], trackers: [], directories: [], messages: [], tags: [] }, dictBase: base,
   } as unknown as Delta;
   return { delta, nextId: nextId + 2 };
 }

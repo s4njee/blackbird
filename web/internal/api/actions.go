@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -58,6 +59,16 @@ func engineAction(request protocol.ActionRequest) (engine.Command, error) {
 			return command, errors.New("set_label needs label")
 		}
 		command.Action, command.Label = engine.SetLabel, *request.Label
+	case "add_tags", "remove_tags", "set_tags":
+		command.Action = map[string]engine.Action{"add_tags": engine.AddTags, "remove_tags": engine.RemoveTags, "set_tags": engine.SetTags}[request.Action]
+		if request.Tags == nil {
+			return command, fmt.Errorf("%s needs tags", request.Action)
+		}
+		tags, err := engine.NormalizeTags(request.Tags)
+		if err != nil {
+			return command, err
+		}
+		command.Tags = tags
 	case "set_priority":
 		if request.Priority == nil || *request.Priority > 3 {
 			return command, errors.New("set_priority needs priority 0–3 (off, low, normal, high)")

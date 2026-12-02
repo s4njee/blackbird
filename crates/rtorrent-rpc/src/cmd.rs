@@ -121,6 +121,8 @@ fields!(
         /// `enabled:seeders:leechers:failures|` per tracker: the last scrape plus failed
         /// announces since the last success (spike F10).
         TrackerScrape = "cat=\"$t.multicall=,t.is_enabled=,cat=:,t.scrape_complete=,cat=:,t.scrape_incomplete=,cat=:,t.failed_counter=,cat=|\"": Str,
+        /// Tags, a sorted comma-separated list (docs/spec/tags.md, plan E29.2).
+        Tags = "d.custom=rstorrent.tags": Str,
     }
 );
 

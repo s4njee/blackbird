@@ -1353,13 +1353,15 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Sidebar order follows the Blackbird screenshot: All, Downloading, Seeding, Completed, Active, Inactive, Stopped, Queued, Stalled, Checking, Error. Completed means all data present whatever the status; Active and Inactive are by rate. The five base groups stay one-per-torrent (the status bar counts them); the new ones are counted in the same pass. The table only watches rate columns while Active or Inactive is chosen, so other views pay nothing for rate updates; the sidebar recounts on deltas that change rates. Measured p95 per update with Active chosen: 6.3 ms apply + 1.0 ms counts at 10k with 2,500 rate changes, 7.8 + 1.1 ms at 50k with 5,000 (`pnpm bench views`). Full e2e: 50 passed.*
 
-**E29.2 — Tags: spec and server** (backlog B1.2) — in progress (story/E29.2-tags)
+**E29.2 — Tags: spec and server** (backlog B1.2)
 `Depends:` E28.1 · `Area:` `docs/spec/tags.md`, `web/internal/engine`, `web/internal/hub`, `web/internal/api`, `web/protocol`
-- [ ] `docs/spec/tags.md`: tags live in `d.custom=rstorrent.tags` as a sorted, comma-separated list; a tag is 1–64 characters without commas or control characters; at most 32 per torrent; the label stays the single category
-- [ ] A `tags` live column (dictionary-encoded like labels), `Filter.tag` (exact) and a `tag:` search prefix on both sides
-- [ ] Actions `add_tags`, `remove_tags` and `set_tags` for hashes or selectors; `AddOptions.tags`
-- [ ] Tag colours stored in preferences like label colours
+- [x] `docs/spec/tags.md`: tags live in `d.custom=rstorrent.tags` as a sorted, comma-separated list; a tag is 1–64 characters without commas or control characters; at most 32 per torrent; the label stays the single category
+- [x] A `tags` live column (dictionary-encoded like labels), `Filter.tag` (exact) and a `tag:` search prefix on both sides
+- [x] Actions `add_tags`, `remove_tags` and `set_tags` for hashes or selectors; `AddOptions.tags`
+- [x] Tag colours stored in preferences like label colours
 - Verify: Go unit and mock-integration tests; schema and DTO tests
+
+*`docs/spec/tags.md` covers storage, rules, lenient reading and the three operations. `d.custom=rstorrent.tags` joins the shared download field catalogue (Rust and Go enums, `docs/field-mapping.md`), with the multicall recordings re-recorded from a fresh 0.15.7 daemon. The engine reads tags in the static tier, canonicalises them, and applies `add-tags`/`remove-tags`/`set-tags` against the current list. The hub sends a `tags` column indexing a new `tags` dictionary of whole tag lists; the browser store decodes it and caches each list's split (the console UI is E29.3). Checking quoted commas on real rtorrent showed the mock split `"Fresh,new"`; its command parser now honours quotes like rtorrent. Integration tests run every action, selector, the `tag:` prefix, tags on add and tag colours against the mock.*
 
 **E29.3 — Tags in the console** (backlog B1.2)
 `Depends:` E29.2 · `Area:` `web/ui/src/features/sidebar/`, `features/actions/`, `features/add/`, `features/torrents/`

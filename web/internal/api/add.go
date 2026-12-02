@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"path/filepath"
+	"rstorrent/web/internal/engine"
 	"strconv"
 	"strings"
 	"sync"
@@ -52,6 +53,14 @@ func (s *Server) add(w http.ResponseWriter, r *http.Request) {
 	if strings.ContainsAny(options.Label, "\x00\n\r") {
 		httpx.Error(w, http.StatusBadRequest, "the label has control characters")
 		return
+	}
+	if options.Tags != nil {
+		tags, err := engine.NormalizeTags(options.Tags)
+		if err != nil {
+			httpx.Error(w, http.StatusBadRequest, "%v", err)
+			return
+		}
+		options.Tags = tags
 	}
 	client, err := s.daemon.Client(r.Context())
 	if err != nil {
@@ -297,6 +306,9 @@ func (s *Server) loadCall(item *addItem, options protocol.AddOptions) rpc.Call {
 	}
 	if options.Label != "" {
 		load = append(load, rpc.LoadLabel(options.Label))
+	}
+	if len(options.Tags) > 0 {
+		load = append(load, rpc.LoadCustom(engine.TagsKey, engine.JoinTags(options.Tags)))
 	}
 	if options.TopOfQueue != nil && *options.TopOfQueue {
 		// Position 0 sorts first; the queue renumbers positions afterwards.

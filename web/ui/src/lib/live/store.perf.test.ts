@@ -38,8 +38,8 @@ function snapshotJSON(n: number): string {
 function deltaFor(n: number, changes: number, seq: number): Delta {
   const changed = Array.from({ length: changes }, (_, i) => [(i * 7) % n, 7, i * 3, 8, i, 9, i % 2 ? null : i]) as Delta["changed"];
   return { t: "delta", seq, added: { ids: [], cols: columns.map(() => []) }, removed: [], changed,
-    dict: { labels: [], trackers: [], directories: [], messages: [] },
-    dictBase: { labels: 6, trackers: 5, directories: 3, messages: 1 } };
+    dict: { labels: [], trackers: [], directories: [], messages: [], tags: [] },
+    dictBase: { labels: 6, trackers: 5, directories: 3, messages: 1, tags: 0 } };
 }
 
 // Medians on the development machine; run with `pnpm bench`.

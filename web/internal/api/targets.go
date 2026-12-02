@@ -105,6 +105,10 @@ func compileFilter(filter protocol.Filter) (func(engine.Torrent) bool, error) {
 	if filter.Failing {
 		tests = append(tests, func(t engine.Torrent) bool { return t.TrackersFailing })
 	}
+	if filter.Tag != nil {
+		tag := *filter.Tag
+		tests = append(tests, func(t engine.Torrent) bool { return slices.Contains(engine.ParseTags(t.Tags), tag) })
+	}
 	if filter.Tracker != nil {
 		tracker := *filter.Tracker
 		tests = append(tests, func(t engine.Torrent) bool { return t.TrackerHost == tracker })
@@ -118,6 +122,10 @@ func compileFilter(filter protocol.Filter) (func(engine.Torrent) bool, error) {
 		switch prefix {
 		case "label":
 			tests = append(tests, func(t engine.Torrent) bool { return strings.Contains(strings.ToLower(t.Label), value) })
+		case "tag":
+			tests = append(tests, func(t engine.Torrent) bool {
+				return slices.ContainsFunc(engine.ParseTags(t.Tags), func(tag string) bool { return strings.Contains(strings.ToLower(tag), value) })
+			})
 		case "tracker":
 			tests = append(tests, func(t engine.Torrent) bool { return strings.Contains(strings.ToLower(t.TrackerHost), value) })
 		case "path":

@@ -41,14 +41,15 @@ export const columnNames = [
   "queue",
   "priority",
   "failing",
+  "tags",
 ] as const;
 export type ColumnName = (typeof columnNames)[number];
 
 /** Bit per column, for change masks. */
 export const bit = Object.fromEntries(columnNames.map((name, i) => [name, 1 << i])) as Record<ColumnName, number>;
 
-type Kind = "labels" | "trackers" | "directories" | "messages";
-const kinds: Kind[] = ["labels", "trackers", "directories", "messages"];
+type Kind = "labels" | "trackers" | "directories" | "messages" | "tags";
+const kinds: Kind[] = ["labels", "trackers", "directories", "messages", "tags"];
 const dictionaryColumn: Partial<Record<ColumnName, Kind>> = {
   label: "labels",
   tracker: "trackers",
@@ -98,8 +99,12 @@ export class LiveStore {
   priority = new Uint8Array(0);
   /** 1 when every enabled tracker is failing. */
   failing = new Uint8Array(0);
+  /** Index into dict.tags: the torrent's whole tag list (docs/spec/tags.md). */
+  tags = new Uint32Array(0);
 
-  dict: Record<Kind, string[]> = { labels: [], trackers: [], directories: [], messages: [] };
+  dict: Record<Kind, string[]> = { labels: [], trackers: [], directories: [], messages: [], tags: [] };
+  /** dict.tags entries split into lists, filled as they are first read. */
+  private tagLists: string[][] = [];
   /** Server id of each slot; -1 when free. */
   slotId = new Int32Array(0);
   private idSlot = new Map<number, number>();
@@ -139,6 +144,17 @@ export class LiveStore {
     return this.idSlot.get(id);
   }
 
+  /** The torrent's tags, sorted; the array is shared, don't change it. */
+  tagsOf(slot: number): readonly string[] {
+    const index = this.tags[slot];
+    let list = this.tagLists[index];
+    if (!list) {
+      const text = this.dict.tags[index] ?? "";
+      list = text ? text.split(",") : [];
+      this.tagLists[index] = list;
+    }
+    return list;
+  }
   labelOf(slot: number) {
     return this.dict.labels[this.label[slot]] ?? "";
   }
@@ -192,6 +208,7 @@ export class LiveStore {
     this.seeds = u32(this.seeds);
     this.peers = u32(this.peers);
     this.label = u32(this.label);
+    this.tags = u32(this.tags);
     this.tracker = u32(this.tracker);
     this.directory = u32(this.directory);
     this.message = u32(this.message);
@@ -287,6 +304,9 @@ export class LiveStore {
       case "failing":
         this.failing[slot] = value ? 1 : 0;
         break;
+      case "tags":
+        this.tags[slot] = value as number;
+        break;
     }
   }
 
@@ -342,7 +362,8 @@ export class LiveStore {
       this.hash[slot] = this.name[slot] = this.nameLower[slot] = "";
       this.free.push(slot);
     }
-    for (const kind of kinds) this.dict[kind] = [...frame.dict[kind]];
+    for (const kind of kinds) this.dict[kind] = [...(frame.dict[kind] ?? [])];
+    this.tagLists = [];
     this.insert(frame.ids, frame.cols as unknown[][]);
     this.ready = true;
     this.setRowsVersion((v) => v + 1);
@@ -352,9 +373,10 @@ export class LiveStore {
   private appendDictionary(dict: Dictionary, base: DictionaryBase) {
     for (const kind of kinds) {
       const list = this.dict[kind];
-      const from = base[kind];
+      // A server from before a kind existed sends neither its entries nor its base.
+      const from = base[kind] ?? list.length;
       if (from > list.length) throw new StreamGap(`dictionary ${kind} starts at ${from}, have ${list.length}`);
-      const additions = dict[kind];
+      const additions = dict[kind] ?? [];
       for (let i = list.length - from; i < additions.length; i++) list.push(additions[i]);
     }
   }

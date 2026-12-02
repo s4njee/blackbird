@@ -73,7 +73,7 @@ function loaded(n: number) {
   store.hello(hello);
   const ids = Array.from({ length: n }, (_, i) => i);
   store.snapshot({ t: "snapshot", epoch: "e", seq: 0, ids, cols: rowCols(ids, 0),
-    dict: { labels: ["", "iso", "archive"], trackers: ["a.example", "b.example"], directories: ["/d"], messages: [""] } } as unknown as Snapshot);
+    dict: { labels: ["", "iso", "archive"], trackers: ["a.example", "b.example"], directories: ["/d"], messages: [""], tags: [] } } as unknown as Snapshot);
   return store;
 }
 
@@ -100,7 +100,7 @@ describe("view", () => {
       const added = [next++, next++];
       const removed = [Math.floor(random() * next), Math.floor(random() * next)];
       store.delta({ t: "delta", seq: step + 1, added: { ids: added, cols: rowCols(added, step) }, removed, changed,
-        dict: { labels: [], trackers: [], directories: [], messages: [] }, dictBase: { labels: 3, trackers: 2, directories: 1, messages: 1 } } as Delta);
+        dict: { labels: [], trackers: [], directories: [], messages: [], tags: [] }, dictBase: { labels: 3, trackers: 2, directories: 1, messages: 1, tags: 0 } } as Delta);
       expect([...view.order.subarray(0, view.length)]).toEqual(fullOrder(view));
       if (step === 30) view.setSort({ column: "status", descending: false });
     }
@@ -111,7 +111,7 @@ describe("view", () => {
     const view = new TorrentView(store);
     const before = view.version();
     store.delta({ t: "delta", seq: 1, added: { ids: [], cols: columnNames.map(() => []) }, removed: [], changed: [[3, 7, 999]],
-      dict: { labels: [], trackers: [], directories: [], messages: [] }, dictBase: { labels: 3, trackers: 2, directories: 1, messages: 1 } } as Delta);
+      dict: { labels: [], trackers: [], directories: [], messages: [], tags: [] }, dictBase: { labels: 3, trackers: 2, directories: 1, messages: 1, tags: 0 } } as Delta);
     expect(view.version()).toBe(before);
     view.setFilter({ label: "iso", search: "torrent" });
     expect([...view.order.subarray(0, view.length)].every((s) => store.labelOf(s) === "iso")).toBe(true);

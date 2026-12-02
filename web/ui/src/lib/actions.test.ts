@@ -22,7 +22,7 @@ function pausedSlot() {
   throw new Error("no paused row");
 }
 
-const empty = { labels: [], trackers: [], directories: [], messages: [] };
+const empty = { labels: [], trackers: [], directories: [], messages: [], tags: [] };
 
 afterEach(() => vi.useRealTimers());
 
@@ -68,7 +68,7 @@ describe("optimistic actions (E19.1, WNFR-10)", () => {
     const status = columnNames.indexOf("status");
     store.delta({ t: "delta", seq: store.seq + 1, added: { ids: [], cols: columnNames.map(() => []) }, removed: [],
       changed: [[store.slotId[confirmed], status, "Downloading"]], dict: empty,
-      dictBase: { labels: store.dict.labels.length, trackers: store.dict.trackers.length, directories: store.dict.directories.length, messages: store.dict.messages.length } } as Delta);
+      dictBase: { labels: store.dict.labels.length, trackers: store.dict.trackers.length, directories: store.dict.directories.length, messages: store.dict.messages.length, tags: store.dict.tags.length } } as Delta);
     vi.advanceTimersByTime(confirmWithin + 1);
     expect(store.statusOf(confirmed)).toBe("Downloading");
     expect(store.statusOf(silent)).toBe("Paused");

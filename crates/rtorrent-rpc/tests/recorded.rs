@@ -37,6 +37,7 @@ rtorrent_rpc::rows! {
         add_time: String = AddTime, queue_position: String = QueuePosition, queued: String = Queued,
         paused_by_rstorrent: String = PausedByRstorrent, forced: String = Forced, tracker_urls: String = TrackerUrls,
         tracker_scrape: String = TrackerScrape,
+        tags: String = Tags,
     }
 }
 

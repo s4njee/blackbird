@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"rstorrent/web/internal/engine"
 	"slices"
 	"sync"
 
@@ -79,6 +80,13 @@ func validPrefs(p protocol.Preferences) error {
 		for label, color := range *p.LabelColors {
 			if len(label) == 0 || len(label) > 200 || !slices.Contains([]string{"accent", "up", "warn", "apps", "error", "neutral"}, color) {
 				return errors.New("invalid label color")
+			}
+		}
+	}
+	if p.TagColors != nil {
+		for tag, color := range *p.TagColors {
+			if engine.ValidTag(tag) != nil || !slices.Contains([]string{"accent", "up", "warn", "apps", "error", "neutral"}, color) {
+				return errors.New("invalid tag color")
 			}
 		}
 	}
@@ -203,6 +211,9 @@ func mergePrefs(into *protocol.Preferences, from protocol.Preferences) {
 	}
 	if from.LabelPaths != nil {
 		into.LabelPaths = from.LabelPaths
+	}
+	if from.TagColors != nil {
+		into.TagColors = from.TagColors
 	}
 	if from.SidebarWidth != nil {
 		into.SidebarWidth = from.SidebarWidth

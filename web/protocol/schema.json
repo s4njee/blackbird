@@ -103,7 +103,8 @@
         "finished",
         "queue",
         "priority",
-        "failing"
+        "failing",
+        "tags"
       ]
     },
     "Cell": {
@@ -174,13 +175,20 @@
           "items": {
             "type": "string"
           }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
         "labels",
         "trackers",
         "directories",
-        "messages"
+        "messages",
+        "tags"
       ]
     },
     "GlobalData": {
@@ -968,6 +976,9 @@
         },
         "failing": {
           "type": "boolean"
+        },
+        "tag": {
+          "type": "string"
         }
       },
       "required": []
@@ -1066,6 +1077,15 @@
         },
         "mergeTrackers": {
           "type": "boolean"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "maxItems": 32
         }
       },
       "required": []
@@ -1509,6 +1529,19 @@
             "type": "string"
           },
           "maxProperties": 200
+        },
+        "tagColors": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "accent",
+              "up",
+              "warn",
+              "apps",
+              "error",
+              "neutral"
+            ]
+          }
         }
       },
       "required": []
@@ -1725,7 +1758,10 @@
                 "set_label",
                 "set_priority",
                 "queue_move",
-                "force_start"
+                "force_start",
+                "add_tags",
+                "remove_tags",
+                "set_tags"
               ]
             },
             "label": {
@@ -1749,6 +1785,15 @@
                 "down",
                 "bottom"
               ]
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "maxItems": 32
             }
           },
           "required": [
@@ -1774,7 +1819,10 @@
                 "set_label",
                 "set_priority",
                 "queue_move",
-                "force_start"
+                "force_start",
+                "add_tags",
+                "remove_tags",
+                "set_tags"
               ]
             },
             "label": {
@@ -1798,6 +1846,15 @@
                 "down",
                 "bottom"
               ]
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "maxItems": 32
             }
           },
           "required": [
@@ -2124,13 +2181,18 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "tags": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [
         "labels",
         "trackers",
         "directories",
-        "messages"
+        "messages",
+        "tags"
       ]
     },
     "SettingFailure": {

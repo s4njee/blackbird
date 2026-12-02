@@ -14,8 +14,8 @@ function loaded() {
   return store;
 }
 
-const empty = { labels: [], trackers: [], directories: [], messages: [] };
-const zero = { labels: 0, trackers: 0, directories: 0, messages: 0 };
+const empty = { labels: [], trackers: [], directories: [], messages: [], tags: [] };
+const zero = { labels: 0, trackers: 0, directories: 0, messages: 0, tags: 0 };
 const noRows = { ids: [], cols: hello.columns.map(() => []) };
 
 describe("LiveStore", () => {
@@ -94,5 +94,32 @@ describe("LiveStore", () => {
     store.delta({ ...deltas[0], seq: 99999 }); // no gap error while waiting
     store.snapshot(snapshot);
     expect(store.ready).toBe(true);
+  });
+});
+
+describe("tags (E29.2)", () => {
+  test("tag lists decode from the dictionary and follow deltas", async () => {
+    const { LiveStore, columnNames } = await import("./store");
+    const store = new LiveStore();
+    store.hello({ t: "hello", columns: [...columnNames] } as never);
+    const col = (name: string) => columnNames.indexOf(name as (typeof columnNames)[number]);
+    const cols = columnNames.map(() => [] as unknown[]);
+    for (const [i, tags] of [0, 1].entries()) {
+      for (const name of columnNames) {
+        const values: Record<string, unknown> = { hash: `${i}`.padStart(40, "0"), name: `t${i}`, status: "Paused", tags, eta: null, queue: null };
+        cols[col(name)].push(values[name] ?? 0);
+      }
+    }
+    store.snapshot({ t: "snapshot", epoch: "e", seq: 0, ids: [0, 1], cols,
+      dict: { labels: [""], trackers: [""], directories: [""], messages: [""], tags: ["", "iso,linux"] } } as never);
+    expect(store.tagsOf(store.slotOf("0".padStart(40, "0"))!)).toEqual([]);
+    const tagged = store.slotOf("1".padStart(40, "0"))!;
+    expect(store.tagsOf(tagged)).toEqual(["iso", "linux"]);
+    expect(store.tagsOf(tagged)).toBe(store.tagsOf(tagged)); // cached
+
+    store.delta({ t: "delta", seq: 1, added: { ids: [], cols: columnNames.map(() => []) }, removed: [], changed: [[0, col("tags"), 2]],
+      dict: { labels: [], trackers: [], directories: [], messages: [], tags: ["seedbox"] },
+      dictBase: { labels: 1, trackers: 1, directories: 1, messages: 1, tags: 2 } } as never);
+    expect(store.tagsOf(store.slotOf("0".padStart(40, "0"))!)).toEqual(["seedbox"]);
   });
 });

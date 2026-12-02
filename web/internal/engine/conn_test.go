@@ -207,7 +207,7 @@ func (d *reconnectDaemon) result(call reconnectCall) map[string]any {
 				case len(slimFields) + 2:
 					rows = append(rows, []any{hash, 0, 0, 0, 0, 0, 0, 0, 0, "", 0, 0, 0, "", "", ""})
 				case len(staticFields) + 2:
-					rows = append(rows, []any{hash, hash + " " + d.version, 100, 20, 5, "", "/tmp", 1, 1, "", 0, 1, 0, 0, 0, 2, "", "", ""})
+					rows = append(rows, []any{hash, hash + " " + d.version, 100, 20, 5, "", "/tmp", 1, 1, "", 0, 1, 0, 0, 0, 2, "", "", "", ""})
 				default:
 					rows = append(rows, []any{hash, ""})
 				}

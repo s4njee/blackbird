@@ -30,7 +30,7 @@ func TestDTOsMatchSchema(t *testing.T) {
 	hash := "0000000000000000000000000000000000000001"
 	user := User{Name: "demo", Role: "admin"}
 	emptyRows := Rows{IDs: []uint32{}, Cols: [][]any{{}, {}}}
-	emptyDict := Dictionary{Labels: []string{}, Trackers: []string{}, Directories: []string{}, Messages: []string{}}
+	emptyDict := Dictionary{Labels: []string{}, Trackers: []string{}, Directories: []string{}, Messages: []string{}, Tags: []string{}}
 	hashes := Targets{Hashes: []string{hash}}
 	selector := Targets{Selector: &Selector{Filter: Filter{Status: "stopped"}, Except: []string{hash}}}
 	label, high, zero, one, top := "iso", uint8(3), uint32(0), uint32(1), "top"

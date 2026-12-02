@@ -12,6 +12,7 @@ const (
 	trackers
 	directories
 	messages
+	tagLists
 	kinds
 )
 
@@ -47,6 +48,7 @@ func (d *dictionary) all() protocol.Dictionary {
 	return protocol.Dictionary{
 		Labels: clone(d.values[labels]), Trackers: clone(d.values[trackers]),
 		Directories: clone(d.values[directories]), Messages: clone(d.values[messages]),
+		Tags: clone(d.values[tagLists]),
 	}
 }
 
@@ -59,9 +61,11 @@ func (d *dictionary) commit() (protocol.DictionaryBase, protocol.Dictionary) {
 	return protocol.DictionaryBase{
 		Labels: uint64(from[labels]), Trackers: uint64(from[trackers]),
 		Directories: uint64(from[directories]), Messages: uint64(from[messages]),
+		Tags: uint64(from[tagLists]),
 	}, protocol.Dictionary{
 		Labels: clone(d.values[labels][from[labels]:]), Trackers: clone(d.values[trackers][from[trackers]:]),
 		Directories: clone(d.values[directories][from[directories]:]), Messages: clone(d.values[messages][from[messages]:]),
+		Tags: clone(d.values[tagLists][from[tagLists]:]),
 	}
 }
 
@@ -90,6 +94,7 @@ const (
 	colQueue
 	colPriority
 	colFailing
+	colTags
 	columnCount
 )
 
@@ -115,6 +120,7 @@ var maskColumns = []struct {
 	{engine.Tracker, []int{colTracker}},
 	{engine.Directory, []int{colDirectory}},
 	{engine.Message, []int{colMessage}},
+	{engine.TagsChanged, []int{colTags}},
 }
 
 func columnsFor(mask engine.Mask) []int {
@@ -191,6 +197,8 @@ func value(t engine.Torrent, column int, d *dictionary) any {
 		return t.Priority
 	case colFailing:
 		return t.TrackersFailing
+	case colTags:
+		return d.id(tagLists, t.Tags)
 	}
 	return nil
 }
@@ -209,6 +217,7 @@ type columns struct {
 	queue                         []*uint32
 	priority                      []uint8
 	failing                       []bool
+	tags                          []int
 }
 
 func newColumns(n int) *columns {
@@ -219,6 +228,7 @@ func newColumns(n int) *columns {
 		peers: make([]uint32, 0, n), eta: make([]*uint32, 0, n), ratio: make([]float64, 0, n),
 		label: make([]int, 0, n), tracker: make([]int, 0, n), dir: make([]int, 0, n), messages: make([]int, 0, n),
 		uploaded: make([]uint64, 0, n), finished: make([]uint64, 0, n), queue: make([]*uint32, 0, n), priority: make([]uint8, 0, n), failing: make([]bool, 0, n),
+		tags: make([]int, 0, n),
 	}
 }
 
@@ -244,6 +254,7 @@ func (c *columns) add(t engine.Torrent, d *dictionary) {
 	c.queue = append(c.queue, queue(t))
 	c.priority = append(c.priority, t.Priority)
 	c.failing = append(c.failing, t.TrackersFailing)
+	c.tags = append(c.tags, d.id(tagLists, t.Tags))
 }
 
 // list returns the columns in protocol.Columns order.
@@ -251,7 +262,7 @@ func (c *columns) list() []any {
 	return []any{
 		c.hash, c.name, c.size, c.completed, c.status, c.seeds, c.peers, c.down,
 		c.up, c.eta, c.ratio, c.label, c.added, c.tracker, c.dir, c.messages,
-		c.uploaded, c.finished, c.queue, priorityList(c.priority), c.failing,
+		c.uploaded, c.finished, c.queue, priorityList(c.priority), c.failing, c.tags,
 	}
 }
 

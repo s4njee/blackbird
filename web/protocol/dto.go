@@ -7,7 +7,7 @@ const Version = 0
 var Columns = []string{
 	"hash", "name", "size", "completed", "status", "seeds", "peers",
 	"down", "up", "eta", "ratio", "label", "added", "tracker", "directory", "message",
-	"uploaded", "finished", "queue", "priority", "failing",
+	"uploaded", "finished", "queue", "priority", "failing", "tags",
 }
 
 const (
@@ -50,6 +50,8 @@ type Dictionary struct {
 	Trackers    []string `json:"trackers"`
 	Directories []string `json:"directories"`
 	Messages    []string `json:"messages"`
+	// Tags holds whole tag lists ("iso,linux"), one entry per distinct list.
+	Tags []string `json:"tags"`
 }
 
 type Snapshot struct {
@@ -67,6 +69,7 @@ type DictionaryBase struct {
 	Trackers    uint64 `json:"trackers"`
 	Directories uint64 `json:"directories"`
 	Messages    uint64 `json:"messages"`
+	Tags        uint64 `json:"tags"`
 }
 
 type Delta struct {
@@ -161,6 +164,8 @@ type Filter struct {
 	Tracker *string `json:"tracker,omitempty"`
 	// Failing keeps torrents whose every tracker is failing.
 	Failing bool `json:"failing,omitempty"`
+	// Tag keeps torrents that have this tag.
+	Tag *string `json:"tag,omitempty"`
 }
 
 type Selector struct {
@@ -180,6 +185,8 @@ type ActionRequest struct {
 	Priority      *uint8  `json:"priority,omitempty"`
 	QueuePosition *uint32 `json:"queuePosition,omitempty"` // 1-based
 	QueueMove     *string `json:"queueMove,omitempty"`     // top, up, down or bottom
+	// Tags for add_tags, remove_tags and set_tags (docs/spec/tags.md).
+	Tags []string `json:"tags,omitempty"`
 }
 
 type MoveRequest struct {
@@ -213,6 +220,8 @@ type AddOptions struct {
 	TopOfQueue    *bool  `json:"topOfQueue,omitempty"`
 	// MergeTrackers adds a duplicate's new trackers to the existing torrent.
 	MergeTrackers *bool `json:"mergeTrackers,omitempty"`
+	// Tags for the new torrents (docs/spec/tags.md).
+	Tags []string `json:"tags,omitempty"`
 }
 
 type AddLinks struct {
@@ -432,6 +441,7 @@ type Preferences struct {
 	// LabelPaths is each label's default save path.
 	LabelPaths    *map[string]string `json:"labelPaths,omitempty"`
 	LabelColors   *map[string]string `json:"labelColors,omitempty"`
+	TagColors     *map[string]string `json:"tagColors,omitempty"`
 	Notifications *bool              `json:"notifications,omitempty"`
 }
 

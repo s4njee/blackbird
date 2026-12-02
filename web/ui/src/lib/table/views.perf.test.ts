@@ -25,8 +25,8 @@ function update(n: number, changes: number) {
       changed.push([id, down, rand.next() < 0.3 ? 0 : rand.int(5e6), up, rand.next() < 0.5 ? 0 : rand.int(1e6)]);
     }
     const delta = { t: "delta", seq, added: { ids: [], cols: columnNames.map(() => []) }, removed: [], changed,
-      dict: { labels: [], trackers: [], directories: [], messages: [] },
-      dictBase: { labels: store.dict.labels.length, trackers: store.dict.trackers.length, directories: store.dict.directories.length, messages: store.dict.messages.length } } as Delta;
+      dict: { labels: [], trackers: [], directories: [], messages: [], tags: [] },
+      dictBase: { labels: store.dict.labels.length, trackers: store.dict.trackers.length, directories: store.dict.directories.length, messages: store.dict.messages.length, tags: store.dict.tags.length } } as Delta;
     let start = performance.now();
     store.delta(delta); // the view merges inside the store's event
     viewTimes.push(performance.now() - start);
