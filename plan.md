@@ -1787,12 +1787,12 @@ Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who
 
 #### Epic E39: Upkeep
 
-**E39.1 — Troubleshooting and FAQ**
+**E39.1 — Troubleshooting and FAQ** — in progress (story/E39-upkeep, with E39.2)
 `Depends:` E38.2 · `Area:` `docs-site/`
 - [ ] From the README's troubleshooting list, the Why? tab's answers, the port check and common rtorrent problems, each with what to check
 - Verify: site build
 
-**E39.2 — Keeping the docs current**
+**E39.2 — Keeping the docs current** — in progress (story/E39-upkeep)
 `Depends:` E37.1 · `Area:` `plan.md`, `docs-site/`
 - [ ] §8's Definition of Done asks for user docs on behaviour changes; a changelog page per release
 - Verify: review
