@@ -16,7 +16,7 @@ test("settings validate edits, warn before leaving, and save changed keys", asyn
   await expect(revert).toBeEnabled();
 
   page.once("dialog", (dialog) => void dialog.dismiss());
-  await page.getByRole("link", { name: "rTorrent" }).click();
+  await page.getByRole("link", { name: "Blackbird" }).click();
   await expect(page).toHaveURL(/\/settings\/connection$/);
   await revert.click();
   await expect(listening).toHaveValue(original);

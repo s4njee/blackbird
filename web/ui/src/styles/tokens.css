@@ -31,6 +31,8 @@
   --text-fainter: #8b9095;
   --text-ghost: #8b9094;
   --text-on-accent: #0b0c0d;
+  --text-on-accent-dark: #0b0c0d;
+  --text-on-accent-light: #f4f2ff;
   --text-name: #e0e3e6;
   --text-name-header: #c3c8ce;
   --text-name-error: #e9907d;
@@ -41,6 +43,10 @@
   --accent-alternate-red: #e5484d;
   --accent-alternate-blue: #2f9dff;
   --accent-alternate-green: #3fb950;
+  --accent-alternate-indigo: #35418f;
+  --accent-alternate-amber: #f59e0b;
+  --accent-text-indigo: #9097c1;
+  --accent-text-amber: #f8c777;
   --rate-up: #22d3ee;
   --rate-up-text: #8ae4ef;
   --progress-active: #2f9dff;
@@ -66,6 +72,9 @@
   --label-media-tint: rgba(224, 112, 90, 0.12);
   --bg-desktop-selection: color-mix(in srgb, var(--accent) 13%, var(--bg-app));
   --bg-canvas-overlay: rgba(11, 12, 13, 0.65);
+  --indigo-selection: color-mix(in srgb, var(--accent-alternate-indigo) 22%, var(--bg-app));
+  --indigo-sidebar-active: color-mix(in srgb, var(--accent-alternate-indigo) 30%, var(--bg-panel));
+  --indigo-chip: color-mix(in srgb, var(--accent-alternate-indigo) 28%, var(--bg-panel));
   --space-1: 1px;
   --space-2: 2px;
   --space-3: 3px;

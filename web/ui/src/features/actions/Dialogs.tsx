@@ -11,6 +11,7 @@ import { inside } from "../../lib/disk";
 import { parentOf, summary } from "../../lib/selected";
 import { bytes, count } from "../../lib/table/format";
 import { AddModal } from "../add/AddModal";
+import { ShortcutHelp } from "../layout/ShortcutHelp";
 import { knownLabels } from "../torrents/ContextMenu";
 import { PathField, pathProblem } from "./PathField";
 import "./actions.css";
@@ -26,6 +27,9 @@ export function Dialogs() {
       </Match>
       <Match when={dialog()?.kind === "remove" && (dialog() as Extract<Dialog, { kind: "remove" }>)}>
         {(d) => <RemoveDialog withData={d().withData} />}
+      </Match>
+      <Match when={dialog()?.kind === "shortcuts"}>
+        <ShortcutHelp onClose={closeDialog} />
       </Match>
       <Match when={dialog()?.kind === "move"}>
         <MoveDialog />

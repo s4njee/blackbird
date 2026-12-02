@@ -1,3 +1,4 @@
+import { Logo } from "../../components/Logo";
 import { createSignal } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { api, ApiError, rememberSession } from "../../lib/api";
@@ -45,8 +46,8 @@ export function Login() {
     <div class="login">
       <form class="login-card" onSubmit={submit} aria-labelledby="login-title" novalidate>
         <div class="login-brand">
-          <span class="logo-mark" aria-hidden="true" />
-          <span class="login-wordmark">rTorrent</span>
+          <Logo class="logo-mark" size={22} />
+          <span class="login-wordmark">Blackbird</span>
         </div>
         <h1 id="login-title" class="login-title">
           {setup() ? "Create the first account" : "Sign in"}

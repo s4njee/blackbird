@@ -1,3 +1,4 @@
+import { Logo } from "../../components/Logo";
 import { A } from "../../lib/links";
 import { createMemo, createSignal } from "solid-js";
 import { Button } from "../../components/Button";
@@ -5,7 +6,8 @@ import { Icon } from "../../components/Icon";
 import { Input } from "../../components/Field";
 import { Sparkline } from "../../components/Sparkline";
 import { live, view } from "../../lib/app";
-import { openAdd } from "../../lib/dialogs";
+import { openAdd, openDialog } from "../../lib/dialogs";
+import { Tooltip } from "../../components/Tooltip";
 import { rate } from "../../lib/table/format";
 import { RatesPopover } from "./RatesPopover";
 import "./topbar.css";
@@ -31,8 +33,8 @@ export function TopBar() {
   return (
     <header class="topbar">
       <A class="brand" href="/">
-        <span class="logo-mark" aria-hidden="true" />
-        <span class="wordmark">rTorrent</span>
+        <Logo class="logo-mark" size={22} />
+        <span class="wordmark">Blackbird</span>
       </A>
       <span class="topbar-divider" aria-hidden="true" />
       <div class="rates-anchor">
@@ -59,6 +61,11 @@ export function TopBar() {
         placeholder="Filter torrents…"
         value={view.filter().search ?? ""}
         ref={(el) => (filterInput = el)}
+        end={
+          <Tooltip text="Words match names; also label:, tracker:, path:, hash: and status:">
+            <span class="filter-help" tabindex={0} aria-label="Filter syntax: words match names; also label:, tracker:, path:, hash: and status:">?</span>
+          </Tooltip>
+        }
         onInput={search}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -71,7 +78,10 @@ export function TopBar() {
       <Button variant="primary" icon="plus" tip="Add magnet links or .torrent files" shortcut="Ctrl+U" onClick={() => openAdd({ mode: "magnet" })}>
         Add torrent
       </Button>
-      <A class="button button-icon" href="/settings/general" aria-label="Settings">
+      <Button variant="icon" class="topbar-icon" label="Keyboard shortcuts" tip="Keyboard shortcuts" shortcut="?" onClick={() => openDialog({ kind: "shortcuts" })}>
+        <span class="topbar-glyph" aria-hidden="true">?</span>
+      </Button>
+      <A class="button button-icon topbar-icon" href="/settings/general" aria-label="Settings">
         <Icon name="settings" size={14} />
       </A>
     </header>

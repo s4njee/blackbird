@@ -28,7 +28,7 @@ test("shortcuts, and none while typing", async ({ page }) => {
   const name = (await rows(page).first().locator(".cell-name").textContent())!;
   await page.locator(".table-body").focus();
   await page.keyboard.press(" ");
-  await page.getByRole("button", { name: /^All/ }).click();
+  await page.getByRole("list", { name: "Status" }).getByRole("button", { name: /^All [\d,]+$/ }).click();
   await page.getByPlaceholder("Filter torrents…").fill(name);
   await expect(rows(page).filter({ hasText: name }).first().locator(".cell-status")).toHaveText("Stopped");
   await page.getByPlaceholder("Filter torrents…").fill("");

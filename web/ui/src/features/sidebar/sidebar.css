@@ -40,7 +40,7 @@
 }
 .sidebar-item-active,
 .sidebar-item-active:hover {
-  background: var(--accent-tint);
+  background: var(--accent-tint-hover);
   border-left-color: var(--accent);
   color: var(--text-primary);
 }
@@ -97,7 +97,7 @@
 .sidebar-item-drop,
 .sidebar-item-drop:hover {
   background: var(--accent-tint-hover);
-  outline: var(--space-1) dashed var(--accent);
+  outline: var(--space-1) dashed var(--accent-text);
   outline-offset: calc(-1 * var(--space-1));
 }
 .label-swatch {
@@ -170,4 +170,15 @@
 }
 .disk-error {
   background: var(--status-error);
+}
+
+/* Blackbird: sections split by a rule inset from the edges. */
+.sidebar-divider {
+  height: var(--space-1);
+  margin: var(--space-10) var(--space-12) var(--space-12);
+  border: 0;
+  background: var(--border-default);
+}
+.sidebar-list + .sidebar-caption {
+  margin-top: var(--space-14);
 }

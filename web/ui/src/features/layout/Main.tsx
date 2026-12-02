@@ -3,7 +3,7 @@ import { createEffect, createSignal, onSettled } from "solid-js";
 import { Splitter } from "../../components/Splitter";
 import { actionsAvailable } from "../../lib/actions";
 import { detailTab, live, selection, view } from "../../lib/app";
-import { linksIn } from "../../lib/dialogs";
+import { linksIn, openDialog } from "../../lib/dialogs";
 import { handleKey, handlePaste } from "../../lib/keys";
 import type { Filter } from "../../lib/live/protocol";
 import { currentPrefs, savePrefs } from "../../lib/prefs";
@@ -13,7 +13,6 @@ import { StatusBar } from "../statusbar/StatusBar";
 import { Toolbar } from "../toolbar/Toolbar";
 import { focusFilter } from "../topbar/TopBar";
 import { rowHeight, scrollOffset, Table } from "../torrents/Table";
-import { ShortcutHelp } from "./ShortcutHelp";
 import "./layout.css";
 
 const defaultDetail = 288;
@@ -59,7 +58,6 @@ export function Main() {
   const prefs = currentPrefs();
   const [sidebar, setSidebar] = createSignal(prefs.sidebar ?? true, { ownedWrite: true });
   const [detail, setDetail] = createSignal(prefs.detailOpen === false ? 0 : (prefs.detailHeight || defaultDetail), { ownedWrite: true });
-  const [help, setHelp] = createSignal(false, { ownedWrite: true });
   let work: HTMLDivElement | undefined;
   let lastOpen = prefs.detailHeight || defaultDetail;
 
@@ -87,7 +85,7 @@ export function Main() {
         focusFilter,
         toggleDetail,
         toggleSidebar,
-        showHelp: () => setHelp(true),
+        showHelp: () => openDialog({ kind: "shortcuts" }),
         pageRows: () => Math.max(1, Math.floor((document.querySelector(".table-body")?.clientHeight ?? 300) / rowHeight) - 1),
       });
     const paste = (event: ClipboardEvent) => handlePaste(event, linksIn);
@@ -140,14 +138,13 @@ export function Main() {
                 onCommit={(size) => savePrefs({ detailHeight: size })}
               />
               <div class="detail-frame" style={{ height: `${detail()}px` }}>
-                <DetailPanel />
+                <DetailPanel onHide={toggleDetail} />
               </div>
             </>
           )}
           <StatusBar />
         </div>
       </div>
-      {help() && <ShortcutHelp onClose={() => setHelp(false)} />}
     </div>
   );
 }

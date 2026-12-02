@@ -1,8 +1,26 @@
 @import "./fonts.css";
 @import "./tokens.css";
 
-/* The accent is one variable; tints are color-mix()ed from it in tokens.css.
-   Alternates swap the variable and derive the tinted-text shade. */
+/* The accent is one variable; tints are color-mix()ed from it. The
+   console defaults to Blackbird indigo: fills use --accent, and text uses
+   the lighter --accent-text, since indigo is too dark to read on its own.
+   Amber (the desktop's accent), red, blue and green are alternates. */
+:root {
+  --accent: var(--accent-alternate-indigo);
+  --accent-text: var(--accent-text-indigo);
+  --text-on-accent: var(--text-on-accent-light);
+  --accent-tint: color-mix(in srgb, var(--accent) 22%, transparent);
+  --accent-tint-strong: color-mix(in srgb, var(--accent) 28%, transparent);
+  --accent-tint-hover: color-mix(in srgb, var(--accent) 30%, transparent);
+  /* Keyboard focus stays visible whatever the accent. */
+  --focus-ring: var(--accent-text);
+  /* The iso label keeps its own colour rather than following the accent. */
+  --label-iso: var(--accent-alternate-amber);
+}
+:root[data-accent="amber"] {
+  --accent: var(--accent-alternate-amber);
+  --accent-text: var(--accent-text-amber);
+}
 :root[data-accent="red"] {
   --accent: var(--accent-alternate-red);
 }
@@ -16,6 +34,17 @@
 :root[data-accent="blue"],
 :root[data-accent="green"] {
   --accent-text: color-mix(in srgb, var(--accent) 55%, var(--text-primary));
+}
+/* The bright alternates take dark text and the design's lighter tints. */
+:root[data-accent="amber"],
+:root[data-accent="red"],
+:root[data-accent="blue"],
+:root[data-accent="green"] {
+  --text-on-accent: var(--text-on-accent-dark);
+  --accent-tint: color-mix(in srgb, var(--accent) 9%, transparent);
+  --accent-tint-strong: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-tint-hover: color-mix(in srgb, var(--accent) 16%, transparent);
+  --focus-ring: var(--accent);
 }
 
 :root {
@@ -58,7 +87,7 @@ a {
 }
 
 :focus-visible {
-  outline: var(--space-2) solid var(--accent);
+  outline: var(--space-2) solid var(--focus-ring);
   outline-offset: var(--space-1);
 }
 

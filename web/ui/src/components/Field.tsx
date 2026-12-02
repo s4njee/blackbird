@@ -10,6 +10,8 @@ interface InputProps {
   /** Hide the label visually but keep it for screen readers. */
   hideLabel?: boolean;
   icon?: IconName;
+  /** Shown at the input's right edge, inside its border. */
+  end?: JSX.Element;
   type?: string;
   autocomplete?: string;
   disabled?: boolean;
@@ -42,6 +44,7 @@ export function Input(props: InputProps) {
           onInput={(e) => props.onInput?.(e.currentTarget.value)}
           onKeyDown={(e) => props.onKeyDown?.(e)}
         />
+        {props.end}
       </div>
       {props.invalid && (
         <span class="field-error" id={`${id}-error`}>

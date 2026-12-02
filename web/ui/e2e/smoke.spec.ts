@@ -11,7 +11,7 @@ test("serves the console and navigates between routes", async ({ page }) => {
   });
   await signIn(page, "/settings/general");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  await page.getByRole("link", { name: "rTorrent" }).click();
+  await page.getByRole("link", { name: "Blackbird" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("grid", { name: "Torrents" })).toBeVisible();
   await expect(page.getByRole("row").nth(1)).toBeVisible();

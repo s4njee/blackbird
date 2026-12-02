@@ -16,8 +16,11 @@
   background: var(--border-default);
   flex: none;
 }
+.toolbar-spacer {
+  flex: 1;
+}
 .toolbar-readout {
-  margin-left: auto;
+  margin-left: var(--space-8);
   font-size: var(--type-meta);
   color: var(--text-fainter);
   white-space: nowrap;
@@ -30,4 +33,26 @@
   .toolbar .status-select {
     display: block;
   }
+}
+
+/* The priority control reads as a select: "Priority  Set… ⌄" (Blackbird). */
+.toolbar-select {
+  gap: var(--space-10);
+  min-width: 140px;
+  justify-content: flex-start;
+}
+.toolbar-select-label {
+  color: var(--text-secondary);
+}
+.toolbar-select-value {
+  flex: 1;
+  text-align: left;
+  color: var(--text-muted);
+}
+.toolbar-select-caret {
+  color: var(--text-secondary);
+}
+.toolbar .toolbar-more {
+  width: var(--space-28);
+  height: var(--height-control-compact);
 }

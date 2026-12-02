@@ -60,7 +60,7 @@
 .stats-gridline { stroke: var(--bg-track); }
 .stats-area { fill: var(--accent-tint); }
 .stats-line { fill: none; stroke-width: var(--space-2); }
-.stats-line-down { stroke: var(--accent); }
+.stats-line-down { stroke: var(--accent-text); }
 .stats-line-up { stroke: var(--rate-up); }
 .stats-cursor { stroke: var(--text-dim); }
 .stats-readout {

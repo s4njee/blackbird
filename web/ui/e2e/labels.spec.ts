@@ -33,7 +33,8 @@ test("labels and trackers filter, combine, count faceted and persist (E18.2–E1
   await expect(page).toHaveURL(/status=seeding/);
 
   // A tracker narrows further; trackers are sorted by count, with the full name as a tooltip.
-  const trackers = sidebar(page).getByRole("button").filter({ has: page.locator(".dot-tracker") });
+  // Tracker hosts: the Trackers list after its All and All-trackers-failing rows.
+  const trackers = sidebar(page).getByRole("list", { name: "Trackers" }).getByRole("button", { name: /\./ });
   const counts = await trackers.locator(".sidebar-count").allTextContents();
   const numbers = counts.map((c) => Number(c.replace(/,/g, "")));
   expect([...numbers].sort((a, b) => b - a)).toEqual(numbers);
@@ -48,7 +49,7 @@ test("labels and trackers filter, combine, count faceted and persist (E18.2–E1
 
   // Clicking the active item clears it.
   await item(page, /^Seeding/).click();
-  await expect(item(page, /^All [\d,]+$/)).toHaveAttribute("aria-pressed", "true");
+  await expect(sidebar(page).getByRole("list", { name: "Status" }).getByRole("button", { name: /^All [\d,]+$/ })).toHaveAttribute("aria-pressed", "true");
   await sidebar(page).getByRole("button", { name: new RegExp(`^${label}`) }).click();
   await expect(page).toHaveURL(/\/$/);
   expect(await shown(page)).toBe(300);

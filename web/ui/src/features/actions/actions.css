@@ -48,5 +48,5 @@
   border-color: var(--status-error);
 }
 .input-tall:focus-within {
-  border-color: var(--accent);
+  border-color: var(--focus-ring);
 }

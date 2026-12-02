@@ -10,6 +10,7 @@ export type Dialog =
   | { kind: "remove"; withData: boolean }
   | { kind: "move" }
   | { kind: "label"; name?: string }
+  | { kind: "shortcuts" }
   | { kind: "add"; mode: AddMode; uris?: string; files?: File[] };
 
 const [dialog, setDialog] = createSignal<Dialog | null>(null, { ownedWrite: true });

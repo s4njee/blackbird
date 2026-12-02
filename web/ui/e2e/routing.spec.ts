@@ -8,12 +8,12 @@ test("filters live in the URL, and the connection and scroll survive route chang
   expect(shown).toMatch(/of 300 shown/);
   expect(shown).not.toMatch(/300 of 300/);
 
-  await page.getByRole("button", { name: /^Errored/ }).click();
+  await page.getByRole("button", { name: /^Error / }).click();
   await expect(page).toHaveURL(/status=errored/);
   await page.getByPlaceholder("Filter torrents…").fill("iso");
   await expect(page).toHaveURL(/q=iso/);
 
-  await page.getByRole("button", { name: /^All [\d,]+$/ }).click();
+  await page.getByRole("list", { name: "Status" }).getByRole("button", { name: /^All [\d,]+$/ }).click();
   await page.getByPlaceholder("Filter torrents…").fill("");
   await expect(page).toHaveURL(/\/$/);
   await page.locator(".table-body").evaluate((el) => (el.scrollTop = 900));
@@ -21,7 +21,7 @@ test("filters live in the URL, and the connection and scroll survive route chang
   page.on("websocket", (ws) => sockets.push(ws.url()));
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  await page.getByRole("link", { name: "rTorrent" }).click();
+  await page.getByRole("link", { name: "Blackbird" }).click();
   await expect(page.locator(".row").first()).toBeVisible();
   expect(await page.locator(".table-body").evaluate((el) => el.scrollTop)).toBe(900);
   expect(sockets).toEqual([]); // no reconnection

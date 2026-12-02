@@ -15,10 +15,8 @@
   text-decoration: none;
 }
 .logo-mark {
-  width: var(--space-16);
-  height: var(--space-16);
-  border: var(--space-2) solid var(--accent);
-  border-radius: var(--radius-chip);
+  flex: none;
+  border-radius: var(--radius-card);
 }
 .wordmark {
   font-size: var(--type-app-title);
@@ -67,7 +65,7 @@
   margin-left: var(--space-6);
 }
 .rate-alt {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .popover {
   position: absolute;
@@ -106,4 +104,23 @@
   .sparkline {
     display: none;
   }
+}
+
+/* Blackbird: square, outlined icon buttons on the panel colour. */
+.topbar-icon {
+  width: var(--height-control);
+  height: var(--height-control);
+  background: var(--bg-panel);
+  border: var(--space-1) solid var(--border-default);
+  color: var(--text-muted);
+}
+.topbar-glyph {
+  font-size: var(--type-table-text);
+  line-height: 1;
+}
+.filter-help {
+  flex: none;
+  color: var(--text-ghost);
+  font-size: var(--type-meta);
+  cursor: help;
 }

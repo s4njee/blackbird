@@ -204,6 +204,23 @@ export function Table(props: { initialColumns?: readonly string[]; onScrollResto
     event.dataTransfer.setData("text/plain", n === 1 ? live.store.name[slot ?? live.store.slotOf(hash)!] : `${n} torrents`);
   };
 
+  // The header box: checked when every shown row is selected, mixed when some are.
+  let allBox: HTMLInputElement | undefined;
+  createRenderEffect(
+    () => {
+      selection.version();
+      view.version();
+      live.store.rowsVersion();
+      const n = selection.count();
+      return { all: n > 0 && n >= view.length, some: n > 0 && n < view.length };
+    },
+    ({ all, some }) => {
+      if (!allBox) return;
+      allBox.checked = all;
+      allBox.indeterminate = some;
+    },
+  );
+
   const sortBy = (id: ColumnId) => {
     const current = view.state.sort;
     const descending = current.column === id ? !current.descending : false;
@@ -276,7 +293,15 @@ export function Table(props: { initialColumns?: readonly string[]; onScrollResto
       >
         <div class="table-header" role="row" aria-rowindex={1} onContextMenu={(e) => (e.preventDefault(), setHeaderMenu({ x: e.clientX, y: e.clientY }))}>
           <div class="cell cell-check" role="columnheader">
-            <span class="visually-hidden">Selected</span>
+            <input
+              type="checkbox"
+              aria-label="Select every torrent shown"
+              ref={(el) => (allBox = el)}
+              onClick={() => {
+                if (selection.count() > 0) selection.clear();
+                else selection.selectAll();
+              }}
+            />
           </div>
           {shown().map((id) => {
             const def = columnById.get(id)!;

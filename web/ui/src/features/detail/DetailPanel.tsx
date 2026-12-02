@@ -1,4 +1,5 @@
 import { Match, Switch } from "solid-js";
+import { Icon } from "../../components/Icon";
 import { Tabs } from "../../components/Tabs";
 import { detailTab, live, selection, showDetailTab } from "../../lib/app";
 import type { DetailTab, File, Peer, Pieces, Tracker, Transfer } from "../../lib/live/protocol";
@@ -20,7 +21,7 @@ const tabs: { id: DetailTab; label: string }[] = [
 ];
 
 /** The detail panel (frame 1a/1b, E20): the focused torrent's tabs beside its facts. */
-export function DetailPanel() {
+export function DetailPanel(props: { onHide?: () => void }) {
   const hash = () => {
     const focused = selection.focused();
     live.store.rowsVersion();
@@ -46,7 +47,16 @@ export function DetailPanel() {
           showDetailTab(id as DetailTab);
           savePrefs({ detailTab: id as DetailTab });
         }}
-        end={<span class="detail-name" title={name()}>{name()}</span>}
+        end={
+          <span class="detail-end">
+            <span class="detail-name" title={name()}>{name()}</span>
+            {props.onHide && (
+              <button type="button" class="detail-hide" aria-label="Hide the details" title="Hide the details (Ctrl+J)" aria-keyshortcuts="Control+J" onClick={() => props.onHide!()}>
+                <Icon name="chevron-down" size={12} />
+              </button>
+            )}
+          </span>
+        }
       />
       <div class="detail-body">
         <Switch fallback={<p class="detail-empty detail-overlay">Select a torrent</p>}>
