@@ -10,19 +10,19 @@ Blackbird is a client for [rtorrent](https://github.com/rakshasa/rtorrent) 0.15,
 
 ## Install
 
-Blackbird is built from source for now; release archives with rtorrent included come with plan M23.
-
-**Web console.** Needs Go (pinned in `web/go.mod`), Node 26 and pnpm 12:
+Blackbird is built from source for now; release archives come with plan M23. One `make` builds everything, rtorrent included, into `dist/`:
 
 ```bash
-pnpm -C web/ui install --frozen-lockfile && make -C web build
+git clone https://github.com/s4njee/blackbird && cd blackbird && make check
 ```
 
 ```bash
-web/bin/blackbird serve
+make && make install PREFIX=~/.local
 ```
 
-Open the address it prints and follow the one-time setup link to create the first user. The [web server guide](web/README.md) covers its configuration.
+`make check` lists any missing toolchains and libraries with your platform's install command: Rust (pinned in `rust-toolchain.toml`), Go, Node 22.13+ with pnpm, a C++ compiler, and the libcurl, OpenSSL, zlib and ncurses development files for rtorrent (plus xkbcommon, Wayland, X11 and fontconfig for the desktop app on Linux). `make server`, `make desktop` and `make rtorrent` build one part; `make uninstall PREFIX=…` removes the programs and leaves config, state and downloads alone.
+
+**Web console.** Start it with `blackbird serve`, open the address it prints, and follow the one-time setup link to create the first user. The [web server guide](web/README.md) covers its configuration.
 
 **Desktop app on Arch Linux.** `packaging/aur/blackbird` (release) and `packaging/aur/blackbird-git` hold the PKGBUILDs. Until they're on the AUR, build from a checkout:
 
