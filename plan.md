@@ -1271,7 +1271,7 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 Behaviour that must not depend on which client is running lives on the daemon, configured identically by both clients.
 
-**E26.1 — Move on complete**
+**E26.1 — Move on complete** — in progress (story/E26.1-move-on-complete; pulled forward for E31.3)
 `Depends:` W-S5, E14.4, E25.4 · `Area:` `rtorrent-rpc` + `web/internal/settings`
 - [ ] Rule "move completed to `<dir>/{label}`" installed with `method.set_key = event.download.finished, rstorrent_move, …` over RPC; both clients read and write the same key; the rc snippet includes it so it survives daemon restarts
 - [ ] Spec in `docs/spec/automation.md` with the exact commands
