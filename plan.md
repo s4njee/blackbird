@@ -1542,7 +1542,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Found while writing it: just after the filter changes, the first pooled row briefly still holds the previous torrent, so an instant click selects it. People can't click that fast; the spec waits for the row's name. Full e2e: 59 passed.*
 
-**E32.2 — qBittorrent-compatible API** (backlog B7.1)
+**E32.2 — qBittorrent-compatible API** (backlog B7.1) — in progress (story/E32.2-qbittorrent-api)
 `Depends:` E29.2, E15.2 · `Area:` `web/internal/qbt/`, `docs/spec/qbittorrent-api.md`
 - [ ] Off by default; turned on in `config.toml`; served under `/api/v2` with qBittorrent's cookie login, using Blackbird's users
 - [ ] The subset Sonarr, Radarr, Lidarr, Readarr and Prowlarr use: `auth/login`, `app/version`, `app/webapiVersion`, `app/preferences` (save path), `torrents/info` (filters, category, tag, hashes), `torrents/properties`, `torrents/files`, `torrents/trackers`, `torrents/add` (urls, files, savepath, category, tags, paused, skip_checking), `torrents/delete`, `torrents/pause` and `resume` (and their 5.x names `stop` and `start`), `torrents/setCategory`, `torrents/categories`, `torrents/createCategory`, `torrents/addTags`, `removeTags`, `torrents/tags`, `torrents/setLocation`, `torrents/recheck`, `torrents/reannounce`
