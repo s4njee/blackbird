@@ -5,6 +5,7 @@
 #   make server|desktop|rtorrent   one part
 #   make install PREFIX=~/.local   copy dist/ into a prefix (default /usr/local)
 #   make uninstall PREFIX=…        remove what install copied; downloads are never touched
+#   make dist-docker      the Linux build in pinned images (only Docker needed) into dist-docker/
 #
 # dist/ is laid out like an installed prefix: bin/blackbird, bin/blackbird-desktop,
 # bin/blackbird-cli, libexec/blackbird/rtorrent, share/…, and the licences in
@@ -15,7 +16,7 @@ PREFIX ?= /usr/local
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 OS := $(shell uname -s)
 
-.PHONY: all check server desktop rtorrent licences install uninstall clean
+.PHONY: all check server desktop rtorrent licences install uninstall clean dist-docker
 # Each part already builds in parallel inside (cargo, go, the rtorrent script); running them
 # one after another keeps `make check` first and the output readable.
 .NOTPARALLEL:
@@ -67,5 +68,12 @@ uninstall:
 		"$(DESTDIR)$(PREFIX)/share/blackbird" "$(DESTDIR)$(PREFIX)/share/licenses/blackbird" 2>/dev/null
 	@echo "Removed Blackbird from $(DESTDIR)$(PREFIX); config, state and downloads are left alone"
 
+# Linux artifacts built in docker/build's pinned images, with a fully static rtorrent (E34.3).
+DIST_DOCKER ?= $(CURDIR)/dist-docker
+dist-docker:
+	docker build -f docker/build/Dockerfile --build-arg VERSION=$(VERSION) --target dist \
+		--output type=local,dest=$(DIST_DOCKER) .
+	@echo "Built Blackbird $(VERSION) for Linux into $(DIST_DOCKER)"
+
 clean:
-	rm -rf $(DIST)
+	rm -rf $(DIST) $(DIST_DOCKER)

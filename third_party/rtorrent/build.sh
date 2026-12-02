@@ -73,14 +73,29 @@ if [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1; then
   export PKG_CONFIG_PATH CPPFLAGS LDFLAGS
 fi
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/blackbird-rtorrent.XXXXXX")
+# BLACKBIRD_RTORRENT_WORK fixes the build folder, so reproducible builds (E34.3) see the
+# same paths every time; by default it's a fresh temporary folder.
+if [ -n "${BLACKBIRD_RTORRENT_WORK:-}" ]; then
+  work=$BLACKBIRD_RTORRENT_WORK
+  rm -rf "$work" && mkdir -p "$work"
+else
+  work=$(mktemp -d "${TMPDIR:-/tmp}/blackbird-rtorrent.XXXXXX")
+fi
 trap 'rm -rf "$work"' EXIT
 stage=$work/stage
 tar -xzf "$cache/libtorrent-$RTORRENT_VERSION.tar.gz" -C "$work"
 tar -xzf "$cache/rtorrent-$RTORRENT_VERSION.tar.gz" -C "$work"
 
-static_flags=
-[ "$static" = yes ] && static_flags="LDFLAGS=-static ${LDFLAGS:+$LDFLAGS}"
+link_flags=
+if [ "$static" = yes ]; then
+  # Static libcurl needs its own dependencies on the link line: ask pkg-config for them.
+  # configure's test programs link with -static; libtool only links a fully static
+  # program with -all-static (it takes -static to mean "prefer static libtool libraries").
+  PKG_CONFIG="pkg-config --static"
+  link_flags="-all-static${LDFLAGS:+ $LDFLAGS}"
+  LDFLAGS="-static${LDFLAGS:+ $LDFLAGS}"
+  export PKG_CONFIG LDFLAGS
+fi
 
 say "building libtorrent $RTORRENT_VERSION"
 (
@@ -94,11 +109,11 @@ say "building libtorrent $RTORRENT_VERSION"
 say "building rtorrent $RTORRENT_VERSION"
 (
   cd "$work/rtorrent-$RTORRENT_VERSION"
-  # shellcheck disable=SC2086 # static_flags is deliberately split
-  env PKG_CONFIG_PATH="$stage/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" $static_flags \
+  env PKG_CONFIG_PATH="$stage/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
     ./configure --prefix="$stage" --disable-debug --with-xmlrpc-tinyxml2 >"$work/rtorrent.log" 2>&1 \
     || { tail -30 "$work/rtorrent.log" >&2; exit 1; }
-  make -j"$jobs" >>"$work/rtorrent.log" 2>&1 && make install-strip >>"$work/rtorrent.log" 2>&1 \
+  if [ -n "$link_flags" ]; then set -- LDFLAGS="$link_flags"; else set --; fi
+  make -j"$jobs" "$@" >>"$work/rtorrent.log" 2>&1 && make install-strip "$@" >>"$work/rtorrent.log" 2>&1 \
     || { tail -30 "$work/rtorrent.log" >&2; exit 1; }
 ) || fail "rtorrent failed to build"
 

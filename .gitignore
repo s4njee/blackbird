@@ -16,3 +16,4 @@
 /web/ui/e2e/config.gen.toml
 /third_party/rtorrent/.cache/
 /dist/
+/dist-docker/

@@ -1,0 +1,14 @@
+# The context is the repository root; leave out build output and local state.
+.git
+target
+dist
+dist-docker
+web/bin
+web/ui/node_modules
+web/ui/dist
+web/ui/test-results
+web/ui/playwright-report
+web/ui/e2e/.state
+docker/*/run
+crates/rtorrent-rpc/fuzz/target
+docs/spikes/web/node_modules
