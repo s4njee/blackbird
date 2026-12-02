@@ -127,7 +127,7 @@ struct Inputs {
 pub enum Action {
     /// Start stopped torrents and resume paused ones.
     Start,
-    /// Pause (open, inactive), tagged as an rstorrent pause (spike F6).
+    /// Pause (open, inactive), tagged as a Blackbird pause (spike F6).
     Pause,
     /// Stop and close.
     Stop,

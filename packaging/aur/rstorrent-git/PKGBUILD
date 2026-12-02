@@ -28,7 +28,7 @@ prepare() {
 
 build() {
   cd "$pkgname"
-  cargo build --frozen --release -p rstorrent-app -p rstorrent-cli
+  cargo build --frozen --release -p blackbird-app -p blackbird-cli
 }
 
 package() {

@@ -1,14 +1,14 @@
 //! General tab (plan E7.2): piece map, availability, key/values and the speed chart.
 
+use blackbird_core::detail::{Cell, availability, piece_cells};
+use blackbird_core::history::SAMPLES;
+use blackbird_core::log::unix_now;
+use blackbird_core::{Action, Status, format};
 use gpui::{
     Bounds, Context, Hsla, IntoElement, MouseButton, ParentElement, PathBuilder, Pixels, Point,
     SharedString, Styled, Window, canvas, div, fill, point, prelude::*, px, size,
 };
 use mkit::context_menu::MenuItem;
-use rstorrent_core::detail::{Cell, availability, piece_cells};
-use rstorrent_core::history::SAMPLES;
-use rstorrent_core::log::unix_now;
-use rstorrent_core::{Action, Status, format};
 
 use super::DetailPane;
 use crate::theme::Palette;
@@ -30,7 +30,7 @@ impl DetailPane {
         let (h, c) = (*store.hot(r), store.cold(r).clone());
         drop(store);
         let g = self.general.as_ref().filter(|g| g.hash == c.hash);
-        let complete = h.has(rstorrent_core::store::flag::COMPLETE);
+        let complete = h.has(blackbird_core::store::flag::COMPLETE);
 
         // Piece map: all present for complete torrents whose bitfield is empty (closed, F5).
         let cells: Option<Vec<Cell>> = g
@@ -48,7 +48,7 @@ impl DetailPane {
         let kv: Vec<(&'static str, String)> = vec![
             (
                 "Time active",
-                if c.started_at > 0 && h.has(rstorrent_core::store::flag::STARTED) {
+                if c.started_at > 0 && h.has(blackbird_core::store::flag::STARTED) {
                     format::eta(Some((now - c.started_at).max(0) as u32), false)
                 } else {
                     dash()

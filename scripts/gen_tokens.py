@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "design/tokens.json"
 CSS = ROOT / "web/ui/src/styles/tokens.css"
-RUST = ROOT / "crates/rstorrent-app/src/theme/console_tokens.rs"
+RUST = ROOT / "crates/blackbird-app/src/theme/console_tokens.rs"
 
 
 def css_name(name):

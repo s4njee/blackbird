@@ -17,8 +17,8 @@ mkit = { git = "https://github.com/s4njee/mkit", rev = "7d4511a3ae6948ce02e08ed5
 
 # Internal crates
 rtorrent-rpc = { path = "crates/rtorrent-rpc" }
-rstorrent-core = { path = "crates/rstorrent-core" }
-rstorrent-testkit = { path = "crates/rstorrent-testkit" }
+blackbird-core = { path = "crates/blackbird-core" }
+blackbird-testkit = { path = "crates/blackbird-testkit" }
 
 # Async I/O, runtime-agnostic (ADR-0002)
 async-net = "2"

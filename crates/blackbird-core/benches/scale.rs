@@ -3,10 +3,10 @@
 
 use std::time::Instant;
 
+use blackbird_core::Store;
+use blackbird_core::rows::SlimRow;
+use blackbird_core::store::Scope;
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use rstorrent_core::Store;
-use rstorrent_core::rows::SlimRow;
-use rstorrent_core::store::Scope;
 use rtorrent_rpc::cmd::RowsInto;
 use rtorrent_rpc::{Protocol, Value, rows, xmlrpc};
 

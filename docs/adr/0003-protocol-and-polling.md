@@ -25,7 +25,7 @@ rtorrent has no push notifications and handles RPC on its single main thread. S3
 - **T2 carries 15 columns, not ≤ 10.** The custom `rstorrent.queued`/`rstorrent.paused` tags and `d.up.total` (for ratio) ride along. At 10k torrents that's about 70 ms of daemon time every 10 s, still under 1%.
 - **T4 is one call** (spike F10). Flattened per-tracker columns give swarm sizes and tracker failure counts for every torrent in about 40 ms, every 60 s.
 - **Only transport errors end a session.** Faults and decode errors in a poll are logged once per tier and the round continues. If the daemon rejects the custom view, T1 is skipped and the Full tier keeps rates current.
-- **Measured** with `rstorrent-cli watch` against 10,050 real torrents: RPC busy 2.3% average (4.7% peak) in steady state.
+- **Measured** with `blackbird-cli watch` against 10,050 real torrents: RPC busy 2.3% average (4.7% peak) in steady state.
 
 ## Go engine (M12)
 

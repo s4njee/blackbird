@@ -1,11 +1,11 @@
 //! Confirm removal (plan E6.5). Removing data always asks, shows the total size and the
 //! first paths, and needs the danger button.
 
+use blackbird_core::format;
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement, ParentElement,
     Render, SharedString, Styled, Window, div, prelude::*, px,
 };
-use rstorrent_core::format;
 
 use crate::actions::{FocusNext, FocusPrevious};
 use crate::prompt::{CONTEXT, Cancel, Submit};

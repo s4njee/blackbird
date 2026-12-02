@@ -27,7 +27,7 @@ global = "1s"
 let mock: ChildProcess | undefined;
 let server: ChildProcess | undefined;
 
-const startMock = () => (mock = spawn("../../target/release/rstorrent-testkit", ["mock", "--torrents", "120", "--tcp", `127.0.0.1:${mockPort}`], { stdio: "ignore" }));
+const startMock = () => (mock = spawn("../../target/release/blackbird-testkit", ["mock", "--torrents", "120", "--tcp", `127.0.0.1:${mockPort}`], { stdio: "ignore" }));
 const startServer = () => (server = spawn("../bin/rstorrent-web", ["serve", "--config", config], { stdio: "ignore" }));
 const stop = (p: ChildProcess | undefined) => new Promise<void>((done) => (p && p.exitCode === null ? (p.once("exit", () => done()), p.kill()) : done()));
 

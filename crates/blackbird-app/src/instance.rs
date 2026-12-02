@@ -7,14 +7,14 @@ use std::path::{Path, PathBuf};
 
 use crate::add_dialog::{AddItem, load_files, parse_links};
 
-/// `$RSTORRENT_SOCKET`, else `$XDG_RUNTIME_DIR/rstorrent.sock`, else one in the temp dir.
+/// `$BLACKBIRD_SOCKET`, else `$XDG_RUNTIME_DIR/blackbird.sock`, else one in the temp dir.
 pub fn socket_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("RSTORRENT_SOCKET") {
+    if let Some(p) = std::env::var_os("BLACKBIRD_SOCKET") {
         return p.into();
     }
     match dirs::runtime_dir() {
-        Some(d) => d.join("rstorrent.sock"),
-        None => std::env::temp_dir().join(format!("rstorrent-{}.sock", whoami())),
+        Some(d) => d.join("blackbird.sock"),
+        None => std::env::temp_dir().join(format!("blackbird-{}.sock", whoami())),
     }
 }
 
@@ -29,7 +29,7 @@ pub fn normalize(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<Stri
         .filter(|a| !a.is_empty() && !a.starts_with('-'))
         .map(|a| {
             if let Some(rest) = a.strip_prefix("file://") {
-                rstorrent_core::torrent::percent_decode(rest.trim_start_matches("localhost"))
+                blackbird_core::torrent::percent_decode(rest.trim_start_matches("localhost"))
             } else if is_link(&a) || Path::new(&a).is_absolute() {
                 a
             } else {
@@ -81,7 +81,7 @@ pub fn listen(path: &Path, on_args: impl Fn(Vec<String>) + Send + 'static) -> st
     }
     let listener = UnixListener::bind(path)?;
     std::thread::Builder::new()
-        .name("rstorrent-instance".into())
+        .name("blackbird-instance".into())
         .spawn(move || {
             for stream in listener.incoming().flatten() {
                 let args: Vec<String> = BufReader::new(stream)

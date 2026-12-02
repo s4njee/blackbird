@@ -1,4 +1,4 @@
-//! `rstorrent-cli`: a headless rtorrent client for debugging and scripting (plan E1.7).
+//! `blackbird-cli`: a headless rtorrent client for debugging and scripting (plan E1.7).
 
 mod watch;
 
@@ -7,15 +7,15 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
+use blackbird_core::profile::KeyringStore;
+use blackbird_core::{Config, Profile, ProtocolPreference, SecretStore, connect, detect_sockets};
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use rstorrent_core::profile::KeyringStore;
-use rstorrent_core::{Config, Profile, ProtocolPreference, SecretStore, connect, detect_sockets};
 use rtorrent_rpc::cmd::{self, DownloadField, LoadOption};
 use rtorrent_rpc::rows;
 use rtorrent_rpc::{Client, Value, jsonrpc};
 
-use rstorrent_core::format::{bytes, rate};
-use rstorrent_core::status::{self, Inputs, Status};
+use blackbird_core::format::{bytes, rate};
+use blackbird_core::status::{self, Inputs, Status};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -32,13 +32,13 @@ struct Cli {
 #[derive(Args)]
 pub(crate) struct ConnArgs {
     /// rtorrent endpoint (unix:///path, scgi://host:port, http(s)://host/RPC2). Overrides --profile.
-    #[arg(long, env = "RSTORRENT_URL", global = true)]
+    #[arg(long, env = "BLACKBIRD_URL", global = true)]
     url: Option<String>,
     /// Profile from the config file (default: the config's default profile).
     #[arg(long, short = 'p', global = true)]
     profile: Option<String>,
     /// Config file.
-    #[arg(long, env = "RSTORRENT_CONFIG", global = true)]
+    #[arg(long, env = "BLACKBIRD_CONFIG", global = true)]
     config: Option<PathBuf>,
     /// HTTP basic-auth user (with --url).
     #[arg(long, global = true)]
@@ -46,7 +46,7 @@ pub(crate) struct ConnArgs {
     /// HTTP password; otherwise taken from the keyring.
     #[arg(
         long,
-        env = "RSTORRENT_PASSWORD",
+        env = "BLACKBIRD_PASSWORD",
         hide_env_values = true,
         global = true
     )]
@@ -168,6 +168,10 @@ enum ProfileCmd {
 }
 
 fn main() -> Result<()> {
+    // Settings made under the old name (E33.1), before the environment is parsed.
+    for message in blackbird_core::legacy::start() {
+        eprintln!("blackbird-cli: {message}");
+    }
     let cli = Cli::parse();
     smol::block_on(run(cli))
 }
@@ -220,7 +224,7 @@ pub(crate) fn password_for(conn: &ConnArgs, profile: &Profile) -> Option<String>
     })
 }
 
-async fn open(conn: &ConnArgs) -> Result<(Client, rstorrent_core::ConnectionReport)> {
+async fn open(conn: &ConnArgs) -> Result<(Client, blackbird_core::ConnectionReport)> {
     let profile = resolve_profile(conn)?;
     let password = password_for(conn, &profile);
     Ok(connect(
@@ -675,7 +679,7 @@ async fn profile_cmd(conn: &ConnArgs, cmd: ProfileCmd, json: bool) -> Result<()>
                 None => resolve_profile(conn)?,
             };
             let password = password_for(conn, &profile);
-            match rstorrent_core::test_connection(&profile, password.as_deref()).await {
+            match blackbird_core::test_connection(&profile, password.as_deref()).await {
                 Ok(r) => {
                     println!(
                         "ok: rtorrent {} over {:?}, {:.1} ms, {} torrents",

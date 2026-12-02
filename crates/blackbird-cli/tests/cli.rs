@@ -1,15 +1,29 @@
-//! `rstorrent-cli` end to end against the mock daemon, with a throwaway config file.
+//! `blackbird-cli` end to end against the mock daemon, with a throwaway config file.
 
 use std::process::{Command, Output};
 
-use rstorrent_testkit::mock::{MockConfig, MockServer};
+use blackbird_testkit::mock::{MockConfig, MockServer};
+
+/// The CLI with a clean environment: no connection settings under either name, and the
+/// platform folders in a throwaway directory so the rename's folder migration (E33.1) never
+/// touches the real ones.
+fn command(home: &std::path::Path) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_blackbird-cli"));
+    for name in ["CONFIG", "URL", "PASSWORD"] {
+        cmd.env_remove(format!("BLACKBIRD_{name}"));
+        cmd.env_remove(format!("RSTORRENT_{name}"));
+    }
+    cmd.env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_STATE_HOME", home.join("state"))
+        .env("XDG_DATA_HOME", home.join("data"));
+    cmd
+}
 
 fn cli(args: &[&str], config: &std::path::Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_rstorrent-cli"))
+    let home = config.parent().unwrap().join("home");
+    command(&home)
         .args(args)
-        .env("RSTORRENT_CONFIG", config)
-        .env_remove("RSTORRENT_URL")
-        .env_remove("RSTORRENT_PASSWORD")
+        .env("BLACKBIRD_CONFIG", config)
         .output()
         .unwrap()
 }
@@ -177,5 +191,65 @@ fn watch_runs_the_engine_and_summarises() {
     assert!(
         out.lines().filter(|l| l.contains("rpc busy")).count() >= 2,
         "{out}"
+    );
+}
+
+/// Upgrading from rstorrent (E33.1): the old config folder is copied to the new one on the
+/// first run, and the old environment variables still work, with a warning.
+#[cfg(target_os = "linux")]
+#[test]
+fn settings_from_rstorrent_carry_over() {
+    let home = tempfile::tempdir().unwrap();
+    let old = home.path().join("config/rstorrent/config.toml");
+    let mut config = blackbird_core::Config::default();
+    config.upsert(blackbird_core::Profile::new(
+        "seedbox",
+        "https://box.example/RPC2",
+    ));
+    config.save(&old).unwrap();
+
+    let out = command(home.path())
+        .args(["profile", "list"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(ok(out).contains("seedbox"));
+    assert!(
+        stderr.contains("copied") && stderr.contains("config/blackbird"),
+        "{stderr}"
+    );
+    let new = home.path().join("config/blackbird/config.toml");
+    assert_eq!(blackbird_core::Config::load(&new).unwrap(), config);
+    assert!(old.exists(), "the old folder stays");
+
+    // Second run: nothing left to copy.
+    let out = command(home.path())
+        .args(["profile", "list"])
+        .output()
+        .unwrap();
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("copied"));
+
+    // An old variable is read under its new name.
+    let elsewhere = home.path().join("elsewhere.toml");
+    let mut other = blackbird_core::Config::default();
+    other.upsert(blackbird_core::Profile::new(
+        "laptop",
+        "unix:///run/rtorrent/rpc.socket",
+    ));
+    other.save(&elsewhere).unwrap();
+    let out = command(home.path())
+        .args(["profile", "list"])
+        .env("RSTORRENT_CONFIG", &elsewhere)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+    let stdout = ok(out);
+    assert!(
+        stdout.contains("laptop") && !stdout.contains("seedbox"),
+        "{stdout}"
+    );
+    assert!(
+        stderr.contains("RSTORRENT_CONFIG is now BLACKBIRD_CONFIG"),
+        "{stderr}"
     );
 }

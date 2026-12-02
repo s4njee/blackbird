@@ -4,14 +4,14 @@
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
+use blackbird_app::shell::Shell;
+use blackbird_app::state::{Tab, UiState};
+use blackbird_app::theme::{AppTheme, ThemeChoice};
+use blackbird_core::engine::Detail;
+use blackbird_core::rows::{FileRow, PeerRow, SlimRow, StaticRow};
+use blackbird_core::store::Scope;
+use blackbird_core::{InfoHash, Store};
 use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext};
-use rstorrent_app::shell::Shell;
-use rstorrent_app::state::{Tab, UiState};
-use rstorrent_app::theme::{AppTheme, ThemeChoice};
-use rstorrent_core::engine::Detail;
-use rstorrent_core::rows::{FileRow, PeerRow, SlimRow, StaticRow};
-use rstorrent_core::store::Scope;
-use rstorrent_core::{InfoHash, Store};
 
 fn hash(i: usize) -> String {
     format!("{i:040X}")
@@ -51,7 +51,7 @@ fn store() -> Store {
 
 fn setup(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     cx.update(|cx| {
-        rstorrent_app::actions::bind(cx);
+        blackbird_app::actions::bind(cx);
         let theme = AppTheme::resolve(ThemeChoice::Navy, true);
         mkit::core::theme::set_theme(cx, theme.mkit());
         cx.set_global(theme);

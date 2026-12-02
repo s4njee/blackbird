@@ -8,8 +8,8 @@
 //! - [`spikes`]: the measurements behind the M0 spikes S1–S3 (E0.5).
 //! - [`record`]: capture real daemon responses as `rtorrent-rpc` test fixtures (E1.5).
 
-/// Bencode lives in `rstorrent-core`; re-exported for the fixture code.
-pub use rstorrent_core::bencode;
+/// Bencode lives in `blackbird-core`; re-exported for the fixture code.
+pub use blackbird_core::bencode;
 pub mod docker;
 pub mod fixtures;
 pub mod mock;

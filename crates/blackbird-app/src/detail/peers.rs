@@ -2,13 +2,13 @@
 
 use std::ops::Range;
 
+use blackbird_core::rows::PeerRow;
+use blackbird_core::{Action, format};
 use gpui::{
     AnyElement, Context, IntoElement, MouseButton, MouseDownEvent, ParentElement, SharedString,
     Styled, Window, div, prelude::*, px, uniform_list,
 };
 use mkit::context_menu::MenuItem;
-use rstorrent_core::rows::PeerRow;
-use rstorrent_core::{Action, format};
 
 use super::{DetailPane, PeerCol, ROW, cell, head, progress};
 use crate::theme::{Palette, palette};

@@ -1,9 +1,9 @@
 # M0 spikes: results and decisions
 
-All numbers come from rtorrent 0.15.7 in the test container (`docker/rtorrent-0.15`), loaded with 10,000 fixture torrents (`rstorrent-testkit gen --count 10000 --seed 1`). Measured on 2026-10-31 on an AMD Ryzen 9 7900X (Linux, Wayland, 144 Hz display) with release builds. The raw reports are next to this file. Re-run any of them with:
+All numbers come from rtorrent 0.15.7 in the test container (`docker/rtorrent-0.15`), loaded with 10,000 fixture torrents (`blackbird-testkit gen --count 10000 --seed 1`). Measured on 2026-10-31 on an AMD Ryzen 9 7900X (Linux, Wayland, 144 Hz display) with release builds. The raw reports are next to this file. Re-run any of them with:
 
 ```bash
-cargo run --release -p rstorrent-testkit -- audit --url unix://$PWD/docker/rtorrent-0.15/run/socket/rpc.socket
+cargo run --release -p blackbird-testkit -- audit --url unix://$PWD/docker/rtorrent-0.15/run/socket/rpc.socket
 ```
 
 (`views` and `bench` take the same `--url`.)
@@ -54,7 +54,7 @@ The question: can tier T1 (active torrents, every second) avoid fetching all 10k
 
 **Decision (ADR-0003).** Prefer JSON-RPC when available. Keep T2 at ≤ 10 fields and fetch wide/static fields only in T3.
 
-## S4: GPUI table (`crates/rstorrent-app/examples/table_spike.rs`)
+## S4: GPUI table (`crates/blackbird-app/examples/table_spike.rs`)
 
 A 13-column `uniform_list` matching the design (26 px rows, progress bars, zebra striping) with cached `SharedString` cells. It scrolls automatically while 10% of rows change every second. The frame interval is the time between successive renders, so it includes vsync (6.94 ms at 144 Hz).
 

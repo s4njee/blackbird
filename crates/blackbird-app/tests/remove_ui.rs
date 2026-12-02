@@ -4,9 +4,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use blackbird_app::remove_dialog::{RemoveDialog, RemoveEvent, RemoveSummary};
+use blackbird_app::theme::{AppTheme, ThemeChoice};
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
-use rstorrent_app::remove_dialog::{RemoveDialog, RemoveEvent, RemoveSummary};
-use rstorrent_app::theme::{AppTheme, ThemeChoice};
 
 fn summary(with_data: bool, blocked: Option<&str>) -> RemoveSummary {
     RemoveSummary {

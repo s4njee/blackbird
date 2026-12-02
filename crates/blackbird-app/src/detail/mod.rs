@@ -11,17 +11,17 @@ pub mod tree;
 use std::collections::HashSet;
 use std::sync::{Arc, RwLock};
 
+use blackbird_core::detail::GeneralDetail;
+use blackbird_core::engine::{Detail, GlobalStats};
+use blackbird_core::log::Level;
+use blackbird_core::rows::{FileRow, PeerRow, TrackerRow};
+use blackbird_core::{Action, DetailTab, EngineHandle, InfoHash, Store};
 use gpui::{
     AnyElement, App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable,
     FontWeight, IntoElement, ParentElement, Pixels, Point, Render, ScrollHandle, SharedString,
     Styled, Subscription, UniformListScrollHandle, Window, div, prelude::*, px,
 };
 use mkit::context_menu::{ContextMenu, ItemSelected, MenuItem};
-use rstorrent_core::detail::GeneralDetail;
-use rstorrent_core::engine::{Detail, GlobalStats};
-use rstorrent_core::log::Level;
-use rstorrent_core::rows::{FileRow, PeerRow, TrackerRow};
-use rstorrent_core::{Action, DetailTab, EngineHandle, InfoHash, Store};
 
 use crate::state::Tab;
 use crate::theme::{Palette, palette};

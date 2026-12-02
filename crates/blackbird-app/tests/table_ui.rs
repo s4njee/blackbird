@@ -4,14 +4,14 @@
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
+use blackbird_app::state::SortState;
+use blackbird_app::table::columns::{ColumnId, ColumnLayout};
+use blackbird_app::table::view::{Phase, TorrentTable};
+use blackbird_app::theme::{AppTheme, ThemeChoice};
+use blackbird_core::Store;
+use blackbird_core::rows::{SlimRow, StaticRow};
+use blackbird_core::store::Scope;
 use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext};
-use rstorrent_app::state::SortState;
-use rstorrent_app::table::columns::{ColumnId, ColumnLayout};
-use rstorrent_app::table::view::{Phase, TorrentTable};
-use rstorrent_app::theme::{AppTheme, ThemeChoice};
-use rstorrent_core::Store;
-use rstorrent_core::rows::{SlimRow, StaticRow};
-use rstorrent_core::store::Scope;
 
 fn store(n: usize) -> Store {
     let hash = |i: usize| format!("{i:040X}");
@@ -47,7 +47,7 @@ fn store(n: usize) -> Store {
 
 fn setup(cx: &mut TestAppContext, n: usize) -> (Entity<TorrentTable>, &mut VisualTestContext) {
     cx.update(|cx| {
-        rstorrent_app::actions::bind(cx);
+        blackbird_app::actions::bind(cx);
         let theme = AppTheme::resolve(ThemeChoice::Navy, true);
         mkit::core::theme::set_theme(cx, theme.mkit());
         cx.set_global(theme);

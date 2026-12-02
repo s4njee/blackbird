@@ -1,4 +1,4 @@
-//! Decode responses recorded from rtorrent 0.15.7 (`rstorrent-testkit record`) through the
+//! Decode responses recorded from rtorrent 0.15.7 (`blackbird-testkit record`) through the
 //! typed layer. The recordings request every field of each field enum, so these tests
 //! verify every declared field kind against the real daemon (plan E1.5).
 

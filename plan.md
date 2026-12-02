@@ -49,9 +49,9 @@ This plan is written so any agent or person can pick up a story cold.
 | UI checks | `pnpm -C web/ui install --frozen-lockfile && pnpm -C web/ui check && pnpm -C web/ui test && pnpm -C web/ui build` |
 | Web end-to-end | `pnpm -C web/ui e2e` (Playwright; starts `rstorrent-web` against the mock daemon) |
 | Run the web console in dev | `make -C web dev` (Vite with hot reload, proxied to `go run ./cmd/rstorrent-web --dev`) |
-| Mock rtorrent (no Docker) | `cargo run --release -p rstorrent-testkit --bin testkit -- mock --torrents 10000 --tcp 127.0.0.1:5000` (also `--unix PATH`, `--latency-ms N`, `--fault-rate 0.01`) |
+| Mock rtorrent (no Docker) | `cargo run --release -p blackbird-testkit -- mock --torrents 10000 --tcp 127.0.0.1:5000` (also `--unix PATH`, `--latency-ms N`, `--fault-rate 0.01`) |
 | Real rtorrent 0.15.7 | `docker compose -f docker/rtorrent-0.15/compose.yaml up -d --wait` → socket `docker/rtorrent-0.15/run/socket/rpc.socket`, SCGI `127.0.0.1:15000`, HTTP `127.0.0.1:18080/RPC2` (basic auth, see `htpasswd`) |
-| Synthetic torrents | `cargo run -p rstorrent-testkit --bin testkit -- gen --help` and `… load --help` |
+| Synthetic torrents | `cargo run -p blackbird-testkit -- gen --help` and `… load --help` |
 | Regenerate design tokens | `python3 scripts/gen_tokens.py` (E12.4) |
 | Regenerate protocol types | `pnpm -C web/ui gen:protocol` (E12.6) |
 
@@ -82,7 +82,7 @@ The Go toolchain is pinned in `web/go.mod`. See [the web server quickstart](web/
 
 ## 2. Current state (2026-11-23)
 
-- `crates/rtorrent-rpc`, `crates/rstorrent-core`, `crates/rstorrent-app`, `crates/rstorrent-cli`, `crates/rstorrent-testkit`: the desktop client, done through M9. Open leftovers from v1 (24 h soak, string catalog, AppImage build, macOS bundle, licence) are listed at the end of desktop-v1 and are folded into E27 here.
+- `crates/rtorrent-rpc`, `crates/blackbird-core`, `crates/blackbird-app`, `crates/blackbird-cli`, `crates/blackbird-testkit`: the desktop client, done through M9. Open leftovers from v1 (24 h soak, string catalog, AppImage build, macOS bundle, licence) are listed at the end of desktop-v1 and are folded into E27 here.
 - Mock daemon (`testkit mock`), Docker rtorrent 0.15.7 harness, recorded RPC fixtures (`crates/rtorrent-rpc/tests/fixtures`), verified field mapping (`docs/field-mapping.md`), ADR-0001…0005. Track W reuses all of these.
 - The desktop currently implements the *old* navy design (Geist, 26px rows, five-tab bottom detail pane). The new design changes look and layout, not the engine.
 - No `web/` directory yet. The repository has no commits and no remote.
@@ -147,7 +147,7 @@ The 2a/2b frames are drawn as macOS. Linux is still the primary platform: draw t
 
 ```
 .
-├── crates/                    # desktop (Rust): rtorrent-rpc, rstorrent-core, rstorrent-app, rstorrent-cli, rstorrent-testkit
+├── crates/                    # desktop (Rust): rtorrent-rpc, blackbird-core, blackbird-app, blackbird-cli, blackbird-testkit
 ├── web/
 │   ├── go.mod                 # Go module; `go` and `toolchain` directives pinned (E12.2)
 │   ├── Makefile               # dev, build, test, e2e, release
@@ -391,7 +391,7 @@ Story format: **ID — title** · `Depends` · `Area`, then the user story, acce
 *Chromium loaded the embedded shell on port 8080. Both compression encodings and cache headers passed live checks. Vite connected HMR and proxied the health probe. A frozen install verified the lockfile. The repository started without Git history, so its initial local commit includes the project baseline and M10. Hosted CI is pending a remote.*
 
 **E12.4 — Shared design tokens**
-`Depends:` — · `Area:` `design/tokens.json`, `scripts/gen_tokens.py`, `web/ui/src/styles/tokens.css`, `crates/rstorrent-app/src/theme.rs`
+`Depends:` — · `Area:` `design/tokens.json`, `scripts/gen_tokens.py`, `web/ui/src/styles/tokens.css`, `crates/blackbird-app/src/theme.rs`
 *As a designer-minded developer, I want one token file, so that the web console and desktop can't drift apart visually.*
 - [x] `design/tokens.json` holds every color, type size, spacing, radius, shadow and fixed height from the handoff spec and §3.3, with the names used there (`bg/app`, `text/muted`, `accent`, …)
 - [x] `scripts/gen_tokens.py` writes `tokens.css` (CSS custom properties; the accent is one variable) and a Rust module the desktop "Console" theme reads. CI fails if generated files are stale
@@ -401,12 +401,12 @@ Story format: **ID — title** · `Depends` · `Area`, then the user story, acce
 *All 189 contrast pairs and the Rust theme contrast test passed. Console is selectable. E24.1 makes it the default as part of the desktop restyle.*
 
 **E12.5 — Shared behaviour spec**
-`Depends:` — · `Area:` `docs/spec/`, `crates/rstorrent-core/tests/`
+`Depends:` — · `Area:` `docs/spec/`, `crates/blackbird-core/tests/`
 *As a developer of either client, I want golden test cases for status and derived values, so that both clients show the same thing for the same torrent.*
-- [x] `docs/spec/status.md` states the canonical status rules (moved from desktop-v1 §3.4 plus refinements in `rstorrent-core/src/status.rs`) and the UI groupings in §4.5
-- [x] `docs/spec/status-cases.json`: ≥ 60 cases (inputs = raw rtorrent fields, outputs = status, external-pause flag, ETA, swarm counts), written by a Rust test from core's table tests (`cargo test -p rstorrent-core spec_export -- --ignored` regenerates; the normal test asserts the file is current)
+- [x] `docs/spec/status.md` states the canonical status rules (moved from desktop-v1 §3.4 plus refinements in `blackbird-core/src/status.rs`) and the UI groupings in §4.5
+- [x] `docs/spec/status-cases.json`: ≥ 60 cases (inputs = raw rtorrent fields, outputs = status, external-pause flag, ETA, swarm counts), written by a Rust test from core's table tests (`cargo test -p blackbird-core spec_export -- --ignored` regenerates; the normal test asserts the file is current)
 - [x] The recorded fixtures under `crates/rtorrent-rpc/tests/fixtures` are documented as shared; a README there lists what each one covers
-- Verify: `cargo test -p rstorrent-core`
+- Verify: `cargo test -p blackbird-core`
 
 *The Rust store exported 78 cases and verified the checked-in JSON during the workspace suite.*
 
@@ -506,7 +506,7 @@ A port of `crates/rtorrent-rpc`. Match its behaviour and error messages; its tes
 
 **Status: done (2026-11-24).** M13 owns HTTP and WebSocket wiring. E26.3 owns daemon-side queue lease acquisition and renewal.
 
-A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). Follow ADR-0003 and its amendment for polling.
+A port of `crates/blackbird-core` (store, engine, status, history, log, queue). Follow ADR-0003 and its amendment for polling.
 
 **E14.1 — Store**
 `Depends:` E13.5 · `Area:` `engine/store.go`
@@ -752,7 +752,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 - [x] Each has a Vitest test; Playwright runs axe on a component gallery page (`/dev/gallery`, dev builds only)
 - Verify: `pnpm test`; `pnpm e2e --grep gallery`
 
-*Icons come from the desktop's SVG set (`crates/rstorrent-app/assets/icons`, generated into `components/icons.ts`) plus a tag icon, so both clients share them. The gallery ships in dev builds and in builds made with `VITE_GALLERY=1`, which the Playwright build sets; release builds leave it out. Axe found three real problems, now fixed. Progress bars need an accessible name, so they take a `name`. The dim (Skip) chip's text moved to `--text-dim` for contrast. The light label over a full green bar failed contrast, so the label turns dark once the fill passes the centre, a deviation from frame 1a. Two browser-only menu bugs were fixed: a menu opening under a stationary pointer stole focus (hover now takes focus only on pointer movement), and the scroll from scroll-into-view could close a menu as it opened (scroll dismissal arms two frames after opening). Toasts merge repeats inside the signal updater, because Solid 2 reads return the old value until a flush. 21 Vitest cases and the gallery axe run (including the open submenu and dialog) pass.*
+*Icons come from the desktop's SVG set (`crates/blackbird-app/assets/icons`, generated into `components/icons.ts`) plus a tag icon, so both clients share them. The gallery ships in dev builds and in builds made with `VITE_GALLERY=1`, which the Playwright build sets; release builds leave it out. Axe found three real problems, now fixed. Progress bars need an accessible name, so they take a `name`. The dim (Skip) chip's text moved to `--text-dim` for contrast. The light label over a full green bar failed contrast, so the label turns dark once the fill passes the centre, a deviation from frame 1a. Two browser-only menu bugs were fixed: a menu opening under a stationary pointer stole focus (hover now takes focus only on pointer movement), and the scroll from scroll-into-view could close a menu as it opened (scroll dismissal arms two frames after opening). Toasts merge repeats inside the signal updater, because Solid 2 reads return the old value until a flush. 21 Vitest cases and the gallery axe run (including the open submenu and dialog) pass.*
 
 
 **E16.7 — Shortcuts**
@@ -1175,7 +1175,7 @@ A port of `crates/rstorrent-core` (store, engine, status, history, log, queue). 
 
 ### M19 — Desktop v2 look
 
-#### Epic E24: Desktop restyle to frame 2a (`crates/rstorrent-app`)
+#### Epic E24: Desktop restyle to frame 2a (`crates/blackbird-app`)
 
 Keep the engine and all v1 behaviour; this is a layout and theme change. Every desktop NFR must still pass (`scripts/ui_perf.sh`, `cargo bench`).
 
@@ -1184,39 +1184,39 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 - [ ] A "Console" theme generated from `design/tokens.json` becomes the default; Navy and mkit's themes stay selectable
 - [ ] IBM Plex Sans and IBM Plex Mono bundled (OFL); hashes and paths in Mono; tabular numerals on live values
 - [ ] The existing contrast test passes for Console
-- Verify: `cargo test -p rstorrent-app theme`
+- Verify: `cargo test -p blackbird-app theme`
 
 **E24.2 — Source list**
 `Depends:` E24.1 · `Area:` `src/shell.rs`, new `src/source_list.rs`
 - [ ] 228px full-height sidebar replacing the filter sidebar: Servers (one entry until E25.1), Library (All torrents, Downloading, Seeding, Paused, Checking, Errors with glyphs and counts, grouped per §4.5), Labels (dot + count), disk footer bar
 - [ ] Tracker filters move to a collapsible "Trackers" section at the bottom (not in the design; keeps v1 functionality)
 - [ ] Active item: accent 16% fill, bright text, accent icon
-- Verify: `cargo test -p rstorrent-app --test filter_ui`; screenshot side by side with frame 2a
+- Verify: `cargo test -p blackbird-app --test filter_ui`; screenshot side by side with frame 2a
 
 **E24.3 — Unified toolbar and status bar**
 `Depends:` E24.1 · `Area:` `src/shell.rs`, `src/ui.rs`
 - [ ] 52px toolbar: title (current filter) + subtitle (`server · N torrents`), 34×30 radius-7 buttons Add, Resume, Pause, Remove, alt-limits toggle ("Limits off"/"Limits on" with a turtle icon, pressed state), ▼/▲ rates, search, inspector toggle (⌘I)
 - [ ] Status bar: `Connected · <transport> · <latency>` · `N of M shown` · DHT · Port · Ratio
 - [ ] Queue up/down and other v1 toolbar actions move to the menu/context menu and keep their shortcuts
-- Verify: `cargo test -p rstorrent-app`
+- Verify: `cargo test -p blackbird-app`
 
 **E24.4 — Table**
 `Depends:` E24.1 · `Area:` `src/table/`
 - [ ] 24px header, 26px rows, 7px state-dot column, default columns Name, Size, Done (4px bar + %), Down, Up, ETA, Ratio, Label (pill); other v1 columns stay available from the header menu
 - [ ] Selected row: accent 13% fill + 3px inset accent bar; error names `#e9907d`, stopped/queued names dimmed; ETA shows `error` or the check percentage where the design does
 - [ ] NFR-2 still met at 10k (`scripts/ui_perf.sh`)
-- Verify: `cargo test -p rstorrent-app --test table_ui && scripts/ui_perf.sh`
+- Verify: `cargo test -p blackbird-app --test table_ui && scripts/ui_perf.sh`
 
 **E24.5 — Inspector**
 `Depends:` E24.1 · `Area:` `src/detail/`
 - [ ] 340px right-hand inspector replacing the bottom pane (toggle ⌘I; width saved): 40×40 file-kind badge, name, `size · status`, segmented tabs General · Files · Peers · Trackers · Log (Log kept as a fifth tab, Q5)
 - [ ] General: progress + ETA, 192-cell piece map (48 × 4), facts list per §3.3; Files: checkbox tree (checked = Normal, unchecked = Skip; High via context menu); Peers and Trackers: two-line rows as in 2a; existing speed chart moves under General
-- Verify: `cargo test -p rstorrent-app --test detail_ui`
+- Verify: `cargo test -p blackbird-app --test detail_ui`
 
 **E24.6 — Dialogs restyled**
 `Depends:` E24.1 · `Area:` `src/*_dialog.rs`
 - [ ] Add, remove, limits, move and prompt dialogs use the Console tokens (radius, spacing, button styles) without behaviour changes
-- Verify: `cargo test -p rstorrent-app --test add_ui --test remove_ui --test dialog_keys`
+- Verify: `cargo test -p blackbird-app --test add_ui --test remove_ui --test dialog_keys`
 
 ---
 
@@ -1225,12 +1225,12 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 #### Epic E25: Servers, connectivity and desktop integration
 
 **E25.1 — Several servers at once**
-`Depends:` E24.2 · `Area:` `rstorrent-core/src/engine.rs` (one engine per profile), `src/instance.rs`, `src/source_list.rs`
+`Depends:` E24.2 · `Area:` `blackbird-core/src/engine.rs` (one engine per profile), `src/instance.rs`, `src/source_list.rs`
 *As a user with a seedbox and a home server, I want both in one window, so that I don't switch profiles.*
 - [ ] Every profile marked "connect at launch" gets its own engine; Servers list shows a status dot, name and torrent count or "offline"; selecting one switches the table, toolbar subtitle and status bar
 - [ ] Optional background polling of other servers (Global + T1 at 10 s) for notifications only
 - [ ] Memory and CPU scale per server; the idle servers cost ≤ 1% CPU together
-- Verify: `cargo test -p rstorrent-core --test engine`; manual: two mock daemons on different ports
+- Verify: `cargo test -p blackbird-core --test engine`; manual: two mock daemons on different ports
 
 **E25.2 — SCGI over SSH → ADR-0011**
 `Depends:` — · `Area:` `crates/rtorrent-rpc/src/ssh.rs`, `endpoint.rs`
@@ -1246,13 +1246,13 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 - [ ] Name; transport segmented control (SCGI over SSH, SCGI/TCP, Unix socket, HTTP XML-RPC) with the matching fields; SSH key picker listing agent keys (`ssh-add -L`); username/password for HTTP
 - [ ] Toggles: Connect at launch, Save credentials in keyring, Map remote paths to local mount (prefix pairs, used by Open folder, Show in folder and local delete/trash)
 - [ ] Test connection prints a line like the design's (transport, versions, latency) or the error
-- Verify: `cargo test -p rstorrent-app --test settings_ui`
+- Verify: `cargo test -p blackbird-app --test settings_ui`
 
 **E25.4 — Preferences window (frame 2d)**
 `Depends:` E24.1 · `Area:` `src/settings.rs`
 - [ ] Toolbar tabs General, Transfers, Network, Servers, Notifications, Advanced, replacing the v1 Settings sections (everything v1 had stays reachable)
 - [ ] New settings: keep running in tray when the window closes, rates in tray, trash `.torrent` after adding, watch folder (local, client-side, adds with default options), stop seeding at ratio and move completed to `{label}` (daemon-side, E26.1–E26.2), RPC timeout, max batch size, RPC log file
-- Verify: `cargo test -p rstorrent-app --test settings_ui`
+- Verify: `cargo test -p blackbird-app --test settings_ui`
 
 **E25.5 — Tray popover (frame 2b)**
 `Depends:` E24.1 · `Area:` `src/tray.rs`
@@ -1303,15 +1303,15 @@ Behaviour that must not depend on which client is running lives on the daemon, c
 *`docs/spec/automation.md` is the contract: `group2.seeding.ratio.min`/`.max` in percent and `.upload` in bytes, plus a daemon variable `rstorrent.ratio.enabled`, because rtorrent can't report whether the group's schedule is on. Switching is one multicall (insert the variable, enable or disable, set the variable). The rule, read from rtorrent 0.15.7's source, is checked every 60 s; it stops and closes a seeding torrent and sets `d.ignore_commands`, so a torrent you start again keeps seeding. The web console shows it in Settings › Queue (ratios in %, upload in MiB). The desktop shows it in Settings › Queue, which moves to Preferences › Transfers when E25.4 builds that window. Both rc snippets include it. The mock models the group (every second instead of every 60 s), `method.insert` variables and `d.ignore_commands`. Tests: a mock test; a core engine test that switches it on, twice, off and on and reads it back; a Go test where the mock's simulated upload stops every torrent seeding past 1.5 and the snippet follows on and off; and a `settings.spec.ts` case. The desktop's new controls were not checked by eye. Full e2e: 54 passed.*
 
 **E26.3 — Queue ownership lease → ADR-0012**
-`Depends:` W-S5, E14.8 · `Area:` `rstorrent-core/src/queue.rs`, `web/internal/engine/queue.go`
+`Depends:` W-S5, E14.8 · `Area:` `blackbird-core/src/queue.rs`, `web/internal/engine/queue.go`
 - [ ] A daemon-side variable `rstorrent.queue.lease` = `<client kind>:<instance id>:<unix time>`, refreshed every 10 s; a client enforces the queue only while it holds a fresh lease (≤ 30 s old); the web server is preferred when both want it
 - [ ] Both UIs show the current owner; turning the queue on in one client while another owns it explains what happens
 - Verify: interop test runs both engines against one mock: exactly one enforces at a time, failover within 30 s
 
 **E26.4 — Interop suite**
-`Depends:` E26.1–E26.3 · `Area:` `crates/rstorrent-testkit/tests/interop.rs`, `web/internal/interop_test.go`
+`Depends:` E26.1–E26.3 · `Area:` `crates/blackbird-testkit/tests/interop.rs`, `web/internal/interop_test.go`
 - [ ] Desktop engine and web engine on one Docker daemon: labels, queue positions, custom tags, throttle groups and alt limits don't conflict; status for the same torrent is identical in both
-- Verify: `cargo test -p rstorrent-testkit --features integration --test interop`
+- Verify: `cargo test -p blackbird-testkit --features integration --test interop`
 
 #### Epic E27: 2.0 release
 
@@ -1611,11 +1611,13 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 #### Epic E33: One name
 
-**E33.1 — Rust: crates, binaries and the desktop app** — in progress (story/E33.1-rust-rename)
+**E33.1 — Rust: crates, binaries and the desktop app**
 `Depends:` — · `Area:` `crates/`, `Cargo.toml`, `packaging/`
-- [ ] Crates `blackbird-app`, `blackbird-core`, `blackbird-cli`, `blackbird-testkit` (`rtorrent-rpc` keeps its name: it is rtorrent's client); binaries `blackbird-desktop` and `blackbird-cli`
-- [ ] Config, state and crash folders, the keyring service and the desktop app's IDs move to `blackbird`; on first start the old folders and keyring entries are copied over, with a log line
+- [x] Crates `blackbird-app`, `blackbird-core`, `blackbird-cli`, `blackbird-testkit` (`rtorrent-rpc` keeps its name: it is rtorrent's client); binaries `blackbird-desktop` and `blackbird-cli`
+- [x] Config, state and crash folders, the keyring service and the desktop app's IDs move to `blackbird`; on first start the old folders and keyring entries are copied over, with a log line
 - Verify: workspace tests; a test that an old config folder migrates
+
+*Done 2026-12-02. `blackbird_core::legacy` handles the upgrade, and both binaries call it first thing: `RSTORRENT_*` variables are read as `BLACKBIRD_*` (a set new name wins; `RSTORRENT_WEB_*` is left to E33.2), and `<config|state|local data>/rstorrent` is copied to `…/blackbird` through a temporary folder renamed into place, keeping file modes and leaving the old folder. Each step logs a warning (the CLI prints it). The keyring service is `blackbird`; an entry found only under `rstorrent` is copied on first read, and deleting a profile removes both. The window title, Wayland app ID, tray, notifications, crash dialog, User-Agent (`Blackbird/0.0.1`), single-instance socket (`blackbird.sock`), GPUI action namespace and the UI's own wording say Blackbird. The `rstorrent.*` keys, the `rstorrent_active` view and the `rstorrent_move` handler in rtorrent keep their names (wire format). Packaging followed so it keeps building: `blackbird.desktop`, `blackbird.svg` and `blackbird-*.png` icons, `install.sh` and the AppImage recipe (`Blackbird.AppDir`) install `blackbird-desktop` and `blackbird-cli`. Tests: 201 Rust tests pass (fmt and clippy clean), including three `legacy` unit tests (variables, a copy with 0600 kept and not repeated, a half-finished copy redone) and `settings_from_rstorrent_carry_over`, which runs `blackbird-cli` against an old `~/.config/rstorrent` and `RSTORRENT_CONFIG`. By hand: `blackbird-desktop` with XDG folders holding old `rstorrent/` config and state copied both, warned, and started. Go tests and the reconnect and smoke e2e specs pass with the renamed mock (`target/*/blackbird-testkit`). Left for E33.2: the Docker harness's `RSTORRENT_SCGI_PORT`/`RSTORRENT_HTTP_PORT` and its basic-auth user, which the Go integration tests share.*
 
 **E33.2 — Web: module, binary, environment and folders**
 `Depends:` — · `Area:` `web/`
@@ -1625,7 +1627,7 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 **E33.3 — Packaging and docs**
 `Depends:` E33.1, E33.2 · `Area:` `packaging/`, `README.md`, `web/README.md`
-- [ ] AUR packages `blackbird` and `blackbird-git`, the desktop entry, icons and AppImage named Blackbird; READMEs describe Blackbird
+- [ ] AUR packages `blackbird` and `blackbird-git`, the desktop entry, icons and AppImage named Blackbird; READMEs describe Blackbird (E33.1 already renamed the desktop entry, icons, `install.sh` and the AppImage recipe, and the README's desktop binary, socket and crash folder)
 - Verify: `makepkg` and the AppImage script build from a clean checkout
 
 #### Epic E34: One build

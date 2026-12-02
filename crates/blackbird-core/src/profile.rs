@@ -1,6 +1,6 @@
 //! Connection profiles and the config file (plan E1.6).
 //!
-//! Profiles live in `~/.config/rstorrent/config.toml`. Passwords never do: they are kept in
+//! Profiles live in `~/.config/blackbird/config.toml`. Passwords never do: they are kept in
 //! the OS keyring (Secret Service / Keychain / Credential Manager) through [`SecretStore`].
 
 use std::path::{Path, PathBuf};
@@ -32,14 +32,14 @@ pub struct Profile {
     pub user: Option<String>,
     #[serde(default)]
     pub protocol: ProtocolPreference,
-    /// The daemon's files are on this machine, so rstorrent may open folders, move files to
+    /// The daemon's files are on this machine, so Blackbird may open folders, move files to
     /// the trash and check free space locally.
     #[serde(default)]
     pub local_filesystem: bool,
     /// An explicitly accepted HTTPS certificate (SHA-256, `AB:CD:…`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tls_fingerprint: Option<String>,
-    /// Directories (as the daemon sees them) rstorrent may delete or move data under on a
+    /// Directories (as the daemon sees them) Blackbird may delete or move data under on a
     /// remote daemon (plan E6.5). Empty: remote data deletion is refused.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub download_roots: Vec<String>,
@@ -149,11 +149,11 @@ pub enum ConfigError {
 }
 
 impl Config {
-    /// `$XDG_CONFIG_HOME/rstorrent/config.toml` (or the platform equivalent).
+    /// `$XDG_CONFIG_HOME/blackbird/config.toml` (or the platform equivalent).
     pub fn default_path() -> PathBuf {
         dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("rstorrent")
+            .join(crate::legacy::NAME)
             .join("config.toml")
     }
 
@@ -243,20 +243,39 @@ pub trait SecretStore: Send + Sync {
     fn delete(&self, profile: &str) -> Result<(), SecretError>;
 }
 
-/// The OS keyring, service name `rstorrent`, one entry per profile.
+/// The OS keyring, service name `blackbird`, one entry per profile. An entry saved under the
+/// old service name, `rstorrent`, is copied to the new one the first time it is read (E33.1).
 pub struct KeyringStore;
 
-const SERVICE: &str = "rstorrent";
+const SERVICE: &str = crate::legacy::NAME;
+const OLD_SERVICE: &str = crate::legacy::OLD_NAME;
+
+fn read(service: &str, profile: &str) -> Result<Option<String>, SecretError> {
+    let entry = keyring::Entry::new(service, profile).map_err(|e| SecretError(e.to_string()))?;
+    match entry.get_password() {
+        Ok(p) => Ok(Some(p)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(SecretError(e.to_string())),
+    }
+}
 
 impl SecretStore for KeyringStore {
     fn get(&self, profile: &str) -> Result<Option<String>, SecretError> {
-        let entry =
-            keyring::Entry::new(SERVICE, profile).map_err(|e| SecretError(e.to_string()))?;
-        match entry.get_password() {
-            Ok(p) => Ok(Some(p)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(SecretError(e.to_string())),
+        if let Some(password) = read(SERVICE, profile)? {
+            return Ok(Some(password));
         }
+        let Some(password) = read(OLD_SERVICE, profile)? else {
+            return Ok(None);
+        };
+        match self.set(profile, &password) {
+            Ok(()) => tracing::warn!(
+                "copied the password for profile {profile:?} from keyring service {OLD_SERVICE:?} to {SERVICE:?}"
+            ),
+            Err(e) => tracing::warn!(
+                "using the password for profile {profile:?} from keyring service {OLD_SERVICE:?}; copying it to {SERVICE:?} failed: {e}"
+            ),
+        }
+        Ok(Some(password))
     }
 
     fn set(&self, profile: &str, password: &str) -> Result<(), SecretError> {
@@ -265,17 +284,21 @@ impl SecretStore for KeyringStore {
             .map_err(|e| SecretError(e.to_string()))
     }
 
+    /// Deletes the entry under both names, so a removed profile's old password can't come back.
     fn delete(&self, profile: &str) -> Result<(), SecretError> {
-        let entry =
-            keyring::Entry::new(SERVICE, profile).map_err(|e| SecretError(e.to_string()))?;
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(SecretError(e.to_string())),
+        for service in [SERVICE, OLD_SERVICE] {
+            let entry =
+                keyring::Entry::new(service, profile).map_err(|e| SecretError(e.to_string()))?;
+            match entry.delete_credential() {
+                Ok(()) | Err(keyring::Error::NoEntry) => {}
+                Err(e) => return Err(SecretError(e.to_string())),
+            }
         }
+        Ok(())
     }
 }
 
-/// An in-memory store for tests and for the `RSTORRENT_PASSWORD` override.
+/// An in-memory store for tests and for the `BLACKBIRD_PASSWORD` override.
 #[derive(Default)]
 pub struct MemoryStore(std::sync::Mutex<std::collections::HashMap<String, String>>);
 

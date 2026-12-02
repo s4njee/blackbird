@@ -123,7 +123,7 @@ pub struct QueuePrefs {
 
 impl Default for QueuePrefs {
     fn default() -> Self {
-        let d = rstorrent_core::queue::QueueConfig::default();
+        let d = blackbird_core::queue::QueueConfig::default();
         QueuePrefs {
             enabled: false,
             max_downloads: d.max_downloads,
@@ -135,8 +135,8 @@ impl Default for QueuePrefs {
 }
 
 impl QueuePrefs {
-    pub fn config(&self) -> Option<rstorrent_core::queue::QueueConfig> {
-        self.enabled.then_some(rstorrent_core::queue::QueueConfig {
+    pub fn config(&self) -> Option<blackbird_core::queue::QueueConfig> {
+        self.enabled.then_some(blackbird_core::queue::QueueConfig {
             max_downloads: self.max_downloads,
             max_seeds: self.max_seeds,
             slow_kib: self.slow_kib,
@@ -218,7 +218,7 @@ pub struct Polling {
 
 impl Default for Polling {
     fn default() -> Self {
-        let d = rstorrent_core::EngineConfig::default();
+        let d = blackbird_core::EngineConfig::default();
         Polling {
             active_secs: 0,
             full_secs: 0,
@@ -232,11 +232,11 @@ impl Default for Polling {
 }
 
 impl Polling {
-    pub fn engine_config(&self) -> rstorrent_core::EngineConfig {
+    pub fn engine_config(&self) -> blackbird_core::EngineConfig {
         use std::time::Duration;
         let secs = |s: u32| Duration::from_secs(s.max(1) as u64);
         let auto = |s: u32| (s > 0).then(|| Duration::from_secs(s as u64));
-        rstorrent_core::EngineConfig {
+        blackbird_core::EngineConfig {
             active_interval: auto(self.active_secs),
             full_interval: auto(self.full_secs),
             visible_interval: secs(self.visible_secs),
@@ -303,12 +303,12 @@ pub const DETAIL_MIN: f32 = 120.0;
 pub const DETAIL_MAX: f32 = 640.0;
 
 impl UiState {
-    /// `$XDG_STATE_HOME/rstorrent/state.toml`.
+    /// `$XDG_STATE_HOME/blackbird/state.toml`.
     pub fn default_path() -> PathBuf {
         dirs::state_dir()
             .or_else(dirs::config_dir)
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("rstorrent")
+            .join(blackbird_core::legacy::NAME)
             .join("state.toml")
     }
 

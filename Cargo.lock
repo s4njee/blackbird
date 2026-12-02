@@ -742,6 +742,96 @@ dependencies = [
 ]
 
 [[package]]
+name = "blackbird-app"
+version = "0.0.1"
+dependencies = [
+ "async-channel",
+ "blackbird-core",
+ "blackbird-testkit",
+ "criterion",
+ "dirs 7.0.0",
+ "fastrand",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "jiff",
+ "ksni",
+ "libc",
+ "maxminddb",
+ "mkit",
+ "notify-rust",
+ "png 0.17.16",
+ "rtorrent-rpc",
+ "serde",
+ "tempfile",
+ "toml 1.1.8+spec-1.1.0",
+ "tracing",
+ "tracing-subscriber",
+ "trash",
+]
+
+[[package]]
+name = "blackbird-cli"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "async-io",
+ "blackbird-core",
+ "blackbird-testkit",
+ "clap",
+ "futures-lite",
+ "rtorrent-rpc",
+ "serde_json",
+ "smol",
+ "tempfile",
+]
+
+[[package]]
+name = "blackbird-core"
+version = "0.0.1"
+dependencies = [
+ "async-channel",
+ "async-io",
+ "base64 0.22.1",
+ "blackbird-testkit",
+ "blocking",
+ "criterion",
+ "dirs 7.0.0",
+ "fastrand",
+ "futures-lite",
+ "jiff",
+ "keyring",
+ "rtorrent-rpc",
+ "serde",
+ "serde_json",
+ "sha1_smol",
+ "smol",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml 1.1.8+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
+name = "blackbird-testkit"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "blackbird-core",
+ "clap",
+ "fastrand",
+ "futures-rustls",
+ "rcgen",
+ "rtorrent-rpc",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha1_smol",
+ "smol",
+ "tempfile",
+]
+
+[[package]]
 name = "block"
 version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5420,96 +5510,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "rstorrent-app"
-version = "0.0.1"
-dependencies = [
- "async-channel",
- "criterion",
- "dirs 7.0.0",
- "fastrand",
- "gpui-pre",
- "gpui-pre-platform",
- "jiff",
- "ksni",
- "libc",
- "maxminddb",
- "mkit",
- "notify-rust",
- "png 0.17.16",
- "rstorrent-core",
- "rstorrent-testkit",
- "rtorrent-rpc",
- "serde",
- "tempfile",
- "toml 1.1.8+spec-1.1.0",
- "tracing",
- "tracing-subscriber",
- "trash",
-]
-
-[[package]]
-name = "rstorrent-cli"
-version = "0.0.1"
-dependencies = [
- "anyhow",
- "async-io",
- "clap",
- "futures-lite",
- "rstorrent-core",
- "rstorrent-testkit",
- "rtorrent-rpc",
- "serde_json",
- "smol",
- "tempfile",
-]
-
-[[package]]
-name = "rstorrent-core"
-version = "0.0.1"
-dependencies = [
- "async-channel",
- "async-io",
- "base64 0.22.1",
- "blocking",
- "criterion",
- "dirs 7.0.0",
- "fastrand",
- "futures-lite",
- "jiff",
- "keyring",
- "rstorrent-testkit",
- "rtorrent-rpc",
- "serde",
- "serde_json",
- "sha1_smol",
- "smol",
- "tempfile",
- "thiserror 2.0.21",
- "toml 1.1.8+spec-1.1.0",
- "tracing",
-]
-
-[[package]]
-name = "rstorrent-testkit"
-version = "0.0.1"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "clap",
- "fastrand",
- "futures-rustls",
- "rcgen",
- "rstorrent-core",
- "rtorrent-rpc",
- "rustls",
- "serde",
- "serde_json",
- "sha1_smol",
- "smol",
- "tempfile",
 ]
 
 [[package]]

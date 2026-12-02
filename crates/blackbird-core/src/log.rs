@@ -1,5 +1,5 @@
 //! The client-side event log (E2.6). rtorrent keeps no per-torrent log reachable over RPC,
-//! so rstorrent records transitions, messages and failed commands itself.
+//! so Blackbird records transitions, messages and failed commands itself.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::Write;
@@ -61,12 +61,13 @@ impl Log {
         }
     }
 
-    /// `$XDG_STATE_HOME/rstorrent/events.log`.
+    /// `$XDG_STATE_HOME/blackbird/events.log`.
     pub fn default_file() -> PathBuf {
         dirs::state_dir()
             .or_else(dirs::data_local_dir)
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("rstorrent/events.log")
+            .join(crate::legacy::NAME)
+            .join("events.log")
     }
 
     pub fn push(&mut self, entry: Entry) {

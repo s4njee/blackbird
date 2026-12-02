@@ -1,4 +1,4 @@
-//! rstorrent's domain model.
+//! Blackbird's domain model.
 //!
 //! - [`profile`]: connection profiles, the config file and the password store (E1.6).
 //! - [`connect`]: protocol negotiation, "Test connection" and socket discovery (E1.6).
@@ -8,6 +8,7 @@
 //! - [`rows`]: the multicall row shapes the poller requests (§3.3).
 //! - [`history`]: 5-minute speed history (E2.5). [`log`]: the client event log (E2.6).
 //! - [`engine`]: the polling engine that ties it together (E2.2, E2.4, E2.7).
+//! - [`legacy`]: reading settings made under the old name, rstorrent (E33.1).
 
 pub mod bencode;
 pub mod connect;
@@ -16,6 +17,7 @@ pub mod engine;
 pub mod format;
 pub mod history;
 mod info_hash;
+pub mod legacy;
 pub mod log;
 pub mod paths;
 pub mod profile;

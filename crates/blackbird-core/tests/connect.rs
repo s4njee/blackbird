@@ -5,8 +5,8 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::time::Duration;
 
-use rstorrent_core::{ConnectError, Profile, ProtocolPreference, connect, test_connection};
-use rstorrent_testkit::mock::{MockConfig, MockServer};
+use blackbird_core::{ConnectError, Profile, ProtocolPreference, connect, test_connection};
+use blackbird_testkit::mock::{MockConfig, MockServer};
 use rtorrent_rpc::Protocol;
 
 fn block<F: std::future::Future>(f: F) -> F::Output {
@@ -74,7 +74,7 @@ fn http_auth_errors() {
 
 #[test]
 fn missing_socket_refused_port_and_timeouts() {
-    let missing = Profile::new("x", "unix:///nonexistent/rstorrent/rpc.socket");
+    let missing = Profile::new("x", "unix:///nonexistent/blackbird/rpc.socket");
     assert!(matches!(
         block(test_connection(&missing, None)),
         Err(ConnectError::SocketNotFound(_))
@@ -133,7 +133,7 @@ fn something_else_on_the_port_is_not_rtorrent() {
 fn detects_a_mock_socket_named_in_rtorrent_rc() {
     // Can't touch the real home directory; the rc parser and socket check are unit-tested,
     // and here we just make sure detection runs and only returns sockets.
-    for p in rstorrent_core::detect_sockets() {
+    for p in blackbird_core::detect_sockets() {
         use std::os::unix::fs::FileTypeExt;
         assert!(std::fs::metadata(&p).unwrap().file_type().is_socket());
     }

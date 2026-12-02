@@ -1,4 +1,4 @@
-//! rstorrent's desktop UI (GPUI + mkit). The binary is a thin `main.rs` over this library,
+//! Blackbird's desktop UI (GPUI + mkit). The binary is a thin `main.rs` over this library,
 //! so views and models can be tested.
 
 pub mod actions;

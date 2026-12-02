@@ -1,9 +1,9 @@
 //! Log tab (plan E7.6): the selected torrent's events (or the global log), filtered by level,
 //! newest at the bottom, following new entries unless the user scrolled up.
 
+use blackbird_core::format;
+use blackbird_core::log::{Entry, Level};
 use gpui::{Context, IntoElement, ParentElement, Styled, div, prelude::*, px};
-use rstorrent_core::format;
-use rstorrent_core::log::{Entry, Level};
 
 use super::{DetailPane, small_button};
 use crate::theme::Palette;

@@ -2,7 +2,7 @@
 //!
 //! It auto-scrolls continuously while 10% of rows change every second, records frame
 //! intervals and per-frame row-building time for `--frames` frames, prints percentiles and
-//! exits. Run with `cargo run --release -p rstorrent-app --example table_spike`.
+//! exits. Run with `cargo run --release -p blackbird-app --example table_spike`.
 //! Flags: `--rows N`, `--frames N`, `--static` (no data updates), `--scroll ROWS_PER_FRAME`.
 
 use std::ops::Range;

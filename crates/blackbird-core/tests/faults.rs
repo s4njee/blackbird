@@ -5,9 +5,9 @@
 use std::time::{Duration, Instant};
 
 use async_channel::Receiver;
-use rstorrent_core::engine::ConnectionState;
-use rstorrent_core::{EngineConfig, EngineHandle, Event, Profile, engine};
-use rstorrent_testkit::mock::{MockConfig, MockServer};
+use blackbird_core::engine::ConnectionState;
+use blackbird_core::{EngineConfig, EngineHandle, Event, Profile, engine};
+use blackbird_testkit::mock::{MockConfig, MockServer};
 
 /// Start an engine on its own thread; the handle reports a panic when joined.
 fn start(url: String) -> (EngineHandle, Receiver<Event>, std::thread::JoinHandle<()>) {

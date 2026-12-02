@@ -4,15 +4,15 @@
 
 use std::path::PathBuf;
 
+use blackbird_core::profile::KeyringStore;
+use blackbird_core::{
+    Config, ConnectError, ConnectionReport, Profile, SecretStore, detect_sockets, test_connection,
+};
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, IntoElement,
     ParentElement, Render, SharedString, Styled, Window, div, prelude::*, px,
 };
 use mkit::text_field::TextField;
-use rstorrent_core::profile::KeyringStore;
-use rstorrent_core::{
-    Config, ConnectError, ConnectionReport, Profile, SecretStore, detect_sockets, test_connection,
-};
 use rtorrent_rpc::Endpoint;
 
 use crate::actions::{FocusNext, FocusPrevious};
@@ -360,7 +360,7 @@ impl Render for ConnectDialog {
                     .text_color(p.text)
                     .text_size(px(13.))
                     .child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).child(title))
-                    .child(div().text_color(p.text_muted).child("rstorrent talks to an rtorrent 0.15 daemon over its SCGI socket, a TCP port, or an HTTPS front end."))
+                    .child(div().text_color(p.text_muted).child("Blackbird talks to an rtorrent 0.15 daemon over its SCGI socket, a TCP port, or an HTTPS front end."))
                     .child(sockets)
                     .child(field("Address", "unix:///path, scgi://host:port or https://host/RPC2", self.url.clone().into_any_element()))
                     .child(field("User", "HTTP(S) only", self.user.clone().into_any_element()))

@@ -4,12 +4,12 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use async_channel::Receiver;
-use rstorrent_core::engine::{ConnectionState, Detail, MoveData};
-use rstorrent_core::store::flag;
-use rstorrent_core::{
+use blackbird_core::engine::{ConnectionState, Detail, MoveData};
+use blackbird_core::store::flag;
+use blackbird_core::{
     Action, DetailTab, EngineConfig, EngineHandle, Event, InfoHash, Profile, Status, engine,
 };
-use rstorrent_testkit::mock::{MockConfig, MockServer};
+use blackbird_testkit::mock::{MockConfig, MockServer};
 
 fn start(profile: Profile, config: EngineConfig) -> (EngineHandle, Receiver<Event>) {
     let (eng, handle, events) = engine(profile, None, config);
@@ -75,7 +75,7 @@ fn fast() -> EngineConfig {
     }
 }
 
-fn hash_of(h: &EngineHandle, pred: impl Fn(&rstorrent_core::store::Hot) -> bool) -> InfoHash {
+fn hash_of(h: &EngineHandle, pred: impl Fn(&blackbird_core::store::Hot) -> bool) -> InfoHash {
     let s = h.store.read().unwrap();
     let id = s
         .ids()
@@ -171,7 +171,7 @@ fn commands_are_optimistic_and_reach_the_daemon() {
         assert_eq!(
             t.custom.get("rstorrent.paused").map(String::as_str),
             Some("1"),
-            "rstorrent tags its own pauses (F6)"
+            "Blackbird tags its own pauses (F6)"
         );
     }
     wait_for(&ev, 5, |_| {
@@ -416,7 +416,7 @@ fn limits_and_daemon_settings() {
             .is_some_and(|r| &*s.cold(r).throttle == "rst_300_40")
     });
     assert_eq!(
-        rstorrent_core::engine::parse_throttle_group("rst_300_40"),
+        blackbird_core::engine::parse_throttle_group("rst_300_40"),
         Some((300, 40))
     );
     // Clearing removes the group from the torrent.
@@ -532,7 +532,7 @@ fn limits_and_daemon_settings() {
 
 #[test]
 fn queue_limits_active_downloads() {
-    use rstorrent_core::queue::{QueueConfig, QueueMove};
+    use blackbird_core::queue::{QueueConfig, QueueMove};
     let mock = MockServer::start(MockConfig::default().with_torrents(60)).unwrap();
     let (h, ev) = start(Profile::new("mock", mock.endpoint().to_string()), fast());
     wait_for(&ev, 10, |_| h.store.read().unwrap().len() == 60);
@@ -634,7 +634,7 @@ fn queue_limits_active_downloads() {
 
 #[test]
 fn reordering_a_thousand_takes_under_a_second() {
-    use rstorrent_core::queue::QueueMove;
+    use blackbird_core::queue::QueueMove;
     let mock = MockServer::start(MockConfig::default().with_torrents(1000)).unwrap();
     let (h, ev) = start(Profile::new("mock", mock.endpoint().to_string()), fast());
     wait_for(&ev, 20, |_| h.store.read().unwrap().len() == 1000);
@@ -755,7 +755,7 @@ fn hung_daemons_time_out_into_reconnects() {
     .unwrap();
     let (_h, ev) = start(
         Profile {
-            protocol: rstorrent_core::ProtocolPreference::Xml,
+            protocol: blackbird_core::ProtocolPreference::Xml,
             ..Profile::new("mock", mock.endpoint().to_string())
         },
         EngineConfig {
@@ -801,9 +801,9 @@ fn backs_off_when_rpc_is_over_budget() {
     );
 }
 
-fn fixture_torrent(seed: u64) -> (Vec<u8>, rstorrent_core::torrent::TorrentInfo) {
+fn fixture_torrent(seed: u64) -> (Vec<u8>, blackbird_core::torrent::TorrentInfo) {
     let dir = tempfile::tempdir().unwrap();
-    let m = rstorrent_testkit::fixtures::generate(&rstorrent_testkit::fixtures::GenConfig {
+    let m = blackbird_testkit::fixtures::generate(&blackbird_testkit::fixtures::GenConfig {
         count: 8,
         seed,
         out: dir.path().into(),
@@ -817,13 +817,13 @@ fn fixture_torrent(seed: u64) -> (Vec<u8>, rstorrent_core::torrent::TorrentInfo)
         .find(|e| e.files > 1)
         .unwrap_or(&m.torrents[0]);
     let bytes = std::fs::read(dir.path().join(&e.file)).unwrap();
-    let info = rstorrent_core::torrent::TorrentInfo::parse(&bytes).unwrap();
+    let info = blackbird_core::torrent::TorrentInfo::parse(&bytes).unwrap();
     (bytes, info)
 }
 
 #[test]
 fn adds_torrents_with_options_and_refuses_duplicates() {
-    use rstorrent_core::{AddRequest, AddSource};
+    use blackbird_core::{AddRequest, AddSource};
     use rtorrent_rpc::cmd::{FilePriority, LoadOption};
     let mock = MockServer::start(MockConfig::default().with_torrents(5)).unwrap();
     let (h, ev) = start(Profile::new("mock", mock.endpoint().to_string()), fast());
@@ -876,7 +876,7 @@ fn adds_torrents_with_options_and_refuses_duplicates() {
 
     // Magnets go through load.start.
     let magnet = "magnet:?xt=urn:btih:89abcdef0123456789abcdef0123456789abcdef&dn=fresh";
-    let m = rstorrent_core::torrent::Magnet::parse(magnet).unwrap();
+    let m = blackbird_core::torrent::Magnet::parse(magnet).unwrap();
     let id = h.send(
         Action::Add(AddRequest {
             source: AddSource::Uri {
@@ -981,10 +981,10 @@ fn move_storage_moves_data_and_rolls_back() {
         let store = h.store.read().unwrap();
         let r = store.id(&target).unwrap();
         let (hot, cold) = (store.hot(r), store.cold(r));
-        let path = rstorrent_core::paths::data_path(
+        let path = blackbird_core::paths::data_path(
             &cold.directory,
             &cold.name,
-            hot.has(rstorrent_core::store::flag::MULTI_FILE),
+            hot.has(blackbird_core::store::flag::MULTI_FILE),
         )
         .unwrap();
         (cold.directory.to_string(), path)
@@ -1065,12 +1065,12 @@ fn local_moves_rename_and_refuse_overwrites() {
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(tmp.join("a/Show/sub")).unwrap();
     std::fs::write(tmp.join("a/Show/sub/e1.mkv"), b"x").unwrap();
-    let dest = rstorrent_core::paths::move_local(&tmp.join("a/Show"), &tmp.join("b/c")).unwrap();
+    let dest = blackbird_core::paths::move_local(&tmp.join("a/Show"), &tmp.join("b/c")).unwrap();
     assert_eq!(dest, tmp.join("b/c/Show"));
     assert!(tmp.join("b/c/Show/sub/e1.mkv").exists() && !tmp.join("a/Show").exists());
     std::fs::create_dir_all(tmp.join("a/Show")).unwrap();
     assert!(
-        rstorrent_core::paths::move_local(&tmp.join("a/Show"), &tmp.join("b/c")).is_err(),
+        blackbird_core::paths::move_local(&tmp.join("a/Show"), &tmp.join("b/c")).is_err(),
         "no overwrite"
     );
     std::fs::remove_dir_all(&tmp).unwrap();

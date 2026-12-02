@@ -19,7 +19,7 @@ pub struct ConnectionReport {
     /// Round trip of one `system.client_version` call.
     pub latency: Duration,
     pub torrents: u64,
-    /// Set when the daemon isn't a version rstorrent targets (it still connects).
+    /// Set when the daemon isn't a version Blackbird targets (it still connects).
     pub warning: Option<String>,
 }
 
@@ -98,7 +98,7 @@ pub fn classify(endpoint: &Endpoint, e: Error) -> ConnectError {
     }
 }
 
-/// The rtorrent series rstorrent is built and tested against.
+/// The rtorrent series Blackbird is built and tested against.
 pub const SUPPORTED_SERIES: &str = "0.15.";
 
 /// Connect: build the client, negotiate the protocol, and report on the daemon.
@@ -142,7 +142,7 @@ pub async fn connect(
         .unwrap_or(0)
         .max(0) as u64;
     let warning = (!client_version.starts_with(SUPPORTED_SERIES)).then(|| {
-        format!("rtorrent {client_version} is not a 0.15.x release; rstorrent is tested against 0.15 and some features may not work")
+        format!("rtorrent {client_version} is not a 0.15.x release; Blackbird is tested against 0.15 and some features may not work")
     });
     if let Some(w) = &warning {
         tracing::warn!("{w}");

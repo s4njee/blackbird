@@ -24,7 +24,7 @@ import (
 	"rstorrent/web/internal/engine"
 )
 
-// mockDaemon starts the Rust mock rtorrent (crates/rstorrent-testkit) and
+// mockDaemon starts the Rust mock rtorrent (crates/blackbird-testkit) and
 // returns its SCGI URL. Set RSTORRENT_TESTKIT to choose the binary.
 func mockDaemon(t *testing.T, torrents int) string {
 	t.Helper()
@@ -32,7 +32,7 @@ func mockDaemon(t *testing.T, torrents int) string {
 	if binary == "" {
 		root, _ := filepath.Abs("../../..")
 		for _, profile := range []string{"release", "debug"} {
-			candidate := filepath.Join(root, "target", profile, "rstorrent-testkit")
+			candidate := filepath.Join(root, "target", profile, "blackbird-testkit")
 			if _, err := os.Stat(candidate); err == nil {
 				binary = candidate
 				break
@@ -83,10 +83,10 @@ func buildMock(t *testing.T) string {
 	t.Helper()
 	buildOnce.Do(func() {
 		root, _ := filepath.Abs("../../..")
-		build := exec.Command("cargo", "build", "--locked", "--bin", "rstorrent-testkit")
+		build := exec.Command("cargo", "build", "--locked", "--bin", "blackbird-testkit")
 		build.Dir, build.Stderr = root, os.Stderr
 		buildOnce.err = build.Run()
-		buildOnce.path = filepath.Join(root, "target", "debug", "rstorrent-testkit")
+		buildOnce.path = filepath.Join(root, "target", "debug", "blackbird-testkit")
 	})
 	if buildOnce.err != nil {
 		t.Fatalf("build the Rust mock daemon or set RSTORRENT_TESTKIT: %v", buildOnce.err)

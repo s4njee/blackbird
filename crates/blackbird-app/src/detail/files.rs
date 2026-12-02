@@ -2,12 +2,12 @@
 
 use std::ops::Range;
 
+use blackbird_core::{Action, format};
 use gpui::{
     AnyElement, Context, IntoElement, MouseButton, MouseDownEvent, ParentElement, Styled, Window,
     div, prelude::*, px, uniform_list,
 };
 use mkit::context_menu::MenuItem;
-use rstorrent_core::{Action, format};
 use rtorrent_rpc::cmd::FilePriority;
 
 use super::tree::Kind;

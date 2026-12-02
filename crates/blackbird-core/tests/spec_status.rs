@@ -3,9 +3,9 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use rstorrent_core::rows::{SlimRow, StaticRow, SwarmRow};
-use rstorrent_core::store::{Scope, StoreConfig, flag};
-use rstorrent_core::{Status, Store};
+use blackbird_core::rows::{SlimRow, StaticRow, SwarmRow};
+use blackbird_core::store::{Scope, StoreConfig, flag};
+use blackbird_core::{Status, Store};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -344,7 +344,7 @@ fn shared_status_spec_is_current() {
     let expected = std::fs::read_to_string(output_path()).unwrap();
     assert!(
         expected == export(),
-        "status-cases.json differs. Regenerate with cargo test -p rstorrent-core spec_export -- --ignored, then review the diff."
+        "status-cases.json differs. Regenerate with cargo test -p blackbird-core spec_export -- --ignored, then review the diff."
     );
 }
 

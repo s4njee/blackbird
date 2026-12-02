@@ -1,10 +1,10 @@
 //! Small shared building blocks: icons, icon buttons, dots and status colors.
 
+use blackbird_core::Status;
 use gpui::{
     App, ClickEvent, ElementId, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled,
     Window, div, prelude::*, px, svg,
 };
-use rstorrent_core::Status;
 
 use crate::assets::{MONO, icon_path};
 use crate::theme::Palette;

@@ -2,8 +2,8 @@
 
 use std::time::{Duration, Instant};
 
-use rstorrent_testkit::fixtures::{self, GenConfig};
-use rstorrent_testkit::mock::{MockConfig, MockServer};
+use blackbird_testkit::fixtures::{self, GenConfig};
+use blackbird_testkit::mock::{MockConfig, MockServer};
 use rtorrent_rpc::{Call, Client, Error, Protocol, Value};
 
 fn s(v: &str) -> Value {

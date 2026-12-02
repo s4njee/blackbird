@@ -34,7 +34,7 @@ pub enum Scenario {
     StoppedComplete,
     /// No data, stopped.
     Stopped,
-    /// No data, stopped, marked queued for rstorrent's queue (`d.custom=rstorrent.queued`).
+    /// No data, stopped, marked queued for Blackbird's queue (`d.custom=rstorrent.queued`).
     Queued,
     /// Full data on disk but unreadable (mode 000), started: a storage error.
     Errored,
@@ -262,7 +262,7 @@ pub fn generate(cfg: &GenConfig) -> Result<Manifest> {
                 "announce",
                 Bencode::str(&format!("http://{}/announce", invalid_host(tracker))),
             ),
-            ("created by", Bencode::str("rstorrent-testkit")),
+            ("created by", Bencode::str("blackbird-testkit")),
             ("creation date", Bencode::Int(1_700_000_000 + i as i64)),
             ("info", info),
         ];

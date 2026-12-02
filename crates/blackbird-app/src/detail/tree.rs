@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use rstorrent_core::rows::FileRow;
+use blackbird_core::rows::FileRow;
 use rtorrent_rpc::cmd::FilePriority;
 
 /// One node: a file (by its index in rtorrent's file list) or a folder.

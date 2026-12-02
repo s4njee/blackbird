@@ -2,8 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use rstorrent_core::Status;
-use rstorrent_core::store::{Cold, Hot, flag};
+use blackbird_core::Status;
+use blackbird_core::store::{Cold, Hot, flag};
 
 /// The Status section of the sidebar. `Completed` matches every complete torrent, seeding
 /// or not (as in the design).

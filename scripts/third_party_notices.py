@@ -43,7 +43,7 @@ OUTPUT = ROOT / "THIRD_PARTY_NOTICES.md"
 STANDARD = ROOT / "scripts" / "licenses"
 
 # The shipped Rust binaries and the targets releases are built for (E36.2).
-RUST_PACKAGES = ["rstorrent-app", "rstorrent-cli"]
+RUST_PACKAGES = ["blackbird-app", "blackbird-cli"]
 RUST_TARGETS = [
     "x86_64-unknown-linux-gnu",
     "aarch64-unknown-linux-gnu",
@@ -58,8 +58,8 @@ EXTRA_ALLOWED = {"OFL-1.1"}
 
 # Assets embedded in the desktop app: (name, licence, licence file).
 ASSETS = [
-    ("Geist and Geist Mono fonts", "OFL-1.1", "crates/rstorrent-app/assets/fonts/LICENSE.txt"),
-    ("Lucide icons", "ISC", "crates/rstorrent-app/assets/icons/LICENSE.txt"),
+    ("Geist and Geist Mono fonts", "OFL-1.1", "crates/blackbird-app/assets/fonts/LICENSE.txt"),
+    ("Lucide icons", "ISC", "crates/blackbird-app/assets/icons/LICENSE.txt"),
 ]
 
 LICENCE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|COPYRIGHT|UNLICENSE|NOTICE)", re.IGNORECASE)

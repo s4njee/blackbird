@@ -4,6 +4,7 @@
 use std::ops::Range;
 use std::sync::{Arc, RwLock};
 
+use blackbird_core::{InfoHash, Store, StoreDelta};
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
@@ -11,7 +12,6 @@ use gpui::{
     UniformListScrollHandle, Window, div, prelude::*, px, relative, uniform_list,
 };
 use mkit::context_menu::{ContextMenu, ItemSelected, MenuItem};
-use rstorrent_core::{InfoHash, Store, StoreDelta};
 
 use super::columns::{Align, ColumnId, ColumnLayout, SPECS};
 use super::model::{RowView, TableModel};
@@ -104,7 +104,7 @@ pub struct TorrentTable {
     /// [`ROW_HEIGHT`] or [`COMPACT_ROW_HEIGHT`] (E9.1 Appearance → density).
     pub row_height: f32,
     menu: Option<(Entity<ContextMenu>, Subscription)>,
-    /// Benchmark mode (`RSTORRENT_AUTOSCROLL=rows-per-frame`): scroll continuously.
+    /// Benchmark mode (`BLACKBIRD_AUTOSCROLL=rows-per-frame`): scroll continuously.
     autoscroll: Option<f32>,
     scroll_offset: f32,
 }
@@ -140,10 +140,10 @@ impl TorrentTable {
             local_files: false,
             row_height: ROW_HEIGHT,
             menu: None,
-            autoscroll: std::env::var("RSTORRENT_AUTOSCROLL")
+            autoscroll: std::env::var("BLACKBIRD_AUTOSCROLL")
                 .ok()
                 .and_then(|v| v.parse().ok())
-                .or_else(|| std::env::var_os("RSTORRENT_PERF_RUN").map(|_| 3.0)),
+                .or_else(|| std::env::var_os("BLACKBIRD_PERF_RUN").map(|_| 3.0)),
             scroll_offset: 0.0,
         }
     }
@@ -309,7 +309,7 @@ impl TorrentTable {
             && self.model.selection.iter().all(|h| {
                 store
                     .id(h)
-                    .is_some_and(|r| store.hot(r).has(rstorrent_core::store::flag::FORCED))
+                    .is_some_and(|r| store.hot(r).has(blackbird_core::store::flag::FORCED))
             })
     }
 

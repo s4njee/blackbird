@@ -1,27 +1,33 @@
-//! rstorrent desktop client.
+//! Blackbird's desktop app (`blackbird-desktop`).
 
+use blackbird_app::assets::{Assets, load_fonts};
+use blackbird_app::instance;
+use blackbird_app::shell::Shell;
+use blackbird_app::state::UiState;
+use blackbird_app::theme::{self, AppTheme};
+use blackbird_core::Config;
 use gpui::{
     App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, point, px, size,
 };
-use rstorrent_app::assets::{Assets, load_fonts};
-use rstorrent_app::instance;
-use rstorrent_app::shell::Shell;
-use rstorrent_app::state::UiState;
-use rstorrent_app::theme::{self, AppTheme};
-use rstorrent_core::Config;
 
 fn main() {
+    // Settings made under the old name (E33.1); before logging starts, as it reads the
+    // environment.
+    let renamed = blackbird_core::legacy::start();
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_env("RSTORRENT_LOG")
+            tracing_subscriber::EnvFilter::try_from_env("BLACKBIRD_LOG")
                 .unwrap_or_else(|_| "warn".into()),
         )
         .init();
-    rstorrent_app::crash::install(rstorrent_app::crash::dir());
-    let config_path = std::env::var_os("RSTORRENT_CONFIG")
+    for message in renamed {
+        tracing::warn!("{message}");
+    }
+    blackbird_app::crash::install(blackbird_app::crash::dir());
+    let config_path = std::env::var_os("BLACKBIRD_CONFIG")
         .map(Into::into)
         .unwrap_or_else(Config::default_path);
-    let state_path = std::env::var_os("RSTORRENT_STATE")
+    let state_path = std::env::var_os("BLACKBIRD_STATE")
         .map(Into::into)
         .unwrap_or_else(UiState::default_path);
     let state = UiState::load(&state_path);
@@ -30,7 +36,7 @@ fn main() {
     let cwd = std::env::current_dir().unwrap_or_default();
     let args = instance::normalize(std::env::args().skip(1), &cwd);
     let socket = instance::socket_path();
-    let single = std::env::var_os("RSTORRENT_MULTI_INSTANCE").is_none();
+    let single = std::env::var_os("BLACKBIRD_MULTI_INSTANCE").is_none();
     if single {
         match instance::forward(&socket, &args) {
             Ok(true) => return,
@@ -51,12 +57,12 @@ fn main() {
         .with_assets(Assets)
         .run(move |cx: &mut App| {
             load_fonts(cx);
-            rstorrent_app::actions::bind(cx);
-            rstorrent_app::prompt::bind(cx);
+            blackbird_app::actions::bind(cx);
+            blackbird_app::prompt::bind(cx);
             cx.bind_keys(mkit::text_field::default_key_bindings());
             cx.bind_keys(mkit::context_menu::default_key_bindings());
             if let Ok(config) = Config::load(&config_path) {
-                for name in rstorrent_app::actions::bind_overrides(cx, &config.keys) {
+                for name in blackbird_app::actions::bind_overrides(cx, &config.keys) {
                     tracing::warn!("ignoring [keys] entry for unknown action {name:?}");
                 }
             }
@@ -86,10 +92,10 @@ fn main() {
                         window_bounds: Some(bounds),
                         window_min_size: Some(size(px(900.), px(560.))),
                         titlebar: Some(TitlebarOptions {
-                            title: Some("rstorrent".into()),
+                            title: Some("Blackbird".into()),
                             ..Default::default()
                         }),
-                        app_id: Some("rstorrent".into()),
+                        app_id: Some("blackbird".into()),
                         ..Default::default()
                     },
                     |window, cx| {

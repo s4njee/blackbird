@@ -1,6 +1,6 @@
 //! Measurements behind the M0 spikes (plan E0.5). Each returns a Markdown report.
 //!
-//! - S1 [`audit`]: does every method rstorrent plans to use exist, and what does it return?
+//! - S1 [`audit`]: does every method Blackbird plans to use exist, and what does it return?
 //! - S2 [`views`]: what does it cost to find "active" torrents with a daemon-side view?
 //! - S3 [`bench`]: how expensive is `d.multicall2` over many torrents, XML vs JSON?
 
@@ -215,7 +215,7 @@ pub async fn audit(client: &Client) -> Result<String> {
         .or_else(|| rows.first().and_then(|r| r.as_array()))
         .and_then(|r| r[0].as_str().map(str::to_owned));
     let Some(hash) = target else {
-        bail!("load some torrents first (rstorrent-testkit load)")
+        bail!("load some torrents first (blackbird-testkit load)")
     };
 
     let mut out = String::new();

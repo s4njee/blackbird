@@ -85,7 +85,7 @@ pub mod flag {
     pub const HASHING: u16 = 1 << 4;
     pub const QUEUED: u16 = 1 << 5;
     pub const PAUSED_BY_US: u16 = 1 << 6;
-    /// Paused, but not by rstorrent: maybe a failed start (spike F6).
+    /// Paused, but not by Blackbird: maybe a failed start (spike F6).
     pub const EXTERNAL_PAUSE: u16 = 1 << 7;
     pub const MULTI_FILE: u16 = 1 << 8;
     pub const PRIVATE: u16 = 1 << 9;
@@ -95,7 +95,7 @@ pub mod flag {
     pub const TRACKERS_FAILING: u16 = 1 << 11;
     /// The view shows this optimistic state until the next poll confirms it (E2.4).
     pub const OPTIMISTIC: u16 = 1 << 12;
-    /// Bypasses rstorrent's queue (`rstorrent.forced=1`, E10.3).
+    /// Bypasses Blackbird's queue (`rstorrent.forced=1`, E10.3).
     pub const FORCED: u16 = 1 << 13;
 }
 
@@ -636,7 +636,7 @@ impl Store {
         delta
     }
 
-    /// Record a queue position rstorrent just wrote (E10).
+    /// Record a queue position Blackbird just wrote (E10).
     pub fn set_queue_position(&mut self, hash: &InfoHash, pos: u32, now: Instant) -> StoreDelta {
         let mut delta = StoreDelta::default();
         let Some(id) = self.id(hash) else {
@@ -655,7 +655,7 @@ impl Store {
         delta
     }
 
-    /// Record a torrent's throttle group (after rstorrent changed it).
+    /// Record a torrent's throttle group (after Blackbird changed it).
     pub fn set_throttle(&mut self, hash: &InfoHash, name: &str, now: Instant) -> StoreDelta {
         let mut delta = StoreDelta::default();
         let Some(id) = self.id(hash) else {

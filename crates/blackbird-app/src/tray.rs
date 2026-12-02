@@ -2,7 +2,7 @@
 //! StatusNotifierItem protocol over D-Bus (KDE, GNOME with AppIndicator, most panels).
 //! Menu clicks come back to the app as [`TrayCommand`]s.
 
-use rstorrent_core::format;
+use blackbird_core::format;
 
 /// What the tray asks the app to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,15 +55,15 @@ impl RsTray {
 
 impl ksni::Tray for RsTray {
     fn id(&self) -> String {
-        "rstorrent".into()
+        "blackbird".into()
     }
 
     fn title(&self) -> String {
-        "rstorrent".into()
+        "Blackbird".into()
     }
 
     fn icon_name(&self) -> String {
-        "rstorrent".into()
+        "blackbird".into()
     }
 
     // Also send pixels, for running without the icon installed.
@@ -73,7 +73,7 @@ impl ksni::Tray for RsTray {
 
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
-            title: "rstorrent".into(),
+            title: "Blackbird".into(),
             description: self.state.tooltip(),
             ..Default::default()
         }
@@ -96,7 +96,7 @@ impl ksni::Tray for RsTray {
         };
         let on = self.state.connected;
         vec![
-            item("Show rstorrent", TrayCommand::Show, true),
+            item("Show Blackbird", TrayCommand::Show, true),
             ksni::MenuItem::Separator,
             item("Pause all", TrayCommand::PauseAll, on),
             item("Resume all", TrayCommand::ResumeAll, on),
@@ -170,8 +170,8 @@ impl Drop for Tray {
 /// The app icon as ARGB32 pixmaps.
 fn icon() -> Vec<ksni::Icon> {
     [
-        &include_bytes!("../../../packaging/linux/icons/rstorrent-32.png")[..],
-        &include_bytes!("../../../packaging/linux/icons/rstorrent-64.png")[..],
+        &include_bytes!("../../../packaging/linux/icons/blackbird-32.png")[..],
+        &include_bytes!("../../../packaging/linux/icons/blackbird-64.png")[..],
     ]
     .iter()
     .filter_map(|png| argb(png))

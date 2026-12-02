@@ -3,14 +3,14 @@
 use std::sync::{Arc, RwLock};
 use std::time::Instant;
 
+use blackbird_app::shell::Shell;
+use blackbird_app::state::UiState;
+use blackbird_app::table::filter::StatusFilter;
+use blackbird_app::theme::{AppTheme, ThemeChoice};
+use blackbird_core::Store;
+use blackbird_core::rows::{SlimRow, StaticRow};
+use blackbird_core::store::Scope;
 use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext};
-use rstorrent_app::shell::Shell;
-use rstorrent_app::state::UiState;
-use rstorrent_app::table::filter::StatusFilter;
-use rstorrent_app::theme::{AppTheme, ThemeChoice};
-use rstorrent_core::Store;
-use rstorrent_core::rows::{SlimRow, StaticRow};
-use rstorrent_core::store::Scope;
 
 fn store() -> Store {
     let hash = |i: usize| format!("{i:040X}");
@@ -53,7 +53,7 @@ fn store() -> Store {
 
 fn setup(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     cx.update(|cx| {
-        rstorrent_app::actions::bind(cx);
+        blackbird_app::actions::bind(cx);
         cx.bind_keys(mkit::text_field::default_key_bindings());
         let theme = AppTheme::resolve(ThemeChoice::Navy, true);
         mkit::core::theme::set_theme(cx, theme.mkit());

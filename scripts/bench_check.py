@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare criterion results with the stored baseline (plan E11.1).
 
-    cargo bench -p rstorrent-core -p rstorrent-app -- --warm-up-time 1 --measurement-time 3
+    cargo bench -p blackbird-core -p blackbird-app -- --warm-up-time 1 --measurement-time 3
     scripts/bench_check.py            # fail on any benchmark > 15% slower than benches/baseline.json
     scripts/bench_check.py --update   # record the current results as the new baseline
 

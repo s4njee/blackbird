@@ -1,13 +1,13 @@
-//! `rstorrent-testkit`: fixtures, mock daemon and M0 spike measurements.
+//! `blackbird-testkit`: fixtures, mock daemon and M0 spike measurements.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use blackbird_testkit::fixtures::{self, GenConfig};
+use blackbird_testkit::mock::{MockConfig, MockServer};
+use blackbird_testkit::spikes;
 use clap::{Parser, Subcommand};
-use rstorrent_testkit::fixtures::{self, GenConfig};
-use rstorrent_testkit::mock::{MockConfig, MockServer};
-use rstorrent_testkit::spikes;
 use rtorrent_rpc::{Client, Endpoint};
 
 #[derive(Parser)]
@@ -33,7 +33,7 @@ enum Command {
     },
     /// Bulk-load a generated set into rtorrent.
     Load {
-        #[arg(long, env = "RSTORRENT_URL")]
+        #[arg(long, env = "BLACKBIRD_URL")]
         url: Endpoint,
         #[arg(long, default_value = "fixtures/manifest.json")]
         manifest: PathBuf,
@@ -58,26 +58,26 @@ enum Command {
     },
     /// S1: audit rtorrent's method surface against the plan's field mapping.
     Audit {
-        #[arg(long, env = "RSTORRENT_URL")]
+        #[arg(long, env = "BLACKBIRD_URL")]
         url: Endpoint,
     },
     /// S2: cost of finding active torrents via views.
     Views {
-        #[arg(long, env = "RSTORRENT_URL")]
+        #[arg(long, env = "BLACKBIRD_URL")]
         url: Endpoint,
         #[arg(long, default_value_t = 5)]
         repeats: usize,
     },
     /// Record real responses as rtorrent-rpc test fixtures.
     Record {
-        #[arg(long, env = "RSTORRENT_URL")]
+        #[arg(long, env = "BLACKBIRD_URL")]
         url: Endpoint,
         #[arg(long, default_value = "crates/rtorrent-rpc/tests/fixtures")]
         out: PathBuf,
     },
     /// S3: d.multicall2 cost by field count and protocol.
     Bench {
-        #[arg(long, env = "RSTORRENT_URL")]
+        #[arg(long, env = "BLACKBIRD_URL")]
         url: Endpoint,
         #[arg(long, default_value_t = 5)]
         repeats: usize,
@@ -158,7 +158,7 @@ fn main() -> Result<()> {
             smol::block_on(spikes::views(&Client::new(url), repeats))?
         ),
         Command::Record { url, out } => {
-            let files = smol::block_on(rstorrent_testkit::record::record(&Client::new(url), &out))?;
+            let files = smol::block_on(blackbird_testkit::record::record(&Client::new(url), &out))?;
             eprintln!("wrote {} fixtures to {}", files.len(), out.display());
         }
         Command::Bench { url, repeats } => println!(

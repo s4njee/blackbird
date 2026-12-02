@@ -10,4 +10,4 @@
 - The daemon runs as the host user so the socket and payload files belong to them. The socket is mode 0666 so nginx (a different uid) can connect. This is test-only.
 - DHT, PEX and UDP trackers are off, and fixture trackers use `.invalid` hosts, so tests never reach the network.
 - Fixtures carry libtorrent fast-resume data, so 10k torrents settle immediately instead of queueing hash checks (S1 F8).
-- The mock daemon in `rstorrent-testkit` mirrors rtorrent's calling conventions, views and per-protocol fault codes. The integration suite checks the fault codes against the real daemon.
+- The mock daemon in `blackbird-testkit` mirrors rtorrent's calling conventions, views and per-protocol fault codes. The integration suite checks the fault codes against the real daemon.

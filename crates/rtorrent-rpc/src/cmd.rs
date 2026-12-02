@@ -3,7 +3,7 @@
 //! Field enums tie every multicall column to its command string and value kind, and the
 //! [`rows!`](crate::rows!) macro declares a row struct whose columns *are* that field list,
 //! so a poll request and its decoder can't drift apart. Builder functions return [`Call`]s
-//! for everything rstorrent sends, with rtorrent's argument quoting applied.
+//! for everything Blackbird sends, with rtorrent's argument quoting applied.
 
 use crate::rows::{Cell, RowSink};
 use crate::{Call, Client, Error, Result, Value, rows};
@@ -81,7 +81,7 @@ fields!(
         PeersAccounted = "d.peers_accounted": Int,
         PeersConnected = "d.peers_connected": Int,
         PeersNotConnected = "d.peers_not_connected": Int,
-        /// The ruTorrent-compatible label (rstorrent category).
+        /// The ruTorrent-compatible label (Blackbird category).
         Custom1 = "d.custom1": Str,
         LoadDate = "d.load_date": Int,
         CreationDate = "d.creation_date": Int,
@@ -108,13 +108,13 @@ fields!(
         TrackerNextAnnounce = "cat=\"$t.multicall=,t.activity_time_next=,cat=|\"": Str,
         /// ruTorrent's add time (`d.custom=addtime`), a decimal string.
         AddTime = "d.custom=addtime": Str,
-        /// rstorrent queue position (E10), a decimal string or empty.
+        /// Blackbird queue position (E10), a decimal string or empty.
         QueuePosition = "d.custom=rstorrent.qpos": Str,
-        /// `"1"` while the torrent waits in rstorrent's queue (E10).
+        /// `"1"` while the torrent waits in Blackbird's queue (E10).
         Queued = "d.custom=rstorrent.queued": Str,
-        /// `"1"` when rstorrent itself paused the torrent (spike S1 F6).
+        /// `"1"` when Blackbird itself paused the torrent (spike S1 F6).
         PausedByRstorrent = "d.custom=rstorrent.paused": Str,
-        /// `"1"` when the torrent bypasses rstorrent's queue (E10.3).
+        /// `"1"` when the torrent bypasses Blackbird's queue (E10.3).
         Forced = "d.custom=rstorrent.forced": Str,
         /// Every tracker URL, each followed by `|` (spike F10).
         TrackerUrls = "cat=\"$t.multicall=,t.url=,cat=|\"": Str,
@@ -395,7 +395,7 @@ pub mod d {
         )
     }
 
-    /// The ruTorrent-compatible label (rstorrent category).
+    /// The ruTorrent-compatible label (Blackbird category).
     pub fn custom1_set(hash: &str, label: &str) -> Call {
         Call::new("d.custom1.set", vec![target(hash), Value::from(label)])
     }

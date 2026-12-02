@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use rstorrent_testkit::mock::{MockConfig, MockServer, TlsIdentity};
+use blackbird_testkit::mock::{MockConfig, MockServer, TlsIdentity};
 use rtorrent_rpc::tls::{self, Fingerprint};
 use rtorrent_rpc::{Call, Client, Endpoint, Error, Protocol, Value};
 
@@ -225,7 +225,7 @@ fn bulk_calls_get_the_longer_timeout() {
 #[test]
 fn binary_payloads_fall_back_to_xml_on_json_clients() {
     let dir = tempfile::tempdir().unwrap();
-    let m = rstorrent_testkit::fixtures::generate(&rstorrent_testkit::fixtures::GenConfig {
+    let m = blackbird_testkit::fixtures::generate(&blackbird_testkit::fixtures::GenConfig {
         count: 1,
         seed: 3,
         out: dir.path().into(),

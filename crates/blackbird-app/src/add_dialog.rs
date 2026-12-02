@@ -4,6 +4,8 @@
 
 use std::path::PathBuf;
 
+use blackbird_core::torrent::{Magnet, TorrentInfo, with_fast_resume};
+use blackbird_core::{AddRequest, AddSource, InfoHash, format};
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     IntoElement, ParentElement, Render, SharedString, Styled, Window, div, prelude::*, px,
@@ -11,8 +13,6 @@ use gpui::{
 };
 use mkit::text_area::TextArea;
 use mkit::text_field::TextField;
-use rstorrent_core::torrent::{Magnet, TorrentInfo, with_fast_resume};
-use rstorrent_core::{AddRequest, AddSource, InfoHash, format};
 use rtorrent_rpc::cmd::{FilePriority, LoadOption};
 
 use crate::actions::{FocusNext, FocusPrevious};
@@ -326,7 +326,7 @@ impl AddDialog {
         if self.queue && self.top {
             // Position 0 sorts first; the engine renumbers the queue afterwards.
             options.push(LoadOption::Custom(
-                rstorrent_core::queue::POSITION_KEY.into(),
+                blackbird_core::queue::POSITION_KEY.into(),
                 "0".into(),
             ));
         }
@@ -563,15 +563,15 @@ impl AddDialog {
 
 /// The add dialog's tree: rtorrent-shaped rows from the .torrent's file list.
 fn file_tree(
-    info: &rstorrent_core::torrent::TorrentInfo,
+    info: &blackbird_core::torrent::TorrentInfo,
     priorities: &[FilePriority],
     prev: Option<&FileTree>,
 ) -> FileTree {
-    let rows: Vec<rstorrent_core::rows::FileRow> = info
+    let rows: Vec<blackbird_core::rows::FileRow> = info
         .files
         .iter()
         .zip(priorities)
-        .map(|(f, p)| rstorrent_core::rows::FileRow {
+        .map(|(f, p)| blackbird_core::rows::FileRow {
             path: f.path.clone(),
             size_bytes: f.length,
             size_chunks: 0,

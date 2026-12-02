@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=rstorrent
+Name=Blackbird
 GenericName=BitTorrent Client
 Comment=Desktop client for rtorrent
-Exec=rstorrent %U
-Icon=rstorrent
+Exec=blackbird-desktop %U
+Icon=blackbird
 Terminal=false
 Categories=Network;FileTransfer;P2P;
 MimeType=x-scheme-handler/magnet;application/x-bittorrent;
-StartupWMClass=rstorrent
+StartupWMClass=blackbird
 Keywords=torrent;bittorrent;magnet;rtorrent;

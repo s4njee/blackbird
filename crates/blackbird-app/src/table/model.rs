@@ -8,10 +8,10 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use blackbird_core::format;
+use blackbird_core::store::{Changed, Cold, Hot, RowId, Store, StoreDelta, flag};
+use blackbird_core::{InfoHash, Status};
 use gpui::SharedString;
-use rstorrent_core::format;
-use rstorrent_core::store::{Changed, Cold, Hot, RowId, Store, StoreDelta, flag};
-use rstorrent_core::{InfoHash, Status};
 
 use super::columns::ColumnId;
 use super::filter::{Compiled, Filter, SearchKeys, StatusFilter};
@@ -31,7 +31,7 @@ pub struct RowView {
     pub progress: f32,
     pub progress_text: SharedString,
     pub status: Status,
-    /// Paused, but not by rstorrent (spike F6): the UI shows a hint.
+    /// Paused, but not by Blackbird (spike F6): the UI shows a hint.
     pub external_pause: bool,
     /// The Status cell: the status, "Paused*" for an external pause, "Fetching metadata"
     /// for a magnet that has none yet (E6.2).
@@ -53,7 +53,7 @@ pub struct RowView {
     pub category: SharedString,
     pub completed_on: SharedString,
     pub info_hash: SharedString,
-    /// "↓ 300 KiB/s ↑ 40 KiB/s" for torrents in an rstorrent throttle group.
+    /// "↓ 300 KiB/s ↑ 40 KiB/s" for torrents in a Blackbird throttle group.
     pub limits: SharedString,
     pub message: SharedString,
     pub keys: SearchKeys,
@@ -176,10 +176,10 @@ fn limits_text(throttle: &str) -> String {
         if kib == 0 {
             "∞".to_owned()
         } else {
-            rstorrent_core::format::rate(kib * 1024)
+            blackbird_core::format::rate(kib * 1024)
         }
     };
-    match rstorrent_core::engine::parse_throttle_group(throttle) {
+    match blackbird_core::engine::parse_throttle_group(throttle) {
         Some((d, u)) => format!("↓ {} ↑ {}", cap(d), cap(u)),
         None if throttle.is_empty() => String::new(),
         // A group set up outside rstorrent.
@@ -490,7 +490,7 @@ impl TableModel {
             }
             if !faceted || (s_ok && c_ok && q_ok) {
                 *trs.entry(k.group.clone()).or_default() += 1;
-                if h.has(rstorrent_core::store::flag::TRACKERS_FAILING) {
+                if h.has(blackbird_core::store::flag::TRACKERS_FAILING) {
                     f.failing += 1;
                 }
             }
@@ -767,8 +767,8 @@ impl TableModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rstorrent_core::rows::{SlimRow, StaticRow};
-    use rstorrent_core::store::Scope;
+    use blackbird_core::rows::{SlimRow, StaticRow};
+    use blackbird_core::store::Scope;
     use std::time::Instant;
 
     fn hash(i: usize) -> String {
@@ -1020,8 +1020,8 @@ mod tests {
 #[cfg(test)]
 mod bench {
     use super::*;
-    use rstorrent_core::rows::{SlimRow, StaticRow};
-    use rstorrent_core::store::Scope;
+    use blackbird_core::rows::{SlimRow, StaticRow};
+    use blackbird_core::store::Scope;
     use std::time::Instant;
 
     /// UI-thread cost of one busy Active poll: 2,500 of 10k rows change rates.
@@ -1085,8 +1085,8 @@ mod bench {
 mod filter_tests {
     use super::*;
     use crate::table::filter::{Filter, StatusFilter, TrackerFilter};
-    use rstorrent_core::rows::{SlimRow, StaticRow};
-    use rstorrent_core::store::Scope;
+    use blackbird_core::rows::{SlimRow, StaticRow};
+    use blackbird_core::store::Scope;
     use std::time::Instant;
 
     fn hash(i: usize) -> String {

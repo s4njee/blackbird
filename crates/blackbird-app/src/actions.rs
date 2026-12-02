@@ -4,7 +4,7 @@
 use gpui::{App, KeyBinding, actions};
 
 actions!(
-    rstorrent,
+    blackbird,
     [
         AddTorrent,
         AddMagnet,
@@ -43,7 +43,7 @@ actions!(
 );
 
 /// Where a binding applies: everywhere in the main window, or only in the table.
-pub const WINDOW: &str = "RstorrentWindow";
+pub const WINDOW: &str = "BlackbirdWindow";
 pub const TABLE: &str = "TorrentTable";
 pub const FILTER_BOX: &str = "FilterBox";
 

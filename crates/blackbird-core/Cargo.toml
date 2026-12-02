@@ -1,6 +1,6 @@
 [package]
-name = "rstorrent-core"
-description = "Domain model, poll scheduler and derived state for rstorrent (no GUI dependency)"
+name = "blackbird-core"
+description = "Domain model, poll scheduler and derived state for Blackbird (no GUI dependency)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -31,7 +31,7 @@ async-io.workspace = true
 futures-lite.workspace = true
 fastrand.workspace = true
 tempfile.workspace = true
-rstorrent-testkit.workspace = true
+blackbird-testkit.workspace = true
 criterion.workspace = true
 
 [[bench]]

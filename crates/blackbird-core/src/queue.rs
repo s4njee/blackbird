@@ -1,4 +1,4 @@
-//! The client-managed queue (plan E10). rtorrent has no download queue, so rstorrent keeps
+//! The client-managed queue (plan E10). rtorrent has no download queue, so Blackbird keeps
 //! one: positions live on the daemon (`d.custom=rstorrent.qpos`), waiting torrents are
 //! stopped and marked `rstorrent.queued=1`, and `rstorrent.forced=1` bypasses the queue.
 //! Everything here is pure; the engine applies the decisions.

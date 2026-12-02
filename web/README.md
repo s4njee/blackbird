@@ -119,7 +119,7 @@ Browsers follow the daemon over the WebSocket at `/api/live` (see the [wire cont
 `cmd/loadgen` measures many browsers at once. With the mock daemon and a server whose `[daemon] url` points at it:
 
 ```sh
-cargo run --release -p rstorrent-testkit --bin testkit -- mock --torrents 10000 --tcp 127.0.0.1:15500
+cargo run --release -p blackbird-testkit -- mock --torrents 10000 --tcp 127.0.0.1:15500
 RSTORRENT_LOADGEN_PASSWORD=... go run ./cmd/loadgen --url http://127.0.0.1:8080 --user admin \
   --clients 20 --duration 60s --pid "$(pgrep -f 'rstorrent-web serve')"
 ```
@@ -128,7 +128,7 @@ It prints per-browser wire traffic, frames per second by type, sequence gaps, an
 
 ## Browser tests
 
-`pnpm -C web/ui e2e` builds the console (with the component gallery at `/dev/gallery`), starts the Rust mock daemon with 300 torrents and a fresh server, and runs the Playwright specs in Chromium. Build the mock first with `cargo build --release -p rstorrent-testkit`. Screenshot baselines live in `web/ui/e2e/screens.spec.ts-snapshots`; refresh them with `--update-snapshots` after an intended visual change. The scrolling and sorting check runs in Chromium and Firefox at a larger size:
+`pnpm -C web/ui e2e` builds the console (with the component gallery at `/dev/gallery`), starts the Rust mock daemon with 300 torrents and a fresh server, and runs the Playwright specs in Chromium. Build the mock first with `cargo build --release -p blackbird-testkit`. Screenshot baselines live in `web/ui/e2e/screens.spec.ts-snapshots`; refresh them with `--update-snapshots` after an intended visual change. The scrolling and sorting check runs in Chromium and Firefox at a larger size:
 
 ```sh
 RSTORRENT_E2E_TORRENTS=10000 pnpm -C web/ui e2e --grep perf-scroll

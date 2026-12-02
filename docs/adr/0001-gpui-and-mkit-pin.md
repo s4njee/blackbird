@@ -12,7 +12,7 @@ GPUI has no stable release. mkit (`s4njee/mkit`), the component kit behind the d
 - Depend on `gpui-pre =0.3.5` (crate alias `gpui`) and `gpui-pre-platform =0.3.5` with the `wayland` and `x11` features. These are exactly the versions mkit pins.
 - Depend on mkit by git at rev `7d4511a3ae6948ce02e08ed507cc84eab6f2b1ad`, with `default-features = false` so only the components we use are compiled. (The `mkit` name on crates.io belongs to an unrelated crate.)
 - Upgrade GPUI only together with mkit, in a dedicated PR.
-- Only `rstorrent-app` depends on GPUI. `rtorrent-rpc`, `rstorrent-core`, `rstorrent-cli` and `rstorrent-testkit` stay GUI-free.
+- Only `blackbird-app` depends on GPUI. `rtorrent-rpc`, `blackbird-core`, `blackbird-cli` and `blackbird-testkit` stay GUI-free.
 
 ## Consequences
 

@@ -6,6 +6,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
+use blackbird_core::Status;
+use blackbird_core::engine::{ConnectionState, GlobalStats, MoveData, PollStats};
+use blackbird_core::format;
+use blackbird_core::profile::KeyringStore;
+use blackbird_core::store::flag;
+use blackbird_core::{
+    Action, Config, EngineHandle, Event, InfoHash, Profile, SecretStore, Store, engine,
+};
 use gpui::{
     AnyElement, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, FontWeight, Hsla,
     IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render,
@@ -13,14 +21,6 @@ use gpui::{
 };
 use mkit::context_menu::{ContextMenu, ItemSelected, MenuItem};
 use mkit::text_field::{InputChanged, TextField};
-use rstorrent_core::Status;
-use rstorrent_core::engine::{ConnectionState, GlobalStats, MoveData, PollStats};
-use rstorrent_core::format;
-use rstorrent_core::profile::KeyringStore;
-use rstorrent_core::store::flag;
-use rstorrent_core::{
-    Action, Config, EngineHandle, Event, InfoHash, Profile, SecretStore, Store, engine,
-};
 
 use crate::actions::*;
 use crate::add_dialog::{AddContext, AddDialog, AddEvent, AddItem, Mode, load_files};
@@ -39,14 +39,14 @@ use crate::table::view::{
 };
 use crate::theme::{self, AppTheme, Palette, ThemeChoice, palette};
 use crate::ui::{dot, icon, icon_button, label, mono, status_color, tab_stop};
-use rstorrent_core::queue::QueueMove;
+use blackbird_core::queue::QueueMove;
 
 enum Splitter {
     Sidebar { start_x: Pixels, start_width: f32 },
     Details { start_y: Pixels, start_height: f32 },
 }
 
-/// Frame intervals for the optional overlay (`RSTORRENT_FRAME_STATS=1`, plan E4.1).
+/// Frame intervals for the optional overlay (`BLACKBIRD_FRAME_STATS=1`, plan E4.1).
 #[derive(Default)]
 struct FrameStats {
     last: Option<Instant>,
@@ -83,7 +83,7 @@ impl FrameStats {
     }
 }
 
-/// A scripted UI perf run (`RSTORRENT_PERF_RUN=seconds`, plan E11.1): scroll, re-sort every
+/// A scripted UI perf run (`BLACKBIRD_PERF_RUN=seconds`, plan E11.1): scroll, re-sort every
 /// 5 s, then report frame-interval percentiles against NFR-2 and exit.
 struct PerfRun {
     /// Measuring starts after a warm-up (the first sync of 10k torrents is not NFR-2).
@@ -97,7 +97,7 @@ struct PerfRun {
 
 impl PerfRun {
     fn from_env() -> Option<Self> {
-        let secs: u64 = std::env::var("RSTORRENT_PERF_RUN").ok()?.parse().ok()?;
+        let secs: u64 = std::env::var("BLACKBIRD_PERF_RUN").ok()?.parse().ok()?;
         let now = Instant::now();
         // Give the first sync time to land before measuring.
         let from = now + Duration::from_secs(10);
@@ -302,7 +302,7 @@ impl Shell {
             splitter: None,
             focus: cx.focus_handle(),
             toast: None,
-            frames: std::env::var_os("RSTORRENT_FRAME_STATS").map(|_| FrameStats::default()),
+            frames: std::env::var_os("BLACKBIRD_FRAME_STATS").map(|_| FrameStats::default()),
             perf: PerfRun::from_env(),
             _subscriptions: subs,
         }
@@ -318,8 +318,8 @@ impl Shell {
     ) -> Self {
         let dir = std::env::temp_dir();
         let mut shell = Self::build(
-            dir.join("rstorrent-offline-config.toml"),
-            dir.join("rstorrent-offline-state.toml"),
+            dir.join("blackbird-offline-config.toml"),
+            dir.join("blackbird-offline-state.toml"),
             state,
             window,
             cx,
@@ -432,7 +432,7 @@ impl Shell {
                     self.detail.update(cx, |_, cx| cx.notify());
                 }
                 // Dev hook for screenshots: run one row command on the first row once loaded.
-                if let Some(cmd) = std::env::var("RSTORRENT_DEMO_COMMAND").ok().filter(|_| {
+                if let Some(cmd) = std::env::var("BLACKBIRD_DEMO_COMMAND").ok().filter(|_| {
                     self.demo_deltas += 1;
                     self.demo_deltas == 3
                 }) {
@@ -480,7 +480,7 @@ impl Shell {
                 }
             }
             Event::Detail(d) => {
-                if let rstorrent_core::engine::Detail::Peers(_, peers) = &d
+                if let blackbird_core::engine::Detail::Peers(_, peers) = &d
                     && peers.iter().any(|p| p.incoming)
                 {
                     self.incoming_seen = Some(Instant::now());
@@ -828,7 +828,7 @@ impl Shell {
                             match &r.source {
                                 // The client downloads .torrent links itself, so a remote
                                 // daemon needs no internet access of its own (E6.2).
-                                rstorrent_core::AddSource::Uri { uri, .. }
+                                blackbird_core::AddSource::Uri { uri, .. }
                                     if uri.starts_with("http://")
                                         || uri.starts_with("https://") =>
                                 {
@@ -884,8 +884,8 @@ impl Shell {
     }
 
     /// Download a `.torrent` URL, then add it as raw data (E6.2).
-    fn fetch_and_add(request: rstorrent_core::AddRequest, cx: &mut Context<Self>) {
-        let rstorrent_core::AddSource::Uri { uri, .. } = request.source.clone() else {
+    fn fetch_and_add(request: blackbird_core::AddRequest, cx: &mut Context<Self>) {
+        let blackbird_core::AddSource::Uri { uri, .. } = request.source.clone() else {
             return;
         };
         let url = uri.clone();
@@ -893,7 +893,7 @@ impl Shell {
             let bytes = rtorrent_rpc::transport::http_get(&url, 16 << 20, Duration::from_secs(30))
                 .await
                 .map_err(|e| e.to_string())?;
-            let info = rstorrent_core::torrent::TorrentInfo::parse(&bytes)
+            let info = blackbird_core::torrent::TorrentInfo::parse(&bytes)
                 .map_err(|e| format!("not a .torrent file ({e})"))?;
             Ok::<_, String>((bytes, info.hash))
         });
@@ -903,8 +903,8 @@ impl Shell {
                 match (result, &this.engine) {
                     (Ok((bytes, hash)), Some(e)) => {
                         e.send(
-                            Action::Add(rstorrent_core::AddRequest {
-                                source: rstorrent_core::AddSource::Torrent { bytes, hash },
+                            Action::Add(blackbird_core::AddRequest {
+                                source: blackbird_core::AddSource::Torrent { bytes, hash },
                                 ..request
                             }),
                             vec![],
@@ -1029,7 +1029,7 @@ impl Shell {
             .iter()
             .filter_map(|h| store.id(h).map(|r| store.cold(r).name.to_string()))
             .collect();
-        let plan = rstorrent_core::paths::plan_delete(&store, targets, dirs::home_dir().as_deref());
+        let plan = blackbird_core::paths::plan_delete(&store, targets, dirs::home_dir().as_deref());
         let local = self.local_files();
         let roots = self
             .profile
@@ -1043,7 +1043,7 @@ impl Shell {
         } else {
             plan.paths
                 .iter()
-                .find(|(_, p)| !rstorrent_core::paths::under_root(p, &roots))
+                .find(|(_, p)| !blackbird_core::paths::under_root(p, &roots))
                 .map(|(_, p)| {
                     format!(
                         "{p} is outside this profile's download roots, so nothing will be deleted."
@@ -1069,7 +1069,7 @@ impl Shell {
         let Some(engine) = &self.engine else { return };
         let paths: Vec<String> = if with_data {
             let store = self.store.read().unwrap();
-            rstorrent_core::paths::plan_delete(&store, &targets, dirs::home_dir().as_deref())
+            blackbird_core::paths::plan_delete(&store, &targets, dirs::home_dir().as_deref())
                 .paths
                 .into_iter()
                 .map(|(_, p)| p)
@@ -1457,7 +1457,7 @@ impl Shell {
             targets
                 .first()
                 .and_then(|h| store.id(h))
-                .and_then(|r| rstorrent_core::engine::parse_throttle_group(&store.cold(r).throttle))
+                .and_then(|r| blackbird_core::engine::parse_throttle_group(&store.cold(r).throttle))
                 .unwrap_or((0, 0))
         };
         let n = targets.len();
@@ -1630,7 +1630,7 @@ impl Shell {
     }
 
     /// Desktop notifications for finished and failed torrents (E9.3).
-    fn notify(&mut self, d: &rstorrent_core::StoreDelta) {
+    fn notify(&mut self, d: &blackbird_core::StoreDelta) {
         if self.notify_after.is_none_or(|t| Instant::now() < t) || d.transitions.is_empty() {
             return;
         }
@@ -1673,7 +1673,7 @@ impl Shell {
         std::thread::spawn(move || {
             for (title, body) in notes {
                 if let Err(e) = notify_rust::Notification::new()
-                    .appname("rstorrent")
+                    .appname("Blackbird")
                     .summary(&title)
                     .body(&body)
                     .show()
@@ -1818,7 +1818,7 @@ impl Shell {
                     roots
                         .iter()
                         .any(|r| r.trim_end_matches('/') == p.trim_end_matches('/'))
-                        || rstorrent_core::paths::under_root(p, &roots)
+                        || blackbird_core::paths::under_root(p, &roots)
                 };
                 let sources: Vec<String> = {
                     let store = self.store.read().unwrap();
@@ -1826,7 +1826,7 @@ impl Shell {
                         .iter()
                         .filter_map(|h| store.id(h))
                         .filter_map(|r| {
-                            rstorrent_core::paths::data_path(
+                            blackbird_core::paths::data_path(
                                 &store.cold(r).directory,
                                 &store.cold(r).name,
                                 store.hot(r).has(flag::MULTI_FILE),
@@ -2717,7 +2717,7 @@ impl Shell {
 }
 
 /// A magnet URI for copying.
-fn magnet(hash: &InfoHash, name: &str, trackers: &[rstorrent_core::store::Text]) -> String {
+fn magnet(hash: &InfoHash, name: &str, trackers: &[blackbird_core::store::Text]) -> String {
     let enc = |s: &str| {
         s.bytes()
             .map(|b| match b {
@@ -2819,7 +2819,7 @@ impl Render for Shell {
                 _ if what == "global-limits" => self.global_limits(window, cx),
                 _ if what == "alt" => self.set_alt(true, cx),
                 // Checks the crash reporter end to end (E11.2).
-                _ if what == "panic" => panic!("RSTORRENT_DEMO_COMMAND asked for a panic"),
+                _ if what == "panic" => panic!("BLACKBIRD_DEMO_COMMAND asked for a panic"),
                 _ => {}
             },
             Some(Deferred::NewCategory) => self.open_prompt(
@@ -3057,7 +3057,7 @@ enum Deferred {
     Remove(bool),
     Move,
     Limits,
-    /// The screenshot hook's app-level commands (`RSTORRENT_DEMO_COMMAND=app:…`).
+    /// The screenshot hook's app-level commands (`BLACKBIRD_DEMO_COMMAND=app:…`).
     Demo(String),
     NewCategory,
     Category(String),
@@ -3065,7 +3065,7 @@ enum Deferred {
 
 /// The directory a torrent's data sits in (its save directory, before rtorrent appends the
 /// name of a multi-file torrent).
-fn storage_dir(h: &rstorrent_core::store::Hot, c: &rstorrent_core::store::Cold) -> String {
+fn storage_dir(h: &blackbird_core::store::Hot, c: &blackbird_core::store::Cold) -> String {
     let dir = c.directory.trim_end_matches('/');
     if h.has(flag::MULTI_FILE) {
         std::path::Path::new(dir)

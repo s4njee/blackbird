@@ -1,6 +1,6 @@
 [package]
-name = "rstorrent-cli"
-description = "Headless debug CLI for rstorrent"
+name = "blackbird-cli"
+description = "Headless debug CLI for Blackbird"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ license.workspace = true
 
 [dependencies]
 rtorrent-rpc.workspace = true
-rstorrent-core.workspace = true
+blackbird-core.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 smol.workspace = true
@@ -18,5 +18,5 @@ futures-lite.workspace = true
 async-io.workspace = true
 
 [dev-dependencies]
-rstorrent-testkit.workspace = true
+blackbird-testkit.workspace = true
 tempfile.workspace = true

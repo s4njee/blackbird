@@ -22,8 +22,8 @@ export default defineConfig({
   workers: 1,
   webServer: [
     ...(!daemonUrl ? [{
-      // The Rust mock rtorrent (cargo build --release -p rstorrent-testkit).
-      command: `../../target/release/rstorrent-testkit mock --torrents ${torrents} --tcp 127.0.0.1:15600`,
+      // The Rust mock rtorrent (cargo build --release -p blackbird-testkit).
+      command: `../../target/release/blackbird-testkit mock --torrents ${torrents} --tcp 127.0.0.1:15600`,
       port: 15600,
     }] : []),
     {

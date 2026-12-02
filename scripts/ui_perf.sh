@@ -7,12 +7,12 @@ set -euo pipefail
 secs=${1:-120}
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-cargo build --release -q -p rstorrent-app -p rstorrent-testkit
+cargo build --release -q -p blackbird-app -p blackbird-testkit
 tmp=$(mktemp -d)
 trap 'kill $mock 2>/dev/null || true; rm -rf "$tmp"' EXIT
-target/release/rstorrent-testkit mock --torrents 10000 --tcp 127.0.0.1:15994 >"$tmp/mock.log" 2>&1 &
+target/release/blackbird-testkit mock --torrents 10000 --tcp 127.0.0.1:15994 >"$tmp/mock.log" 2>&1 &
 mock=$!
 sleep 1
 printf 'default_profile = "perf"\n\n[[profile]]\nname = "perf"\nurl = "scgi://127.0.0.1:15994"\n' >"$tmp/config.toml"
-RSTORRENT_MULTI_INSTANCE=1 RSTORRENT_PERF_RUN="$secs" RSTORRENT_CONFIG="$tmp/config.toml" \
-  RSTORRENT_STATE="$tmp/state.toml" RSTORRENT_CRASH_DIR="$tmp/crash" target/release/rstorrent
+BLACKBIRD_MULTI_INSTANCE=1 BLACKBIRD_PERF_RUN="$secs" BLACKBIRD_CONFIG="$tmp/config.toml" \
+  BLACKBIRD_STATE="$tmp/state.toml" BLACKBIRD_CRASH_DIR="$tmp/crash" target/release/blackbird-desktop

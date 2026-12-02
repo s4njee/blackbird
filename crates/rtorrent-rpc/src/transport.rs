@@ -154,7 +154,7 @@ impl HttpTransport {
         reused: bool,
     ) -> Result<Vec<u8>, Failure> {
         let mut head = format!(
-            "POST {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: rstorrent/{}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nAccept: */*\r\n",
+            "POST {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: Blackbird/{}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nAccept: */*\r\n",
             self.url.path,
             self.url.authority(),
             env!("CARGO_PKG_VERSION"),
@@ -376,7 +376,7 @@ async fn get_once(url: &HttpUrl, max_body: usize) -> Result<(Head, Vec<u8>)> {
     let transport = HttpTransport::new(url.clone(), None, None);
     let mut conn = transport.connect().await?;
     let request = format!(
-        "GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: rstorrent/{}\r\nAccept: application/x-bittorrent, */*\r\nConnection: close\r\n\r\n",
+        "GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: Blackbird/{}\r\nAccept: application/x-bittorrent, */*\r\nConnection: close\r\n\r\n",
         url.path,
         url.authority(),
         env!("CARGO_PKG_VERSION")

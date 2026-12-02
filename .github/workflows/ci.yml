@@ -47,7 +47,7 @@ jobs:
           key: go-rpc-mock
       - name: Build the RPC mock daemon
         working-directory: .
-        run: cargo build --locked --bin rstorrent-testkit
+        run: cargo build --locked --bin blackbird-testkit
       - name: Install Go checks
         run: |
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
@@ -123,7 +123,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@1.98.0
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p rstorrent-testkit --features integration --test integration --locked
+      - run: cargo test -p blackbird-testkit --features integration --test integration --locked
 
   bench:
     name: performance gate (> 15% slower than benches/baseline.json fails)
@@ -138,7 +138,7 @@ jobs:
             libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libssl-dev pkg-config
       - uses: dtolnay/rust-toolchain@1.98.0
       - uses: Swatinem/rust-cache@v2
-      - run: cargo bench --locked -p rstorrent-core -p rstorrent-app --bench scale --bench table -- --warm-up-time 1 --measurement-time 3
+      - run: cargo bench --locked -p blackbird-core -p blackbird-app --bench scale --bench table -- --warm-up-time 1 --measurement-time 3
       - run: python3 scripts/bench_check.py
 
   fuzz:

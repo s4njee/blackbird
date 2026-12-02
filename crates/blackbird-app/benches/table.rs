@@ -3,14 +3,14 @@
 
 use std::time::Instant;
 
+use blackbird_app::state::SortState;
+use blackbird_app::table::columns::ColumnId;
+use blackbird_app::table::filter::{Filter, StatusFilter};
+use blackbird_app::table::model::TableModel;
+use blackbird_core::Store;
+use blackbird_core::rows::{SlimRow, StaticRow};
+use blackbird_core::store::Scope;
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
-use rstorrent_app::state::SortState;
-use rstorrent_app::table::columns::ColumnId;
-use rstorrent_app::table::filter::{Filter, StatusFilter};
-use rstorrent_app::table::model::TableModel;
-use rstorrent_core::Store;
-use rstorrent_core::rows::{SlimRow, StaticRow};
-use rstorrent_core::store::Scope;
 
 const SIZES: [usize; 3] = [1_000, 10_000, 50_000];
 const WORDS: [&str; 8] = [

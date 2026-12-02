@@ -4,15 +4,15 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use blackbird_app::limits_dialog::{LimitsDialog, LimitsEvent};
+use blackbird_app::theme::{AppTheme, ThemeChoice};
 use gpui::{Focusable, TestAppContext};
-use rstorrent_app::limits_dialog::{LimitsDialog, LimitsEvent};
-use rstorrent_app::theme::{AppTheme, ThemeChoice};
 
 #[gpui::test]
 fn tab_cycles_and_enter_respects_the_focused_button(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        rstorrent_app::actions::bind(cx);
-        rstorrent_app::prompt::bind(cx);
+        blackbird_app::actions::bind(cx);
+        blackbird_app::prompt::bind(cx);
         cx.bind_keys(mkit::text_field::default_key_bindings());
         let theme = AppTheme::resolve(ThemeChoice::Navy, true);
         mkit::core::theme::set_theme(cx, theme.mkit());
@@ -37,17 +37,17 @@ fn tab_cycles_and_enter_respects_the_focused_button(cx: &mut TestAppContext) {
         dialog.update_in(cx, |d, window, cx| d.focus_debug(window, cx))
     };
     assert_eq!(focused(cx), Some(0), "the download field starts focused");
-    cx.dispatch_action(rstorrent_app::actions::FocusNext);
+    cx.dispatch_action(blackbird_app::actions::FocusNext);
     assert_eq!(focused(cx), Some(1), "upload field");
-    cx.dispatch_action(rstorrent_app::actions::FocusNext);
+    cx.dispatch_action(blackbird_app::actions::FocusNext);
     assert_eq!(focused(cx), Some(2), "Cancel");
-    cx.dispatch_action(rstorrent_app::actions::FocusNext);
-    cx.dispatch_action(rstorrent_app::actions::FocusNext);
+    cx.dispatch_action(blackbird_app::actions::FocusNext);
+    cx.dispatch_action(blackbird_app::actions::FocusNext);
     assert_eq!(focused(cx), Some(0), "wraps around");
-    cx.dispatch_action(rstorrent_app::actions::FocusPrevious);
-    cx.dispatch_action(rstorrent_app::actions::FocusPrevious);
+    cx.dispatch_action(blackbird_app::actions::FocusPrevious);
+    cx.dispatch_action(blackbird_app::actions::FocusPrevious);
     assert_eq!(focused(cx), Some(2), "Shift+Tab goes back to Cancel");
-    cx.dispatch_action(rstorrent_app::prompt::Submit);
+    cx.dispatch_action(blackbird_app::prompt::Submit);
     assert_eq!(*events.borrow(), vec!["cancel"], "Enter on Cancel cancels");
     let _ = dialog.read_with(cx, |d, cx| d.focus_handle(cx));
 }

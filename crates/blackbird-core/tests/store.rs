@@ -2,9 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use rstorrent_core::rows::{SlimRow, StaticRow, SwarmRow};
-use rstorrent_core::store::{Changed, Scope, flag};
-use rstorrent_core::{InfoHash, Status, Store};
+use blackbird_core::rows::{SlimRow, StaticRow, SwarmRow};
+use blackbird_core::store::{Changed, Scope, flag};
+use blackbird_core::{InfoHash, Status, Store};
 
 fn hash(i: usize) -> String {
     format!("{i:040X}")

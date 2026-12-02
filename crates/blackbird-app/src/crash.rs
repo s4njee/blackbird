@@ -1,4 +1,4 @@
-//! Crash reports (plan E11.2): a panic hook writes one to `~/.local/state/rstorrent/crash/`,
+//! Crash reports (plan E11.2): a panic hook writes one to `~/.local/state/blackbird/crash/`,
 //! and the next launch says so.
 
 use std::path::{Path, PathBuf};
@@ -13,15 +13,15 @@ use crate::prompt::{CONTEXT, Cancel, Submit};
 use crate::theme::palette;
 use crate::ui::{FocusOrder, focus_ring};
 
-/// `$XDG_STATE_HOME/rstorrent/crash` (or `RSTORRENT_CRASH_DIR`).
+/// `$XDG_STATE_HOME/blackbird/crash` (or `BLACKBIRD_CRASH_DIR`).
 pub fn dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("RSTORRENT_CRASH_DIR") {
+    if let Some(d) = std::env::var_os("BLACKBIRD_CRASH_DIR") {
         return d.into();
     }
     dirs::state_dir()
         .or_else(dirs::config_dir)
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("rstorrent")
+        .join(blackbird_core::legacy::NAME)
         .join("crash")
 }
 
@@ -45,7 +45,7 @@ pub fn report(
         .unwrap_or("unnamed")
         .to_owned();
     format!(
-        "rstorrent {} crashed\nthread: {thread}\npanic: {what}\nat: {at}\nos: {} {}\n\n{backtrace}\n",
+        "Blackbird {} crashed\nthread: {thread}\npanic: {what}\nat: {at}\nos: {} {}\n\n{backtrace}\n",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,
@@ -107,7 +107,7 @@ pub enum NoticeEvent {
     ShowReport,
 }
 
-/// "rstorrent quit unexpectedly last time" (E11.2).
+/// "Blackbird quit unexpectedly last time" (E11.2).
 pub struct CrashNotice {
     summary: SharedString,
     path: PathBuf,
@@ -214,7 +214,7 @@ impl Render for CrashNotice {
                         div()
                             .text_size(px(16.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("rstorrent quit unexpectedly last time"),
+                            .child("Blackbird quit unexpectedly last time"),
                     )
                     .child(
                         div()

@@ -1,4 +1,4 @@
-// Generated from crates/rstorrent-app/assets/icons (the desktop's icon set), so both
+// Generated from crates/blackbird-app/assets/icons (the desktop's icon set), so both
 // clients share one set. 24×24, stroked with currentColor.
 export const icons = {
   "play": { width: 2, body: `<path d="M6 4l14 8-14 8z"/>` },

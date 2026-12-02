@@ -103,11 +103,11 @@ func testkitBinary() (string, error) {
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(root, target)
 	}
-	binary := filepath.Join(target, "debug", "rstorrent-testkit")
+	binary := filepath.Join(target, "debug", "blackbird-testkit")
 	if path, err := exec.LookPath(binary); err == nil {
 		return path, nil
 	}
-	build := exec.Command("cargo", "build", "--locked", "--bin", "rstorrent-testkit", "--target-dir", target)
+	build := exec.Command("cargo", "build", "--locked", "--bin", "blackbird-testkit", "--target-dir", target)
 	build.Dir = root
 	build.Stderr = os.Stderr
 	if err := build.Run(); err != nil {

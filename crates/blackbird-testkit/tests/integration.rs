@@ -1,22 +1,22 @@
 //! Integration tests against the dockerized rtorrent 0.15 (plan E0.2).
 //!
-//! `cargo test -p rstorrent-testkit --features integration --test integration`
+//! `cargo test -p blackbird-testkit --features integration --test integration`
 //! starts the compose stack, runs every check, and tears it down. Set
-//! `RSTORRENT_KEEP_DAEMON=1` to leave it running (and reuse a running one).
+//! `BLACKBIRD_KEEP_DAEMON=1` to leave it running (and reuse a running one).
 //!
 //! This is a `harness = false` test so the daemon starts once and stops after all checks.
 
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, ensure};
-use rstorrent_testkit::docker::Daemon;
-use rstorrent_testkit::fixtures::{self, GenConfig, Scenario};
+use blackbird_testkit::docker::Daemon;
+use blackbird_testkit::fixtures::{self, GenConfig, Scenario};
 use rtorrent_rpc::{Call, Client, Error, Protocol, Value};
 
 type Check = fn(&Daemon) -> Result<()>;
 
 fn main() {
-    let keep = std::env::var_os("RSTORRENT_KEEP_DAEMON").is_some();
+    let keep = std::env::var_os("BLACKBIRD_KEEP_DAEMON").is_some();
     let daemon = match Daemon::up() {
         Ok(d) => d,
         Err(e) => {

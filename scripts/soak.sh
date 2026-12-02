@@ -2,27 +2,27 @@
 # Soak test (plan E11.1): the app against the mock with 10k torrents for $1 seconds
 # (default 24 h), sampling its resident memory every minute. After a warm-up of a tenth of
 # the run (at least 2 minutes) it fails if memory grew by more than 5%.
-# Use RSTORRENT_SOAK_URL to run against a real daemon instead of the mock (e.g. the Docker
+# Use BLACKBIRD_SOAK_URL to run against a real daemon instead of the mock (e.g. the Docker
 # one with 10k fixtures). Needs a display.
 set -euo pipefail
 secs=${1:-86400}
 interval=${SOAK_INTERVAL:-60}
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-cargo build --release -q -p rstorrent-app -p rstorrent-testkit
+cargo build --release -q -p blackbird-app -p blackbird-testkit
 tmp=$(mktemp -d)
 cleanup() { kill ${app:-} ${mock:-} 2>/dev/null || true; }
 trap cleanup EXIT
-url=${RSTORRENT_SOAK_URL:-}
+url=${BLACKBIRD_SOAK_URL:-}
 if [ -z "$url" ]; then
-  target/release/rstorrent-testkit mock --torrents 10000 --tcp 127.0.0.1:15995 >"$tmp/mock.log" 2>&1 &
+  target/release/blackbird-testkit mock --torrents 10000 --tcp 127.0.0.1:15995 >"$tmp/mock.log" 2>&1 &
   mock=$!
   url=scgi://127.0.0.1:15995
   sleep 1
 fi
 printf 'default_profile = "soak"\n\n[[profile]]\nname = "soak"\nurl = "%s"\n' "$url" >"$tmp/config.toml"
-RSTORRENT_MULTI_INSTANCE=1 RSTORRENT_CONFIG="$tmp/config.toml" RSTORRENT_STATE="$tmp/state.toml" \
-  RSTORRENT_CRASH_DIR="$tmp/crash" target/release/rstorrent >"$tmp/app.log" 2>&1 &
+BLACKBIRD_MULTI_INSTANCE=1 BLACKBIRD_CONFIG="$tmp/config.toml" BLACKBIRD_STATE="$tmp/state.toml" \
+  BLACKBIRD_CRASH_DIR="$tmp/crash" target/release/blackbird-desktop >"$tmp/app.log" 2>&1 &
 app=$!
 warmup=$(( secs / 10 > 120 ? secs / 10 : 120 ))
 start=$(date +%s)

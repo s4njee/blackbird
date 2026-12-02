@@ -247,7 +247,7 @@ impl Sim {
         }
     }
 
-    /// `n` torrents covering every status rstorrent derives (plan §3.4).
+    /// `n` torrents covering every status Blackbird derives (plan §3.4).
     pub fn generate(n: usize, seed: u64) -> Self {
         let mut sim = Sim::empty(seed);
         let now = sim.now();

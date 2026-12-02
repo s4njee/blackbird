@@ -7,7 +7,7 @@
 //! - A typed command layer ([`cmd`]) so field lists and decoders can't drift apart.
 //!
 //! The server-side halves of each codec (`decode_call`, `encode_response`) live here too so
-//! the mock daemon in `rstorrent-testkit` speaks exactly the same wire format.
+//! the mock daemon in `blackbird-testkit` speaks exactly the same wire format.
 
 mod client;
 pub mod cmd;

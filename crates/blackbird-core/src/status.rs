@@ -4,9 +4,9 @@
 //! - F5: a closed torrent reports `d.complete = 0` even with all data on disk, so completion
 //!   is remembered from when it was open, or taken from `d.timestamp.finished`.
 //! - F6: a storage error at start is invisible over RPC and looks exactly like a pause.
-//!   rstorrent tags the pauses it makes (`d.custom=rstorrent.paused`); the store flags an
+//!   Blackbird tags the pauses it makes (`d.custom=rstorrent.paused`); the store flags an
 //!   untagged paused torrent with [`external_pause`] so the UI can hint "paused outside
-//!   rstorrent, or failed to start".
+//!   Blackbird, or failed to start".
 
 /// The statuses in the design's sidebar, plus Checking (plan open question Q1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -108,7 +108,7 @@ pub struct Inputs {
 /// Default seconds without download before an active torrent counts as stalled.
 pub const STALL_AFTER_SECS: u64 = 60;
 
-/// Started but paused, and not by rstorrent (F6). `paused_by_us` is `d.custom=rstorrent.paused`.
+/// Started but paused, and not by Blackbird (F6). `paused_by_us` is `d.custom=rstorrent.paused`.
 pub fn external_pause(status: Status, i: &Inputs, paused_by_us: bool) -> bool {
     status == Status::Paused && i.started && !paused_by_us
 }
@@ -137,7 +137,7 @@ pub fn derive(i: &Inputs, stall_after_secs: u64) -> Status {
         }
         return Status::Downloading;
     }
-    // Waiting in rstorrent's queue (downloads and, with a seed limit, seeds).
+    // Waiting in Blackbird's queue (downloads and, with a seed limit, seeds).
     if !i.started && i.queued {
         return Status::Queued;
     }

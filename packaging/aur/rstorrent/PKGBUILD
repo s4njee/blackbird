@@ -21,12 +21,12 @@ prepare() {
 
 build() {
   cd "$pkgname-$pkgver"
-  cargo build --frozen --release -p rstorrent-app -p rstorrent-cli
+  cargo build --frozen --release -p blackbird-app -p blackbird-cli
 }
 
 check() {
   cd "$pkgname-$pkgver"
-  cargo test --frozen --release -p rtorrent-rpc -p rstorrent-core
+  cargo test --frozen --release -p rtorrent-rpc -p blackbird-core
 }
 
 package() {

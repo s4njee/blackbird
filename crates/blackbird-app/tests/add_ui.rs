@@ -3,11 +3,11 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
+use blackbird_app::add_dialog::{AddContext, AddDialog, AddItem, Mode};
+use blackbird_app::theme::{AppTheme, ThemeChoice};
+use blackbird_core::bencode::Bencode;
+use blackbird_core::torrent::TorrentInfo;
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
-use rstorrent_app::add_dialog::{AddContext, AddDialog, AddItem, Mode};
-use rstorrent_app::theme::{AppTheme, ThemeChoice};
-use rstorrent_core::bencode::Bencode;
-use rstorrent_core::torrent::TorrentInfo;
 use rtorrent_rpc::cmd::FilePriority;
 
 /// A multi-file torrent: `disc1/a.flac`, `disc1/b.flac`, `cover.jpg`.

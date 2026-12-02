@@ -30,7 +30,7 @@ pub fn tr(english: &'static str) -> &'static str {
 }
 
 /// [`tr`], then fill `{name}` placeholders. Values are formatted by the caller, so number
-/// and size formatting stays in one place (`rstorrent_core::format`).
+/// and size formatting stays in one place (`blackbird_core::format`).
 pub fn trf(english: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
     let mut out = tr(english).to_owned();
     for (name, value) in args {

@@ -1,13 +1,13 @@
-//! `rstorrent-cli watch`: the M2 engine end to end, with the numbers NFR-6/7 care about.
+//! `blackbird-cli watch`: the M2 engine end to end, with the numbers NFR-6/7 care about.
 
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use rstorrent_core::engine::ConnectionState;
-use rstorrent_core::{EngineConfig, Event, Status, engine};
+use blackbird_core::engine::ConnectionState;
+use blackbird_core::{EngineConfig, Event, Status, engine};
 
 use crate::{ConnArgs, password_for, resolve_profile};
-use rstorrent_core::format::rate;
+use blackbird_core::format::rate;
 
 /// User + system CPU seconds used by this process so far (Linux).
 fn cpu_seconds() -> Option<f64> {

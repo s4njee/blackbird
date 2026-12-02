@@ -45,7 +45,7 @@ rows! {
         pub finished_at: i64 = TimestampFinished,
         pub priority: i64 = Priority,
         pub queue_position: String = QueuePosition,
-        /// `d.throttle_name`: rstorrent's per-torrent limit groups are `rst_<down>_<up>` (KiB/s).
+        /// `d.throttle_name`: Blackbird's per-torrent limit groups are `rst_<down>_<up>` (KiB/s).
         pub throttle: String = ThrottleName,
         pub tracker_urls: String = TrackerUrls,
     }
