@@ -1507,6 +1507,8 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E32: Integrations and data
 
+**Status: done (2026-12-02).** Downloading data from the browser, a qBittorrent-compatible API checked against real Sonarr and Radarr, and a port check. With it, M22 (Wave 1) is complete.
+
 **E32.1 — Download files from the browser** (backlog B5.1)
 `Depends:` E20.2 · `Area:` `web/internal/api/data.go`, `web/ui/src/features/detail/files/`
 - [x] `GET /api/v1/torrents/{hash}/files/{index}/data` serves one file with HTTP range requests and the right content type; paths come from rtorrent's file list, never from the request, and must resolve inside the download roots
@@ -1542,13 +1544,27 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Found while writing it: just after the filter changes, the first pooled row briefly still holds the previous torrent, so an instant click selects it. People can't click that fast; the spec waits for the row's name. Full e2e: 59 passed.*
 
-**E32.2 — qBittorrent-compatible API** (backlog B7.1) — in progress (story/E32.2-qbittorrent-api)
+**E32.2 — qBittorrent-compatible API** (backlog B7.1)
 `Depends:` E29.2, E15.2 · `Area:` `web/internal/qbt/`, `docs/spec/qbittorrent-api.md`
-- [ ] Off by default; turned on in `config.toml`; served under `/api/v2` with qBittorrent's cookie login, using Blackbird's users
-- [ ] The subset Sonarr, Radarr, Lidarr, Readarr and Prowlarr use: `auth/login`, `app/version`, `app/webapiVersion`, `app/preferences` (save path), `torrents/info` (filters, category, tag, hashes), `torrents/properties`, `torrents/files`, `torrents/trackers`, `torrents/add` (urls, files, savepath, category, tags, paused, skip_checking), `torrents/delete`, `torrents/pause` and `resume` (and their 5.x names `stop` and `start`), `torrents/setCategory`, `torrents/categories`, `torrents/createCategory`, `torrents/addTags`, `removeTags`, `torrents/tags`, `torrents/setLocation`, `torrents/recheck`, `torrents/reannounce`
-- [ ] `docs/spec/qbittorrent-api.md` maps qBittorrent states and fields to Blackbird's (categories are labels; tags are E29 tags), and lists what isn't supported
-- [ ] Calls go through the same command path, audit log and guards as the native API
+- [x] Off by default; turned on in `config.toml`; served under `/api/v2` with qBittorrent's cookie login, using Blackbird's users
+- [x] The subset Sonarr, Radarr, Lidarr, Readarr and Prowlarr use: `auth/login`, `app/version`, `app/webapiVersion`, `app/preferences` (save path), `torrents/info` (filters, category, tag, hashes), `torrents/properties`, `torrents/files`, `torrents/trackers`, `torrents/add` (urls, files, savepath, category, tags, paused, skip_checking), `torrents/delete`, `torrents/pause` and `resume` (and their 5.x names `stop` and `start`), `torrents/setCategory`, `torrents/categories`, `torrents/createCategory`, `torrents/addTags`, `removeTags`, `torrents/tags`, `torrents/setLocation`, `torrents/recheck`, `torrents/reannounce`
+- [x] `docs/spec/qbittorrent-api.md` maps qBittorrent states and fields to Blackbird's (categories are labels; tags are E29 tags), and lists what isn't supported
+- [x] Calls go through the same command path, audit log and guards as the native API
 - Verify: Go tests replay requests recorded from Sonarr and Radarr; a documented manual check with both in Docker adding and removing a torrent
+
+*`/api/v2` behind `[qbittorrent] enabled` (off by default), in `internal/qbt` (states, filters, paths, JSON fields) and `internal/api/qbittorrent.go`:*
+- *Sign-in uses Blackbird's users and rate limits, and the `SID` cookie is a normal session. Mutations from another origin are refused.*
+- *Commands run through `runCommand`, audited with `api=qbittorrent`. Delete and setLocation call the native remove and move handlers internally, keeping their root checks.*
+- *Categories are labels, with save paths kept for categories that have no torrents yet. Share limits map `-2`/`-1`/n onto E31's levels.*
+- *The API reports Web API 2.11.2 / v5.0.0, so tools use start/stop.*
+
+*Recorded with Sonarr 4.0.20 and Radarr 7.0.3 against rtorrent 0.15.7 through `RSTORRENT_QBT_RECORD`: client test, category creation, a pushed release sent to the client, polling, and removal from the client. `TestQbittorrentAPIReplaysSonarrAndRadarr` replays both recordings against the mock and checks statuses, text answers and every JSON field the apps read. Endpoint tests cover the rest. Recording found four things, all fixed:*
+- *rtorrent refuses a trackerless magnet with DHT off while answering success. The add path (both APIs) now checks the torrent exists, and the mock mirrors rtorrent.*
+- *Both apps delete with `deleteFiles=true`. Torrents whose data isn't reachable are still removed, with a warning in the event log.*
+- *Radarr sends `False`, so booleans are case-insensitive.*
+- *Torrents just added must be listed at once, so `torrents/add` waits up to 3 s for the engine.*
+
+*`docs/spec/qbittorrent-api.md` maps fields and states, lists what isn't supported and how this differs from qBittorrent, and gives the manual Docker check. Full e2e: 60 passed.*
 
 **E32.3 — Port check** (backlog B9.3)
 `Depends:` E28.1 · `Area:` `web/internal/engine`, `web/protocol`, `web/ui/src/features/statusbar/`

@@ -40,6 +40,9 @@ type serverState struct {
 	ShareLimits automation.LimitSettings `json:"shareLimits"`
 	// WatchFolders are the watched folders (E31.4).
 	WatchFolders []automation.WatchFolder `json:"watchFolders,omitempty"`
+	// QbtCategories are categories created through the qBittorrent API
+	// (E32.2), name → save path, kept even with no torrent in them.
+	QbtCategories map[string]string `json:"qbtCategories,omitempty"`
 }
 
 type stateStore struct {
@@ -73,6 +76,7 @@ func openState(path string) (*stateStore, error) {
 	store.data.Automation = saved.Automation
 	store.data.ShareLimits = saved.ShareLimits
 	store.data.WatchFolders = saved.WatchFolders
+	store.data.QbtCategories = saved.QbtCategories
 	return store, nil
 }
 

@@ -23,6 +23,9 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/torrents/{hash}/files/priority", s.mutation(s.filePriority))
 	mux.Handle("POST /api/v1/torrents/{hash}/trackers", s.mutation(s.trackerMutation))
 	mux.Handle("POST /api/v1/torrents/{hash}/peers", s.mutation(s.peerAction))
+	if s.cfg.QBittorrent.Enabled {
+		s.qbtRoutes(mux)
+	}
 	mux.Handle("GET /api/v1/settings", s.read(s.getSettings))
 	mux.Handle("GET /api/v1/share-limits", s.read(s.getShareLimits))
 	mux.Handle("GET /api/v1/watch-folders", s.read(s.getWatchFolders))

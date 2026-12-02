@@ -762,6 +762,11 @@ impl Sim {
                 .ok_or_else(|| Fault::params("could not parse torrent data"))?
         } else {
             let uri = params.get(1).and_then(Value::as_str).unwrap_or_default();
+            // Like rtorrent 0.15.7: with DHT off, a magnet without a tracker isn't
+            // created ("Could not find any trackers"), yet the load still answers 0.
+            if self.globals.dht_mode == "disable" && !uri.contains("tr=") {
+                return Ok(Value::Int(0));
+            }
             magnet_torrent(uri, now).ok_or_else(|| Fault::params("mock only loads magnet: URIs"))?
         };
         // Fast resume data (libtorrent_resume, as "skip hash check" adds) marks the

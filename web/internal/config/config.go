@@ -51,6 +51,14 @@ type Config struct {
 	Polling    Polling   `toml:"polling"`
 	Live       Live      `toml:"live"`
 	PortCheck  PortCheck `toml:"port_check"`
+	// QBittorrent serves a qBittorrent-compatible API under /api/v2 for
+	// Sonarr, Radarr and similar tools (E32.2). Off by default.
+	QBittorrent QBittorrent `toml:"qbittorrent"`
+}
+
+// QBittorrent turns the qBittorrent-compatible API on.
+type QBittorrent struct {
+	Enabled bool `toml:"enabled"`
 }
 
 // PortCheck tunes the port check (E32.3). Zero durations keep the defaults.

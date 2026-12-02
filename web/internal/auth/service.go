@@ -122,7 +122,13 @@ func (s *Service) Authenticate(r *http.Request) (Principal, bool) {
 	if err != nil {
 		return Principal{}, false
 	}
-	session, ok := s.opts.Sessions.Get(cookie.Value)
+	return s.SessionPrincipal(cookie.Value)
+}
+
+// SessionPrincipal is the user of a session token, for clients that carry it
+// in another cookie (the qBittorrent API's SID).
+func (s *Service) SessionPrincipal(id string) (Principal, bool) {
+	session, ok := s.opts.Sessions.Get(id)
 	if !ok {
 		return Principal{}, false
 	}
@@ -317,6 +323,53 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 	s.limiter.Succeed(keys...)
 	s.startSession(w, r, user, ip)
 }
+
+// ErrWrongPassword and ErrTooManyAttempts are CheckPassword's refusals.
+var (
+	ErrWrongPassword   = errors.New("wrong user name or password")
+	ErrTooManyAttempts = errors.New("too many failed sign-ins")
+)
+
+// CheckPassword verifies a sign-in from another API (qBittorrent's), with
+// the same rate limits and log lines as the console's. On ErrTooManyAttempts
+// wait says how long.
+func (s *Service) CheckPassword(r *http.Request, name, password string) (user User, wait time.Duration, err error) {
+	ip := s.ClientIP(r)
+	keys := []string{"ip:" + ip, "user:" + strings.ToLower(name)}
+	if wait := s.limiter.Wait(keys...); wait > 0 {
+		return User{}, wait, ErrTooManyAttempts
+	}
+	user, exists, err := s.opts.Users.Lookup(name)
+	if err != nil {
+		return User{}, 0, err
+	}
+	hash := dummyHash()
+	if exists {
+		hash = user.Hash
+	}
+	if !VerifyPassword(hash, password) || !exists {
+		s.limiter.Fail(keys...)
+		s.log.Warn("failed sign-in", "user", name, "address", ip, "via", "qbittorrent-api")
+		return User{}, 0, ErrWrongPassword
+	}
+	s.limiter.Succeed(keys...)
+	return user, 0, nil
+}
+
+// NewSession starts a session for user and returns its token.
+func (s *Service) NewSession(r *http.Request, user User) (string, error) {
+	id, _, err := s.opts.Sessions.Create(user.Name, passwordStamp(user.Hash), s.ClientIP(r), r.UserAgent())
+	if err == nil {
+		s.log.Info("signed in", "user", user.Name, "address", s.ClientIP(r), "via", "qbittorrent-api")
+	}
+	return id, err
+}
+
+// SessionMax is how long a session lasts at most.
+func (s *Service) SessionMax() time.Duration { return s.opts.SessionMax }
+
+// BasePath is the prefix the server is served under.
+func (s *Service) BasePath() string { return s.opts.BasePath }
 
 func (s *Service) startSession(w http.ResponseWriter, r *http.Request, user User, ip string) {
 	id, session, err := s.opts.Sessions.Create(user.Name, passwordStamp(user.Hash), ip, r.UserAgent())

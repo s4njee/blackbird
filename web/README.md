@@ -50,6 +50,9 @@ max_browsers_per_user = 20
 full = "20s"                       # also: visible, active, static, swarm, global, detail,
                                    #       idle_active, idle_full, idle_global (minimum 250ms)
 
+[qbittorrent]                      # a qBittorrent-compatible API at /api/v2 for Sonarr, Radarr and others (docs/spec/qbittorrent-api.md)
+enabled = false
+
 [port_check]                       # whether rtorrent's port is reachable (docs/port-forwarding.md)
 interval = "5m"                    # how often incoming peers are sampled
 window = "1h"                      # an hour of activity without one counts as probably closed

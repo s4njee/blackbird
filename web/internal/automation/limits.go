@@ -138,6 +138,16 @@ func (r *ShareLimits) WithSettings(settings LimitSettings) *ShareLimits {
 
 func (*ShareLimits) Name() string { return "share-limits" }
 
+// LastActive is when a seeding torrent last moved data, as far as the rule
+// has seen since the server started.
+func (r *ShareLimits) LastActive(hash string) (int64, bool) {
+	log := r.activityLog()
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	at, ok := log.last[hash]
+	return at, ok
+}
+
 // heldKey marks, in the rule's memory, a torrent the server took over from
 // rtorrent's ratio group.
 const heldKey = "held/"

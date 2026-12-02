@@ -198,3 +198,17 @@ func TestAddSkipHashCheck(t *testing.T) {
 		t.Fatalf("magnet skip %+v", magnet)
 	}
 }
+
+func TestAddReportsTorrentsRtorrentDidntCreate(t *testing.T) {
+	h := newHarness(t, 1, nil)
+	h.patch("/api/v1/settings", `{"values":{"dht.mode":"disable"}}`)
+	hash := strings.Repeat("ab", 20)
+	result := addResult(t, h.post("/api/v1/torrents", `{"uris":["magnet:?xt=urn:btih:`+hash+`&dn=no-tracker"]}`))
+	if len(result.Failed) != 1 || !strings.Contains(result.Failed[0].Fault, "needs DHT, or a tracker") {
+		t.Fatalf("trackerless magnet with DHT off: %+v", result)
+	}
+	result = addResult(t, h.post("/api/v1/torrents", `{"uris":["magnet:?xt=urn:btih:`+hash+`&dn=tracked&tr=http%3A%2F%2Ftracker.invalid%2Fannounce"]}`))
+	if len(result.Accepted) != 1 {
+		t.Fatalf("with a tracker: %+v", result)
+	}
+}

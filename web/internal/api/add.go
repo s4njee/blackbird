@@ -137,6 +137,7 @@ func (s *Server) addItems(ctx context.Context, options protocol.AddOptions, item
 				items[i].fault = fmt.Sprintf("rtorrent did not answer: %v", err)
 			}
 		}
+		s.confirmAdded(ctx, client, items)
 		s.daemon.engine.Refresh()
 	}
 	for _, item := range items {
@@ -382,4 +383,38 @@ func (s *Server) mergeTrackers(ctx context.Context, client *rpc.Client, hash, ex
 		}
 	}
 	return added
+}
+
+// confirmAdded checks that rtorrent really created each loaded torrent whose
+// hash is known. rtorrent creates downloads from .torrent data and magnet
+// links at once, but a load that fails (a magnet with no tracker while DHT
+// is off: "Could not find any trackers") still answers 0; the reason only
+// reaches rtorrent's log. Links rtorrent fetches over HTTP can't be checked.
+func (s *Server) confirmAdded(ctx context.Context, client *rpc.Client, items []addItem) {
+	var calls []rpc.Call
+	var owners []int
+	for i, item := range items {
+		if item.fault == "" && item.hash != "" {
+			calls = append(calls, rpc.Call{Method: "d.hash", Params: []any{item.hash}})
+			owners = append(owners, i)
+		}
+	}
+	if len(calls) == 0 {
+		return
+	}
+	results, err := client.Batch(ctx, calls, nil)
+	if err != nil {
+		return // unknown; the live view will show what happened
+	}
+	for j, result := range results {
+		if result.Fault == nil {
+			continue
+		}
+		item := &items[owners[j]]
+		if item.magnet != "" {
+			item.fault = "rtorrent didn't add it: a magnet link needs DHT, or a tracker in the link (rtorrent's log has the reason)"
+		} else {
+			item.fault = "rtorrent didn't add it (rtorrent's log has the reason)"
+		}
+	}
 }
