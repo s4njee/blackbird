@@ -33,7 +33,9 @@ type Config struct {
 
 	TLS    TLS    `toml:"tls"`
 	Daemon Daemon `toml:"daemon"`
-	Auth   Auth   `toml:"auth"`
+	// Rtorrent is the rtorrent Blackbird runs when Daemon.URL is empty.
+	Rtorrent Rtorrent `toml:"rtorrent"`
+	Auth     Auth     `toml:"auth"`
 
 	// DownloadRoots are the directories the server may move or delete torrent
 	// data in. Empty disables those actions.
@@ -61,6 +63,7 @@ type Config struct {
 
 // QBittorrent turns the qBittorrent-compatible API on.
 type QBittorrent struct {
+	// Enabled serves the API at /api/v2 (docs: integrations). Default false.
 	Enabled bool `toml:"enabled"`
 }
 
@@ -86,15 +89,19 @@ type Live struct {
 
 // TLS serves HTTPS directly. Set both files or neither.
 type TLS struct {
+	// Cert is the certificate chain, PEM.
 	Cert string `toml:"cert"`
-	Key  string `toml:"key"`
+	// Key is its private key, PEM.
+	Key string `toml:"key"`
 }
 
 func (t TLS) Enabled() bool { return t.Cert != "" }
 
 // Volume is a filesystem whose usage the stats page reports.
 type Volume struct {
+	// Path is any folder on the filesystem to report.
 	Path string `toml:"path"`
+	// Name labels it on the statistics page. Default: the folder's name.
 	Name string `toml:"name"`
 }
 
@@ -105,17 +112,26 @@ type Fetch struct {
 	AllowPrivate bool `toml:"allow_private"`
 }
 
+// DefaultPath is the config file used without --config:
+// $XDG_CONFIG_HOME/blackbird/config.toml or the platform's equivalent.
+func DefaultPath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("locate default config: %w", err)
+	}
+	return filepath.Join(dir, Folder, "config.toml"), nil
+}
+
 // Load applies defaults, the TOML file, and environment overrides in that order.
 // A missing default file is normal on the first run.
 func Load(path string) (Config, error) {
 	cfg := Config{Listen: "127.0.0.1:8080", Auth: defaultAuth()}
 	implicit := path == ""
 	if implicit {
-		dir, err := os.UserConfigDir()
-		if err != nil {
-			return Config{}, fmt.Errorf("locate default config: %w", err)
+		var err error
+		if path, err = DefaultPath(); err != nil {
+			return Config{}, err
 		}
-		path = filepath.Join(dir, Folder, "config.toml")
 	}
 
 	if err := readFile(path, &cfg); err != nil && !(implicit && errors.Is(err, fs.ErrNotExist)) {
@@ -168,7 +184,13 @@ func (c *Config) configure(directory string) error {
 	if err := c.Auth.configure(directory, len(c.Proxies) > 0); err != nil {
 		return fmt.Errorf("auth: %w", err)
 	}
-	if err := c.configureRoots(directory); err != nil {
+	if err := c.Rtorrent.configure(directory); err != nil {
+		return fmt.Errorf("rtorrent: %w", err)
+	}
+	if c.ManagesRtorrent() && len(c.DownloadRoots) == 0 {
+		// The managed rtorrent downloads here; serve creates it before starting.
+		c.DownloadRoots = []string{c.Rtorrent.Downloads}
+	} else if err := c.configureRoots(directory); err != nil {
 		return fmt.Errorf("download_roots: %w", err)
 	}
 	if c.StateFile == "" {

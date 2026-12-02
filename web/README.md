@@ -59,7 +59,7 @@ window = "1h"                      # an hour of activity without one counts as p
 external_url = ""                  # optional, off by default: asks a third party, e.g. "https://checker.example/?port={port}"
 ```
 
-`BLACKBIRD_LISTEN` and `BLACKBIRD_BASE_PATH` take precedence over `listen` and `base_path`. Relative file paths resolve next to the config file. `download_roots` must be existing absolute directories other than `/`. `config check` explains each error and prints warnings, for example when the server accepts plain HTTP from other machines.
+`BLACKBIRD_LISTEN` and `BLACKBIRD_BASE_PATH` take precedence over `listen` and `base_path`. Relative file paths resolve next to the config file. `download_roots` must be existing absolute directories other than `/`; with the managed rtorrent and no `download_roots`, the downloads folder is the root. `config check` explains each error and prints warnings, for example when the server accepts plain HTTP from other machines.
 
 ## Signing in
 
@@ -85,7 +85,25 @@ Open **Settings** from the top bar to edit connection, bandwidth, queue and down
 
 Open **Statistics** from the status bar for live transfer totals, the last hour of throughput, disk pressure and space by label. Hover over the chart or focus it and use the arrow keys to inspect a sample. Move-on-complete saves a destination draft. The shared daemon rule is tracked in E26.1, and queue ownership is tracked in E26.3.
 
-## Daemon connection settings
+## rtorrent
+
+By default Blackbird runs its own rtorrent ([ADR-0014](../docs/adr/0014-managed-rtorrent.md)): `serve` starts the one bundled next to it (`../libexec/blackbird/rtorrent`, which `make` and the release archives include, else `rtorrent` on `PATH`), restarts it if it exits, and stops it cleanly with the server. Its config, session, socket and log are in `${XDG_STATE_HOME:-~/.local/state}/blackbird/rtorrent/`, readable only by you. Settings changed in the console are saved to `settings.rc` there and restored at the next start; put your own rtorrent lines in `custom.rc` next to it, which is imported last.
+
+```toml
+[rtorrent]
+downloads = "~/Downloads"          # where torrents download to; also the download root when download_roots is empty
+port = 51413                       # listening port for peers and DHT; forward it on your router (docs/port-forwarding.md)
+dht = true                         # find peers without trackers
+pex = true
+binary = ""                        # another rtorrent 0.15 to run
+managed = true                     # false: don't run one (set [daemon] url instead)
+```
+
+`downloads` and `port` apply when rtorrent starts with no saved settings; after that, change them in Settings. If rtorrent keeps exiting, the server log says why (for example "Address already in use" when another rtorrent has the port).
+
+To use an rtorrent you run yourself, set `[daemon] url`; Blackbird then doesn't start one.
+
+## Connecting to your own rtorrent
 
 ```toml
 [daemon]

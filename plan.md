@@ -1666,10 +1666,12 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 #### Epic E35: Blackbird runs rtorrent
 
-**E35.1 — Managed rtorrent → ADR-0014** — in progress (story/E35.1-managed-rtorrent)
+**E35.1 — Managed rtorrent → ADR-0014**
 `Depends:` E34.1 · `Area:` `web/internal/daemon/`
-- [ ] Without `[daemon] url`, `blackbird serve` writes an rtorrent config (RPC socket private to the user, session and download folders, port, DHT and PeX), starts the bundled rtorrent, restarts it with backoff and stops it cleanly; an existing rtorrent still works with `url`
+- [x] Without `[daemon] url`, `blackbird serve` writes an rtorrent config (RPC socket private to the user, session and download folders, port, DHT and PeX), starts the bundled rtorrent, restarts it with backoff and stops it cleanly; an existing rtorrent still works with `url`
 - Verify: Go tests against the built rtorrent: start, crash and restart, clean stop with the session kept
+
+*Done 2026-12-02, decisions in ADR-0014. `internal/daemon` writes `rtorrent.rc` at every start into `$XDG_STATE_HOME/blackbird/rtorrent` (0700, so only the user reaches the socket) from the new `[rtorrent]` section (`downloads`, default `~/Downloads`; `port`, default 51413, fixed for forwarding; `dht`, `pex`, `binary`, `managed`), importing `settings.rc` and the user's `custom.rc`. It finds rtorrent next to `blackbird` (`../libexec/blackbird/rtorrent`), else on `PATH`; runs it in its own process group (Pdeathsig on Linux); restarts it after 1 s doubling to 1 min, logging rtorrent's own last line as the reason; stops it with SIGTERM (20 s, then SIGKILL); clears a crashed rtorrent's lock; and asks an orphan left on the socket to shut down before starting. The server saves the console's generated configuration to `settings.rc` every 5 minutes and before stopping, so settings survive restarts; the managed downloads folder is the download root when `download_roots` is empty. The rc text is shared with the desktop app through `docs/spec/managed-rtorrent.rc`. Tests against rtorrent 0.15.7 built by E34.1 (`BLACKBIRD_RTORRENT`, or `dist/` after `make`): start, a torrent added, SIGKILL and a restart that finds it, a clean stop leaving the session and no lock, a second start that finds it again, and an orphan stopped; 5 runs under the race detector pass; plus config tests for the defaults and errors. By hand: `blackbird serve` with an empty config started rtorrent, connected, saved `settings.rc` on Ctrl-C and stopped it cleanly. That run also found a real conflict: another rtorrent on 51413 made the managed one exit in a loop, which is why the reason is logged ("Address already in use").*
 
 **E35.2 — First run**
 `Depends:` E35.1 · `Area:` `web/cmd/`

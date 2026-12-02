@@ -20,6 +20,7 @@ import (
 	"blackbird/web/internal/auth"
 	"blackbird/web/internal/automation"
 	"blackbird/web/internal/config"
+	managed "blackbird/web/internal/daemon"
 	"blackbird/web/internal/detail"
 	"blackbird/web/internal/engine"
 	"blackbird/web/internal/fsops"
@@ -56,12 +57,16 @@ type Server struct {
 	sessions *auth.Sessions
 	auth     *auth.Service
 	daemon   *daemon // nil without [daemon] url
-	source   hub.Source
-	hub      *hub.Hub
-	idem     *idempotency
-	roots    fsops.Roots
-	moveMu   sync.Mutex
-	state    *stateStore
+	// rtorrent supervises the rtorrent Blackbird runs itself (E35.1); nil
+	// when [daemon] url points at another one.
+	rtorrent    *managed.Supervisor
+	rtorrentCfg managed.Config
+	source      hub.Source
+	hub         *hub.Hub
+	idem        *idempotency
+	roots       fsops.Roots
+	moveMu      sync.Mutex
+	state       *stateStore
 	// meta reads .torrent details from rtorrent's session folder (E30.1).
 	meta *meta.Reader
 	// automation runs the server's own rules (E28.2); nil without a daemon.
@@ -147,6 +152,11 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 
 // connectDaemon prepares the engine; Run starts it.
 func (s *Server) connectDaemon() error {
+	if s.cfg.ManagesRtorrent() {
+		if err := s.manageRtorrent(); err != nil {
+			return err
+		}
+	}
 	if s.cfg.Daemon.URL == "" {
 		s.source = nullSource{}
 		return nil
@@ -270,6 +280,22 @@ func (s *Server) Run(ctx context.Context) error {
 
 	background, stopBackground := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopBackground()
+	// The managed rtorrent outlives the other background work, so its
+	// settings can be saved after the HTTP server has drained.
+	rtorrentCtx, stopRtorrent := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopRtorrent()
+	rtorrentDone := make(chan struct{})
+	if s.rtorrent != nil {
+		go func() {
+			defer close(rtorrentDone)
+			if err := s.rtorrent.Run(rtorrentCtx); err != nil {
+				s.log.Error("the managed rtorrent couldn't start", "error", err)
+			}
+		}()
+		go s.runRtorrentSettings(background)
+	} else {
+		close(rtorrentDone)
+	}
 	go s.hub.Run(background)
 	if s.daemon != nil {
 		go func() {
@@ -281,7 +307,7 @@ func (s *Server) Run(ctx context.Context) error {
 		go s.runPortCheck(background)
 		go s.automation.Run(background)
 	} else {
-		s.log.Warn("no [daemon] url configured; the console shows rtorrent as disconnected")
+		s.log.Warn("no [daemon] url configured and [rtorrent] managed = false; the console shows rtorrent as disconnected")
 	}
 
 	done := make(chan error, 1)
@@ -308,7 +334,14 @@ func (s *Server) Run(ctx context.Context) error {
 		}
 		<-done
 	}
+	if s.rtorrent != nil {
+		saveCtx, cancelSave := context.WithTimeout(context.Background(), 5*time.Second)
+		s.saveRtorrentSettings(saveCtx)
+		cancelSave()
+	}
 	stopBackground()
+	stopRtorrent()
+	<-rtorrentDone
 	if err := s.sessions.Flush(); err != nil {
 		s.log.Error("save sessions", "error", err)
 	}
