@@ -1315,7 +1315,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E28: Groundwork
 
-**E28.1 — W-S6 rtorrent checks for Wave 1 → `docs/field-mapping.md`**
+**E28.1 — W-S6 rtorrent checks for Wave 1 → `docs/field-mapping.md`** — in progress (story/E28.1-wave1-checks)
 `Depends:` — · `Area:` `docs/spikes/`, `docs/field-mapping.md` (time-boxed to 2 days, against Docker rtorrent 0.15.7)
 - [ ] Custom fields for tags and per-torrent limits: `d.custom.set` with a namespaced key (`rstorrent.tags`, `rstorrent.limits`), maximum value length, survival across a daemon restart (session files)
 - [ ] The loaded .torrent: `d.session_file` and `d.loaded_file` (or equivalents) and whether the server can read them from its own filesystem; fields for comment, created by and creation date
