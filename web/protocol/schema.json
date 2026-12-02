@@ -1184,8 +1184,15 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "catalogue": {"type": "array", "items": {"$ref": "#/definitions/SettingKey"}},
-        "polling": {"$ref": "#/definitions/PollingSettings"},
+        "catalogue": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SettingKey"
+          }
+        },
+        "polling": {
+          "$ref": "#/definitions/PollingSettings"
+        },
         "values": {
           "type": "object",
           "additionalProperties": {
@@ -1200,38 +1207,96 @@
     "SettingOption": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["value", "label"],
+      "required": [
+        "value",
+        "label"
+      ],
       "properties": {
-        "value": {"type": "string"},
-        "label": {"type": "string"}
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
       }
     },
     "SettingKey": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "label", "section", "kind", "min", "max"],
+      "required": [
+        "id",
+        "label",
+        "section",
+        "kind",
+        "min",
+        "max"
+      ],
       "properties": {
-        "id": {"type": "string"},
-        "label": {"type": "string"},
-        "section": {"type": "string"},
-        "kind": {"enum": ["integer", "boolean", "text", "choice"]},
-        "unit": {"type": "string"},
-        "hint": {"type": "string"},
-        "min": {"type": "integer"},
-        "max": {"type": "integer"},
-        "path": {"type": "boolean"},
-        "options": {"type": "array", "items": {"$ref": "#/definitions/SettingOption"}}
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "integer",
+            "boolean",
+            "text",
+            "choice"
+          ]
+        },
+        "unit": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "min": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SettingOption"
+          }
+        }
       }
     },
     "PollingSettings": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["activeMs", "fullMs", "backoff", "overrides"],
+      "required": [
+        "activeMs",
+        "fullMs",
+        "backoff",
+        "overrides"
+      ],
       "properties": {
-        "activeMs": {"type": "integer"},
-        "fullMs": {"type": "integer"},
-        "backoff": {"type": "integer"},
-        "overrides": {"type": "object", "additionalProperties": {"type": "string"}}
+        "activeMs": {
+          "type": "integer"
+        },
+        "fullMs": {
+          "type": "integer"
+        },
+        "backoff": {
+          "type": "integer"
+        },
+        "overrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
       }
     },
     "RCSnippet": {
@@ -1419,9 +1484,20 @@
         },
         "labelColors": {
           "type": "object",
-          "additionalProperties": {"enum": ["accent", "up", "warn", "apps", "error", "neutral"]}
+          "additionalProperties": {
+            "enum": [
+              "accent",
+              "up",
+              "warn",
+              "apps",
+              "error",
+              "neutral"
+            ]
+          }
         },
-        "notifications": {"type": "boolean"},
+        "notifications": {
+          "type": "boolean"
+        },
         "labelPaths": {
           "type": "object",
           "additionalProperties": {
@@ -2114,6 +2190,47 @@
       "required": [
         "action",
         "ids"
+      ]
+    },
+    "AutomationAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "hashes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Hash"
+          }
+        },
+        "blocked": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "reason",
+        "hashes"
+      ]
+    },
+    "AutomationPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AutomationAction"
+          }
+        }
+      },
+      "required": [
+        "actions"
       ]
     }
   }

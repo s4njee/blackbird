@@ -61,6 +61,7 @@ Use JSON unless otherwise specified. In production the session cookie identifies
 | GET, PATCH `/settings` | For PATCH, `Settings` with only changed keys, e.g. `{"values":{"protocol.pex":true}}` | GET: `Settings`; PATCH: `SettingsResult` with every value and the keys that failed |
 | GET `/settings/rc-snippet` | — | `RCSnippet`, e.g. `{"text":"protocol.pex.set = yes\n"}` |
 | GET `/stats` | — | `Stats`, e.g. `{"volumes":[{"path":"/mnt/data","total":8000000,"free":4900000}],"labels":[{"label":"iso","bytes":100000}]}` |
+| GET `/automation/preview` | — | `AutomationPreview`, e.g. `{"actions":[{"rule":"share-limits","reason":"Ratio 2.00 reached the label's limit of 2.00","hashes":["0000000000000000000000000000000000000007"]}]}`: what the server's automation rules would do now, without doing it. `blocked` says why an action is waiting (for example, another client owns the queue). |
 | GET `/fs/complete?path=` | URL-encoded path prefix | `CompletePath`, e.g. `{"paths":["/mnt/data/iso"]}` |
 | GET, PATCH, PUT `/prefs` | For PATCH, changed `Preferences` fields, e.g. `{"sort":"down","descending":true}`; PUT replaces them all | `Preferences` |
 

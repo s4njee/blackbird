@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"rstorrent/web/internal/auth"
+	"rstorrent/web/internal/automation"
 	"rstorrent/web/internal/engine"
 	"rstorrent/web/internal/httpx"
 	"rstorrent/web/internal/rpc"
@@ -33,6 +34,8 @@ type serverState struct {
 	Values         map[string]any `json:"values"`
 	Normal         *limits        `json:"normal,omitempty"`
 	ScheduleActive bool           `json:"scheduleActive"`
+	// Automation is the runner's memory: what each rule already did (E28.2).
+	Automation map[string]*automation.RuleState `json:"automation,omitempty"`
 }
 
 type stateStore struct {
@@ -63,7 +66,24 @@ func openState(path string) (*stateStore, error) {
 		}
 	}
 	store.data.Normal, store.data.ScheduleActive = saved.Normal, saved.ScheduleActive
+	store.data.Automation = saved.Automation
 	return store, nil
+}
+
+// LoadAutomation and SaveAutomation keep the automation runner's memory in
+// the state file. Both copy, so the runner never shares maps with a save.
+func (st *stateStore) LoadAutomation() (map[string]*automation.RuleState, error) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return automation.CloneState(st.data.Automation), nil
+}
+
+func (st *stateStore) SaveAutomation(state map[string]*automation.RuleState) error {
+	copied := automation.CloneState(state)
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.data.Automation = copied
+	return st.saveLocked()
 }
 
 func (st *stateStore) saveLocked() error {

@@ -1315,6 +1315,8 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E28: Groundwork
 
+**Status: done (2026-12-01).** The Wave 1 rtorrent checks are in `docs/field-mapping.md`, and the automation runner (ADR-0013) is ready for the rules in E30–E31.
+
 **E28.1 — W-S6 rtorrent checks for Wave 1 → `docs/field-mapping.md`**
 `Depends:` — · `Area:` `docs/spikes/`, `docs/field-mapping.md` (time-boxed to 2 days, against Docker rtorrent 0.15.7)
 - [x] Custom fields for tags and per-torrent limits: `d.custom.set` with a namespaced key (`rstorrent.tags`, `rstorrent.limits`), maximum value length, survival across a daemon restart (session files)
@@ -1328,14 +1330,16 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Run against Docker rtorrent 0.15.7; results and defaults in `docs/field-mapping.md` (Wave 1 capability audit), with `docs/spikes/ws6-probe.sh` and its recorded responses. Custom fields round-trip, survive a restart and can't be deleted (empty means unset). There's no `d.session_file`; the session copy `<session.path><HASH>.torrent` keeps comment and creator. There's no last-active timestamp, so the server tracks inactivity. `d.timestamp.finished` survives restarts and rechecks. A full disk never reaches `d.message`, so the Why? rules infer it. E30.1, E30.2 and E32.3 now name these defaults.*
 
-**E28.2 — Automation runner → ADR-0013** — in progress (story/E28.2-automation-runner)
+**E28.2 — Automation runner → ADR-0013**
 `Depends:` E28.1, E14.6 · `Area:` `web/internal/automation/`
-- [ ] One loop per daemon that evaluates rules (share limits, watched folders, incomplete-folder moves) on engine updates and timers, without blocking the poller
-- [ ] Actions go through the same command path as the REST API (audit log, optimistic engine updates), are idempotent, and are recorded in the engine's event log with the rule that caused them
-- [ ] Rule state (what already fired, per-folder processed files) persists in the server's state file, so a restart doesn't repeat actions
-- [ ] A dry-run mode that reports what would happen, used by the settings UIs
-- [ ] Respects the queue lease (E26.3) where actions start torrents
+- [x] One loop per daemon that evaluates rules (share limits, watched folders, incomplete-folder moves) on engine updates and timers, without blocking the poller
+- [x] Actions go through the same command path as the REST API (audit log, optimistic engine updates), are idempotent, and are recorded in the engine's event log with the rule that caused them
+- [x] Rule state (what already fired, per-folder processed files) persists in the server's state file, so a restart doesn't repeat actions
+- [x] A dry-run mode that reports what would happen, used by the settings UIs
+- [x] Respects the queue lease (E26.3) where actions start torrents
 - Verify: `go test -race ./internal/automation/...` with a fake clock and the mock engine; ADR-0013 written
+
+*`internal/automation`: rules return keyed actions; the runner evaluates every 10 s and on engine events (at least 2 s apart), runs commands through `QueueCommand` as the `automation` user with an audit line and an event-log entry per torrent, remembers fired keys and rule memory under `automation` in the state file (forgotten after 30 days), retries failures after 1 minute doubling to 1 hour, and holds back starts while another client owns the queue. `GET /api/v1/automation/preview` is the dry run (`AutomationPreview` in the protocol). Unit tests cover each behaviour with a fake clock; integration tests against the mock stop a torrent through the real command path and show a restarted runner doesn't repeat it. Reading a snapshot costs 2.7 ms and 14 MB at 50k torrents (`BenchmarkSnapshot50k`). No rules ship yet; E30.2, E31.1, E31.3 and E31.4 add them.*
 
 #### Epic E29: Organise
 

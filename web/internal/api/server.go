@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"rstorrent/web/internal/auth"
+	"rstorrent/web/internal/automation"
 	"rstorrent/web/internal/config"
 	"rstorrent/web/internal/engine"
 	"rstorrent/web/internal/fsops"
@@ -59,9 +60,11 @@ type Server struct {
 	roots    fsops.Roots
 	moveMu   sync.Mutex
 	state    *stateStore
-	prefs    *prefsStore
-	observer observer
-	handler  http.Handler
+	// automation runs the server's own rules (E28.2); nil without a daemon.
+	automation *automation.Runner
+	prefs      *prefsStore
+	observer   observer
+	handler    http.Handler
 }
 
 func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) {
@@ -101,6 +104,11 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	}
 	if s.daemon != nil {
 		s.daemon.engine.SetQueue(state.queueConfig())
+		runner, err := automation.New(s.source, automationExecutor{s}, s.daemon.engine.Record, state, automation.Config{Logger: logger})
+		if err != nil {
+			return nil, err
+		}
+		s.automation = runner
 	}
 	s.hub = hub.New(s.source, hub.Config{
 		ServerVersion: opts.Version, MaxBrowsers: cfg.Live.MaxBrowsers,
@@ -144,6 +152,11 @@ func (s *Server) connectDaemon() error {
 		OnUpdate: func(update engine.Update) {
 			s.observer.observe(update)
 			s.hub.Handle(update)
+			// Engine events (a completion, a command's result) may make a
+			// rule due; the runner coalesces nudges.
+			if update.Event != nil && s.automation != nil {
+				s.automation.Nudge()
+			}
 		},
 	})
 	s.daemon, s.source = d, d.engine
@@ -251,6 +264,7 @@ func (s *Server) Run(ctx context.Context) error {
 			}
 		}()
 		go s.runAltSchedule(background)
+		go s.automation.Run(background)
 	} else {
 		s.log.Warn("no [daemon] url configured; the console shows rtorrent as disconnected")
 	}

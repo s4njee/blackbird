@@ -325,6 +325,19 @@ type Pieces struct {
 	Availability string `json:"availability"`
 }
 
+// AutomationAction is one action the automation runner would take now
+// (GET /automation/preview); Blocked says why it is waiting, if it is.
+type AutomationAction struct {
+	Rule    string   `json:"rule"`
+	Reason  string   `json:"reason"`
+	Hashes  []string `json:"hashes"`
+	Blocked string   `json:"blocked,omitempty"`
+}
+
+type AutomationPreview struct {
+	Actions []AutomationAction `json:"actions"`
+}
+
 type Magnet struct {
 	URI string `json:"uri"`
 }

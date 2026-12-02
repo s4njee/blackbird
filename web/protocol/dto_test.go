@@ -86,6 +86,8 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"Transfer", transfer},
 		{"Pieces", pieces},
 		{"Magnet", Magnet{URI: "magnet:?xt=urn:btih:" + hash}},
+		{"AutomationPreview", AutomationPreview{Actions: []AutomationAction{{Rule: "share-limits", Reason: "Ratio 2.00 reached", Hashes: []string{hash}}, {Rule: "watch", Reason: "Add debian.torrent", Hashes: []string{}, Blocked: "the queue is managed by desktop"}}}},
+		{"AutomationPreview", AutomationPreview{Actions: []AutomationAction{}}},
 		{"TrackerMutation", TrackerMutation{Action: "enable", Index: &zero}},
 		{"PeerAction", PeerAction{Action: "ban", IDs: []string{"a1b2"}}},
 		{"TrackerMutation", TrackerMutation{Action: "add", URL: "https://tracker.invalid/announce", Group: &zero}},

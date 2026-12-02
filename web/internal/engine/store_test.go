@@ -108,3 +108,20 @@ func BenchmarkStoreT2(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkSnapshot50k is what each automation tick (E28.2) pays to read
+// every torrent: a copy of all rows under the read lock.
+func BenchmarkSnapshot50k(b *testing.B) {
+	const count = 50_000
+	rows := make([]SlimRow, count)
+	for i := range rows {
+		rows[i] = SlimRow{Hash: fmt.Sprintf("%040x", i), Flags: Open | Started, Completed: uint64(i), Peers: 3}
+	}
+	e := &Engine{store: NewStore(count)}
+	e.store.ApplySlim(rows, Full)
+	for b.Loop() {
+		if len(e.Snapshot().Rows) != count {
+			b.Fatal("rows missing")
+		}
+	}
+}

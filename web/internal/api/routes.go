@@ -24,6 +24,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.Handle("PATCH /api/v1/settings", s.mutation(s.patchSettings))
 	mux.Handle("GET /api/v1/settings/rc-snippet", s.read(s.rcSnippet))
 	mux.Handle("GET /api/v1/stats", s.read(s.stats))
+	mux.Handle("GET /api/v1/automation/preview", s.read(s.automationPreview))
 	mux.Handle("GET /api/v1/prefs", s.read(s.getPrefs))
 	mux.Handle("PATCH /api/v1/prefs", s.mutation(s.putPrefs(false)))
 	mux.Handle("PUT /api/v1/prefs", s.mutation(s.putPrefs(true)))

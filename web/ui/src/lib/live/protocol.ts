@@ -520,5 +520,14 @@ export interface PeerAction {
    */
   ids: [string, ...string[]];
 }
+export interface AutomationAction {
+  rule: string;
+  reason: string;
+  hashes: Hash[];
+  blocked?: string;
+}
+export interface AutomationPreview {
+  actions: AutomationAction[];
+}
 
 export type LiveFrame = ServerFrame | ClientFrame;
