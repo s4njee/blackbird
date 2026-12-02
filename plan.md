@@ -1454,7 +1454,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *It restores what it changed, since the e2e server runs the real automation. Go tests cover the new endpoints and the preview against the mock. Full e2e: 56 passed. Not yet: the Why? tab's `share_limit` answer, and the desktop.*
 
-**E31.3 — Incomplete folder** (backlog B3.2)
+**E31.3 — Incomplete folder** (backlog B3.2) — in progress (story/E31.3-incomplete-folder)
 `Depends:` E26.1, E28.1 · `Area:` `web/internal/automation/`, `web/internal/api/add.go`, `features/settings/`
 - [ ] Settings › Directories: "Keep incomplete downloads in" (inside the download roots), with a per-label override
 - [ ] Torrents added without an explicit destination download there and move to their final folder (the label's default path, or the default directory) on completion, using E26.1's mechanism; moves are logged
