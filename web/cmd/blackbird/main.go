@@ -13,29 +13,33 @@ import (
 
 	"golang.org/x/term"
 
-	"rstorrent/web/internal/api"
-	"rstorrent/web/internal/config"
+	"blackbird/web/internal/api"
+	"blackbird/web/internal/config"
 )
 
 // Release builds can set version with -ldflags '-X main.version=...'.
 var version = "dev"
 
 func main() {
+	// Files from before the rename (E33.2), copied once to the new folders.
+	for _, line := range config.MigrateFolders() {
+		fmt.Fprintf(os.Stderr, "blackbird: %s\n", line)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	if err != nil && !errors.Is(err, flag.ErrHelp) {
-		fmt.Fprintf(os.Stderr, "rstorrent-web: %v\n", err)
+		fmt.Fprintf(os.Stderr, "blackbird: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 const usage = `Usage:
-  rstorrent-web serve [--config PATH] [--dev] [--no-auth]
-  rstorrent-web config check [--config PATH]
-  rstorrent-web user add|passwd|remove|list [NAME] [--config PATH] [--password-stdin]
-  rstorrent-web rpc [--url ENDPOINT] call|list|stats|bench [options]
-  rstorrent-web version
+  blackbird serve [--config PATH] [--dev] [--no-auth]
+  blackbird config check [--config PATH]
+  blackbird user add|passwd|remove|list [NAME] [--config PATH] [--password-stdin]
+  blackbird rpc [--url ENDPOINT] call|list|stats|bench [options]
+  blackbird version
 `
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -52,11 +56,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		if len(args) != 1 {
 			return errors.New("version takes no arguments")
 		}
-		_, err := fmt.Fprintf(stdout, "rstorrent-web %s\n", version)
+		_, err := fmt.Fprintf(stdout, "blackbird %s\n", version)
 		return err
 	case "config":
 		if len(args) < 2 || args[1] != "check" {
-			return errors.New("usage: rstorrent-web config check [--config PATH]")
+			return errors.New("usage: blackbird config check [--config PATH]")
 		}
 
 		flags := flag.NewFlagSet("config check", flag.ContinueOnError)

@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/protocol"
+	"blackbird/web/protocol"
 )
 
 func TestPasswordHash(t *testing.T) {
@@ -490,5 +490,56 @@ func TestSessionListAndPasswordChange(t *testing.T) {
 	}
 	if got := h.do("GET", "/api/v1/read", "", withCookie(changed.cookie())); got.Code != 200 {
 		t.Fatal("the browser that changed the password gets a new session")
+	}
+}
+
+// A browser signed in before the rename (E33.2) carries rstorrent_session. It
+// stays signed in, and its cookie is swapped for blackbird_session.
+func TestOldSessionCookieSurvivesTheRename(t *testing.T) {
+	h := newHarness(t, nil)
+	if err := h.users.Add("admin", "correct horse"); err != nil {
+		t.Fatal(err)
+	}
+	login := h.do("POST", "/api/v1/session", `{"username":"admin","password":"correct horse"}`, func(r *http.Request) {
+		r.Header.Set("Origin", "http://console.test")
+	})
+	if login.Code != 200 || login.cookie() == nil {
+		t.Fatalf("login = %d %s", login.Code, login.Body)
+	}
+	old := &http.Cookie{Name: "rstorrent_session", Value: login.cookie().Value}
+
+	for _, path := range []string{"/api/v1/session", "/api/v1/read"} {
+		got := h.do("GET", path, "", withCookie(old))
+		if got.Code != 200 {
+			t.Fatalf("%s with the old cookie = %d %s", path, got.Code, got.Body)
+		}
+		renamed := got.cookie()
+		if renamed == nil || renamed.Value != old.Value || renamed.MaxAge <= 0 || !renamed.HttpOnly {
+			t.Fatalf("%s: new cookie = %+v", path, renamed)
+		}
+		var expired bool
+		for _, c := range got.Result().Cookies() {
+			expired = expired || c.Name == "rstorrent_session" && c.MaxAge < 0
+		}
+		if !expired {
+			t.Errorf("%s doesn't expire the old cookie: %v", path, got.Result().Cookies())
+		}
+	}
+
+	// Once renamed, nothing more is set.
+	if got := h.do("GET", "/api/v1/session", "", withCookie(login.cookie())); got.Code != 200 || len(got.Result().Cookies()) != 0 {
+		t.Errorf("new cookie: %d, sets %v", got.Code, got.Result().Cookies())
+	}
+
+	// Signing out with the old cookie ends the session.
+	out := h.do("DELETE", "/api/v1/session", "", func(r *http.Request) {
+		r.AddCookie(old)
+		r.Header.Set("Origin", "http://console.test")
+	})
+	if out.Code != 200 {
+		t.Fatalf("logout = %d %s", out.Code, out.Body)
+	}
+	if got := h.do("GET", "/api/v1/session", "", withCookie(login.cookie())); got.Code != 401 {
+		t.Errorf("session after logout = %d", got.Code)
 	}
 }

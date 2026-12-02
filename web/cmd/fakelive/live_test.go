@@ -11,7 +11,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"rstorrent/web/protocol"
+	"blackbird/web/protocol"
 )
 
 func TestLiveSnapshotAndUpdates(t *testing.T) {

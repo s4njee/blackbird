@@ -84,8 +84,8 @@ func TestRPCDebugCommands(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]any{"id": call.ID, "result": reply(call)})
 	}))
 	t.Cleanup(server.Close)
-	t.Setenv("RSTORRENT_WEB_LISTEN", "127.0.0.1:8080")
-	t.Setenv("RSTORRENT_WEB_DAEMON_URL", "")
+	t.Setenv("BLACKBIRD_LISTEN", "127.0.0.1:8080")
+	t.Setenv("BLACKBIRD_DAEMON_URL", "")
 	config := filepath.Join(t.TempDir(), "config.toml")
 	if err := os.WriteFile(config, nil, 0o600); err != nil {
 		t.Fatal(err)

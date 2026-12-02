@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/settings"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/settings"
+	"blackbird/web/protocol"
 )
 
 func TestMoveCompletedIsRtorrentsRule(t *testing.T) {

@@ -87,7 +87,7 @@ Values are booleans `true`/`false` in any case (Radarr sends `False`). Unknown h
 
 ## Verification
 
-Requests from Sonarr 4.0.20 and Radarr 7.0.3 (LinuxServer.io images) were recorded against Blackbird and rtorrent 0.15.7 with `RSTORRENT_QBT_RECORD`. Each app's recording covers:
+Requests from Sonarr 4.0.20 and Radarr 7.0.3 (LinuxServer.io images) were recorded against Blackbird and rtorrent 0.15.7 with `BLACKBIRD_QBT_RECORD`. Each app's recording covers:
 - saving the download client and its connection test (sign-in, versions, preferences, categories, creating its category, listing its torrents);
 - a release pushed through `release/push` and sent to the client;
 - the app polling its downloads;
@@ -99,7 +99,7 @@ Requests from Sonarr 4.0.20 and Radarr 7.0.3 (LinuxServer.io images) were record
 
 To repeat it by hand with the Docker harness (docker/rtorrent-0.15) running:
 
-1. Start the web server with `[qbittorrent] enabled = true`, a user for the apps, and `RSTORRENT_QBT_RECORD=arr.jsonl` to record.
+1. Start the web server with `[qbittorrent] enabled = true`, a user for the apps, and `BLACKBIRD_QBT_RECORD=arr.jsonl` to record.
 2. Start the apps on the host network:
 
    ```sh

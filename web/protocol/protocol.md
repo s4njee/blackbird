@@ -1,4 +1,4 @@
-# rstorrent live protocol v0
+# Blackbird live protocol v0
 
 [schema.json](schema.json) defines the WebSocket frames and REST DTOs. The table column names and order are in [dto.go](dto.go). JSON names are camel case. Timestamps are Unix seconds, sizes are bytes, rates are bytes per second, and ratios are numbers such as `2.41`. Counts, bytes, sequences, and timestamps sent as numbers must be safe JS integers. An unavailable numeric value is `null`.
 
@@ -140,4 +140,4 @@ Alternative limits are enforced by the server. Turning them on remembers the nor
 
 ## Working with the contract
 
-Run `pnpm -C web/ui gen:protocol` after changing the schema and `go test ./protocol` from `web` to validate the Go wire shapes. The fake server returns canned responses. Run `go run ./cmd/fakelive --torrents 10000 --churn 2500` from `web`. To inspect a full snapshot with the CLI, use `websocat -B 16777216 ws://127.0.0.1:8090/api/live`. To use it from Vite, set `RSTORRENT_WEB_DEV_BACKEND=http://127.0.0.1:8090`.
+Run `pnpm -C web/ui gen:protocol` after changing the schema and `go test ./protocol` from `web` to validate the Go wire shapes. The fake server returns canned responses. Run `go run ./cmd/fakelive --torrents 10000 --churn 2500` from `web`. To inspect a full snapshot with the CLI, use `websocat -B 16777216 ws://127.0.0.1:8090/api/live`. To use it from Vite, set `BLACKBIRD_DEV_BACKEND=http://127.0.0.1:8090`.

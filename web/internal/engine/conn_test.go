@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 func TestReconnectBackoff(t *testing.T) {

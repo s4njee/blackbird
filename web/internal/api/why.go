@@ -4,12 +4,12 @@ import (
 	"context"
 	"net/http"
 
-	"rstorrent/web/internal/detail"
-	"rstorrent/web/internal/diagnose"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/detail"
+	"blackbird/web/internal/diagnose"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/protocol"
 )
 
 // lowDiskBytes is the free space below which a closed torrent is probably

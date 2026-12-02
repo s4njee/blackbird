@@ -1,7 +1,7 @@
-// Command loadgen opens many live connections to rstorrent-web and reports
+// Command loadgen opens many live connections to blackbird and reports
 // per-browser traffic plus the server's CPU and memory (E15.3, WNFR-7/9).
 //
-//	go run ./cmd/loadgen --url http://127.0.0.1:8080 --user admin --clients 20 --duration 2m --pid $(pgrep -f 'rstorrent-web serve')
+//	go run ./cmd/loadgen --url http://127.0.0.1:8080 --user admin --clients 20 --duration 2m --pid $(pgrep -f 'blackbird serve')
 package main
 
 import (
@@ -25,7 +25,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"rstorrent/web/protocol"
+	"blackbird/web/protocol"
 )
 
 type counters struct {
@@ -54,7 +54,7 @@ func (c countingConn) Read(p []byte) (int, error) {
 func main() {
 	base := flag.String("url", "http://127.0.0.1:8080", "console URL, including any base path")
 	user := flag.String("user", "admin", "user name")
-	password := flag.String("password", os.Getenv("RSTORRENT_LOADGEN_PASSWORD"), "password (or RSTORRENT_LOADGEN_PASSWORD)")
+	password := flag.String("password", os.Getenv("BLACKBIRD_LOADGEN_PASSWORD"), "password (or BLACKBIRD_LOADGEN_PASSWORD)")
 	clients := flag.Int("clients", 20, "live connections to open")
 	duration := flag.Duration("duration", time.Minute, "measurement time after warm-up")
 	warmup := flag.Duration("warmup", 10*time.Second, "time to ignore after connecting")

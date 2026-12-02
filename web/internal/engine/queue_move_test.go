@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 func TestQueueReorder(t *testing.T) {

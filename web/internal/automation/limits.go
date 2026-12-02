@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/engine"
+	"blackbird/web/protocol"
 )
 
 // Share limits (plan E31.1, docs/spec/share-limits.md).

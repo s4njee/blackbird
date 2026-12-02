@@ -11,7 +11,7 @@ const require = createRequire(resolve(directory, "../../../web/ui/package.json")
 const { chromium, firefox } = require("@playwright/test");
 const solid = require.resolve("solid-js/package.json");
 const signals = dirname(createRequire(solid).resolve("@solidjs/signals"));
-const out = process.env.RSTORRENT_SPIKE_OUTPUT || join(homedir(), ".cache/rstorrent-browser-spike");
+const out = process.env.BLACKBIRD_SPIKE_OUTPUT || join(homedir(), ".cache/rstorrent-browser-spike");
 await mkdir(out, { recursive: true });
 
 const server = createServer(async (request, response) => {

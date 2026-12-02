@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc/wire"
 )
 
 func TestJSONEncodePositionalAndBinary(t *testing.T) {

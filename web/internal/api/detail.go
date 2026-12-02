@@ -9,12 +9,12 @@ import (
 	"slices"
 	"strings"
 
-	"rstorrent/web/internal/detail"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/internal/meta"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/detail"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/internal/meta"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/protocol"
 )
 
 // detailTorrent finds the {hash} path value's torrent or writes 404.

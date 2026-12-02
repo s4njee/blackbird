@@ -1,8 +1,8 @@
 import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vitest/config";
 
-const listen = process.env.RSTORRENT_WEB_LISTEN ?? "127.0.0.1:8080";
-const backend = process.env.RSTORRENT_WEB_DEV_BACKEND ?? `http://${listen}`;
+const listen = process.env.BLACKBIRD_LISTEN ?? "127.0.0.1:8080";
+const backend = process.env.BLACKBIRD_DEV_BACKEND ?? `http://${listen}`;
 
 export default defineConfig({
   plugins: [solid()],

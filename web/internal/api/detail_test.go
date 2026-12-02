@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"rstorrent/web/internal/config"
 	"strings"
 	"testing"
 	"time"
@@ -16,8 +15,9 @@ import (
 	"github.com/coder/websocket"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/engine"
+	"blackbird/web/protocol"
 )
 
 var schemaCompiler = func() *jsonschema.Compiler {
@@ -31,7 +31,7 @@ var schemaCompiler = func() *jsonschema.Compiler {
 		panic(err)
 	}
 	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("https://rstorrent.invalid/protocol/v0/schema.json", root); err != nil {
+	if err := compiler.AddResource("https://blackbird.invalid/protocol/v0/schema.json", root); err != nil {
 		panic(err)
 	}
 	return compiler
@@ -40,7 +40,7 @@ var schemaCompiler = func() *jsonschema.Compiler {
 // conforms checks a response body against a schema definition.
 func conforms(t *testing.T, name string, body []byte) {
 	t.Helper()
-	definition, err := schemaCompiler.Compile("https://rstorrent.invalid/protocol/v0/schema.json#/definitions/" + name)
+	definition, err := schemaCompiler.Compile("https://blackbird.invalid/protocol/v0/schema.json#/definitions/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}

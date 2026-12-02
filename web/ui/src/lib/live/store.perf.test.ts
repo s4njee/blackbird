@@ -54,7 +54,7 @@ function median(runs: number, fn: () => void): number {
   return times[Math.floor(times.length / 2)];
 }
 
-describe.skipIf(!process.env.RSTORRENT_BENCH)("live store performance", () => {
+describe.skipIf(!process.env.BLACKBIRD_BENCH)("live store performance", () => {
   test("delta and snapshot budgets (E17.1)", () => {
     const text10k = snapshotJSON(10_000);
     const text50k = snapshotJSON(50_000);

@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/config"
+	"blackbird/web/internal/config"
 )
 
 func TestServerRoutes(t *testing.T) {
@@ -36,7 +36,7 @@ func TestServerRoutes(t *testing.T) {
 	}{
 		{http.MethodGet, "/healthz", http.StatusOK, "text/plain; charset=utf-8", "ok\n"},
 		{http.MethodGet, "/", http.StatusOK, "text/html; charset=utf-8", "<!doctype html>"},
-		{http.MethodGet, "/settings/general", http.StatusOK, "text/html; charset=utf-8", `<meta name="rstorrent-base" content="/">`},
+		{http.MethodGet, "/settings/general", http.StatusOK, "text/html; charset=utf-8", `<meta name="blackbird-base" content="/">`},
 		{http.MethodPost, "/healthz", http.StatusMethodNotAllowed, "", ""},
 		{http.MethodGet, "/missing", http.StatusNotFound, "", ""},
 	} {
@@ -98,7 +98,7 @@ func TestServerBasePath(t *testing.T) {
 		body     string
 	}{
 		{"/rtorrent/healthz", http.StatusOK, "", "ok\n"},
-		{"/rtorrent/", http.StatusOK, "", `<meta name="rstorrent-base" content="/rtorrent/">`},
+		{"/rtorrent/", http.StatusOK, "", `<meta name="blackbird-base" content="/rtorrent/">`},
 		{"/rtorrent/settings/general", http.StatusOK, "", "<!doctype html>"},
 		{"/rtorrent", http.StatusTemporaryRedirect, "/rtorrent/", ""},
 		{"/rtorrent?uri=x", http.StatusTemporaryRedirect, "/rtorrent/?uri=x", ""},
@@ -266,7 +266,7 @@ func writeKeyPair(t *testing.T, dir string) (string, string, *x509.CertPool) {
 	}
 	template := x509.Certificate{
 		SerialNumber:          big.NewInt(1),
-		Subject:               pkix.Name{CommonName: "rstorrent-web test"},
+		Subject:               pkix.Name{CommonName: "blackbird test"},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().Add(time.Hour),
 		IPAddresses:           []net.IP{net.ParseIP("127.0.0.1")},

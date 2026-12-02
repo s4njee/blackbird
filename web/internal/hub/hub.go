@@ -12,10 +12,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"rstorrent/web/internal/detail"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/detail"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/protocol"
 )
 
 // Source is the engine as the hub uses it.

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/internal/rpc/wire"
 )
 
 func TestSchedulerIntervalsAndBackoff(t *testing.T) {

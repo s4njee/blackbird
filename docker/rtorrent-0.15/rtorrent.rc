@@ -1,4 +1,4 @@
-# rtorrent 0.15 config for rstorrent integration tests. Not for real use: DHT, PEX and UDP
+# rtorrent 0.15 config for Blackbird integration tests. Not for real use: DHT, PEX and UDP
 # trackers are off so tests never touch the network.
 system.daemon.set = true
 session.path.set = /session

@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/httpx"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/httpx"
 )
 
 const idempotencyWindow = 60 * time.Second

@@ -3,9 +3,9 @@ import path from "node:path";
 import process from "node:process";
 
 const port = 18082;
-const daemonUrl = process.env.RSTORRENT_E2E_DAEMON_URL;
-/** Torrents in the mock daemon; perf runs raise it (RSTORRENT_E2E_TORRENTS=10000). */
-export const torrents = Number(process.env.RSTORRENT_E2E_TORRENTS ?? 300);
+const daemonUrl = process.env.BLACKBIRD_E2E_DAEMON_URL;
+/** Torrents in the mock daemon; perf runs raise it (BLACKBIRD_E2E_TORRENTS=10000). */
+export const torrents = Number(process.env.BLACKBIRD_E2E_TORRENTS ?? 300);
 /** The server's state and its one download root; e2e specs put torrent data here. */
 export const state = path.resolve(import.meta.dirname, "e2e/.state");
 export const downloads = `${state}/downloads`;
@@ -31,9 +31,9 @@ export default defineConfig({
       command:
         `VITE_GALLERY=1 make -C .. build && rm -rf e2e/.state && mkdir -p ${downloads}/archive ${state}/session && ` +
         `sed 's#@STATE@#${state}#' e2e/config.toml > e2e/config.gen.toml && ` +
-        "printf 'e2e-password\\n' | ../bin/rstorrent-web user add e2e --config e2e/config.gen.toml --password-stdin && " +
-        "../bin/rstorrent-web serve --config e2e/config.gen.toml",
-      env: { RSTORRENT_WEB_LISTEN: `127.0.0.1:${port}`, ...(daemonUrl ? { RSTORRENT_WEB_DAEMON_URL: daemonUrl } : {}) },
+        "printf 'e2e-password\\n' | ../bin/blackbird user add e2e --config e2e/config.gen.toml --password-stdin && " +
+        "../bin/blackbird serve --config e2e/config.gen.toml",
+      env: { BLACKBIRD_LISTEN: `127.0.0.1:${port}`, ...(daemonUrl ? { BLACKBIRD_DAEMON_URL: daemonUrl } : {}) },
       url: `http://127.0.0.1:${port}/readyz`,
     },
   ],

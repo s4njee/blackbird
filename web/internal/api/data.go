@@ -17,11 +17,11 @@ import (
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/fsops"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/fsops"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/internal/rpc"
 )
 
 // Downloading torrent data from the browser (E32.1). Paths come from

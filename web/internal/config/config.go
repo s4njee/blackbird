@@ -18,6 +18,9 @@ import (
 )
 
 type Config struct {
+	// renamedEnv are old variable names read in place of new ones (E33.2).
+	renamedEnv []string
+
 	// Listen is an IP:port. An empty host listens on every interface.
 	Listen string `toml:"listen"`
 	// BasePath serves the console below a prefix such as /rtorrent behind a
@@ -37,7 +40,7 @@ type Config struct {
 	DownloadRoots []string `toml:"download_roots"`
 	// StateFile keeps the server's own settings (alternative limits, their
 	// schedule, the queue, write-only rtorrent values). Defaults to
-	// $XDG_STATE_HOME/rstorrent-web/state.json.
+	// $XDG_STATE_HOME/blackbird/state.json.
 	StateFile string `toml:"state_file"`
 	// TrashDir, when set, receives deleted torrent data instead of it being
 	// removed outright.
@@ -112,7 +115,7 @@ func Load(path string) (Config, error) {
 		if err != nil {
 			return Config{}, fmt.Errorf("locate default config: %w", err)
 		}
-		path = filepath.Join(dir, "rstorrent-web", "config.toml")
+		path = filepath.Join(dir, Folder, "config.toml")
 	}
 
 	if err := readFile(path, &cfg); err != nil && !(implicit && errors.Is(err, fs.ErrNotExist)) {
@@ -125,19 +128,21 @@ func Load(path string) (Config, error) {
 }
 
 func (c *Config) configure(directory string) error {
+	env := &environment{}
+	defer func() { c.renamedEnv = env.renamed }()
 	source := "listen"
-	if value, ok := os.LookupEnv("RSTORRENT_WEB_LISTEN"); ok {
+	if value, name, ok := env.lookup("LISTEN"); ok {
 		c.Listen = value
-		source = "RSTORRENT_WEB_LISTEN"
+		source = name
 	}
 	if err := validateListen(c.Listen); err != nil {
 		return fmt.Errorf("%s: %w", source, err)
 	}
 
 	source = "base_path"
-	if value, ok := os.LookupEnv("RSTORRENT_WEB_BASE_PATH"); ok {
+	if value, name, ok := env.lookup("BASE_PATH"); ok {
 		c.BasePath = value
-		source = "RSTORRENT_WEB_BASE_PATH"
+		source = name
 	}
 	base, err := normalizeBasePath(c.BasePath)
 	if err != nil {
@@ -157,7 +162,7 @@ func (c *Config) configure(directory string) error {
 	if err := c.TLS.configure(directory); err != nil {
 		return fmt.Errorf("tls: %w", err)
 	}
-	if err := c.Daemon.configure(directory); err != nil {
+	if err := c.Daemon.configure(directory, env); err != nil {
 		return fmt.Errorf("daemon: %w", err)
 	}
 	if err := c.Auth.configure(directory, len(c.Proxies) > 0); err != nil {
@@ -171,7 +176,7 @@ func (c *Config) configure(directory string) error {
 		if err != nil {
 			return fmt.Errorf("state_file: %w", err)
 		}
-		c.StateFile = filepath.Join(state, "rstorrent-web", "state.json")
+		c.StateFile = filepath.Join(state, Folder, "state.json")
 	} else {
 		c.StateFile = resolve(directory, c.StateFile)
 	}
@@ -209,7 +214,7 @@ func (c *Config) configure(directory string) error {
 
 // Warnings describes valid but risky settings, for `config check` and startup.
 func (c Config) Warnings() []string {
-	var warnings []string
+	warnings := append([]string(nil), c.renamedEnv...)
 	if !c.Loopback() && !c.TLS.Enabled() && len(c.Proxies) == 0 {
 		warnings = append(warnings, fmt.Sprintf(
 			"listen %s accepts connections from other machines over plain HTTP; "+

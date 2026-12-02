@@ -15,8 +15,8 @@ func TestLoadPrecedence(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", configHome)
 	t.Setenv("HOME", configHome)
 	t.Setenv("AppData", configHome)
-	t.Setenv("RSTORRENT_WEB_LISTEN", "")
-	if err := os.Unsetenv("RSTORRENT_WEB_LISTEN"); err != nil {
+	t.Setenv("BLACKBIRD_LISTEN", "")
+	if err := os.Unsetenv("BLACKBIRD_LISTEN"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -37,7 +37,7 @@ func TestLoadPrecedence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defaultDir := filepath.Join(dir, "rstorrent-web")
+	defaultDir := filepath.Join(dir, "blackbird")
 	if err := os.MkdirAll(defaultDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -47,13 +47,13 @@ func TestLoadPrecedence(t *testing.T) {
 	explicit := writeConfig(t, t.TempDir(), `listen = "127.0.0.1:8082"`)
 	assertListen(explicit, "127.0.0.1:8082")
 
-	t.Setenv("RSTORRENT_WEB_LISTEN", "[::1]:8083")
+	t.Setenv("BLACKBIRD_LISTEN", "[::1]:8083")
 	assertListen(explicit, "[::1]:8083")
 }
 
 func TestLoadRejectsInvalidConfig(t *testing.T) {
-	t.Setenv("RSTORRENT_WEB_LISTEN", "")
-	if err := os.Unsetenv("RSTORRENT_WEB_LISTEN"); err != nil {
+	t.Setenv("BLACKBIRD_LISTEN", "")
+	if err := os.Unsetenv("BLACKBIRD_LISTEN"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -81,10 +81,10 @@ func TestLoadRejectsInvalidConfig(t *testing.T) {
 	})
 
 	t.Run("empty environment override", func(t *testing.T) {
-		t.Setenv("RSTORRENT_WEB_LISTEN", "")
+		t.Setenv("BLACKBIRD_LISTEN", "")
 		_, err := Load(writeConfig(t, t.TempDir(), `listen = "127.0.0.1:8080"`))
-		if err == nil || !strings.Contains(err.Error(), "RSTORRENT_WEB_LISTEN") {
-			t.Errorf("Load error = %v, want an error for RSTORRENT_WEB_LISTEN", err)
+		if err == nil || !strings.Contains(err.Error(), "BLACKBIRD_LISTEN") {
+			t.Errorf("Load error = %v, want an error for BLACKBIRD_LISTEN", err)
 		}
 	})
 }
@@ -99,7 +99,7 @@ func writeConfig(t *testing.T, dir, contents string) string {
 }
 
 func TestDaemonCredentialReferences(t *testing.T) {
-	t.Setenv("RSTORRENT_WEB_DAEMON_URL", "https://example.test/RPC2")
+	t.Setenv("BLACKBIRD_DAEMON_URL", "https://example.test/RPC2")
 	dir := t.TempDir()
 	cfg, err := Load(writeConfig(t, dir, `[daemon]
 url = "https://ignored.test"

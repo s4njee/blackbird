@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/engine"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/engine"
 )
 
 // TestIncompleteFolderDocker runs E31.3 end to end on rtorrent 0.15.7 from
@@ -28,14 +28,14 @@ import (
 //
 //	go test ./internal/api -tags integration -run IncompleteFolderDocker -v
 //
-// RSTORRENT_SCGI_URL selects the daemon (default scgi://127.0.0.1:15000);
-// RSTORRENT_DOWNLOADS is its /downloads folder here (default the harness's).
+// BLACKBIRD_SCGI_URL selects the daemon (default scgi://127.0.0.1:15000);
+// BLACKBIRD_DOWNLOADS is its /downloads folder here (default the harness's).
 func TestIncompleteFolderDocker(t *testing.T) {
-	address := os.Getenv("RSTORRENT_SCGI_URL")
+	address := os.Getenv("BLACKBIRD_SCGI_URL")
 	if address == "" {
 		address = "scgi://127.0.0.1:15000"
 	}
-	host := os.Getenv("RSTORRENT_DOWNLOADS")
+	host := os.Getenv("BLACKBIRD_DOWNLOADS")
 	if host == "" {
 		host = "../../../docker/rtorrent-0.15/run/downloads"
 	}

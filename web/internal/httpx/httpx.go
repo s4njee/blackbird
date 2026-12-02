@@ -10,7 +10,7 @@ import (
 	"io"
 	"net/http"
 
-	"rstorrent/web/protocol"
+	"blackbird/web/protocol"
 )
 
 // MaxJSONBody caps JSON request bodies. Uploads use multipart instead.

@@ -46,7 +46,7 @@ Then connect to `unix:///home/you/.local/share/rtorrent/session/rpc.socket` (or 
 - **"stopped mid-response"**: the daemon restarted or is overloaded; rstorrent reconnects on its own. With tens of thousands of torrents, raise the polling intervals in Settings → Polling.
 - **The queue does nothing**: it's off by default (Settings → Queue), and it only acts while rstorrent is running.
 - **Per-torrent limits don't apply**: rtorrent only enforces them while a global limit is set.
-- **A crash**: the report is in `~/.local/state/blackbird/crash/`, and the next launch says so.
+- **A crash**: the report is in `~/.local/state/blackbird/desktop/crash/`, and the next launch says so.
 
 ## License
 

@@ -8,17 +8,17 @@ import (
 	"mime"
 	"net/http"
 	"path/filepath"
-	"rstorrent/web/internal/engine"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/fetch"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/internal/torrentfile"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/fetch"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/internal/torrentfile"
+	"blackbird/web/protocol"
 )
 
 const (

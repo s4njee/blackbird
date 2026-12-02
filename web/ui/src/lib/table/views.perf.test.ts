@@ -38,7 +38,7 @@ function update(n: number, changes: number) {
   return { view: p95(viewTimes), counts: p95(countTimes), shown: view.length };
 }
 
-describe.skipIf(!process.env.RSTORRENT_BENCH)("rate-based views", () => {
+describe.skipIf(!process.env.BLACKBIRD_BENCH)("rate-based views", () => {
   test("Active stays within WNFR-5 per update (E29.1)", () => {
     const at10k = update(10_000, 2_500);
     const at50k = update(50_000, 5_000);

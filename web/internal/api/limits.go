@@ -10,13 +10,13 @@ import (
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/automation"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/fsops"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/internal/settings"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/automation"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/fsops"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/internal/settings"
+	"blackbird/web/protocol"
 )
 
 // Share limits (E31.1, docs/spec/share-limits.md): the label and global
@@ -79,7 +79,7 @@ func (s *Server) ratioGroup(ctx context.Context) (automation.RatioGroup, error) 
 		return n, nil
 	}
 	group := automation.RatioGroup{}
-	// A missing variable means no rstorrent client turned the group on.
+	// A missing variable means no Blackbird client turned the group on.
 	enabled, _ := value(0)
 	group.Enabled = enabled != 0
 	if group.MinPercent, err = value(1); err != nil {

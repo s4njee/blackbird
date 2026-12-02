@@ -17,18 +17,18 @@ import (
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/automation"
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/detail"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/fsops"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/internal/hub"
-	"rstorrent/web/internal/meta"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/protocol"
-	"rstorrent/web/ui"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/automation"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/detail"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/fsops"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/internal/hub"
+	"blackbird/web/internal/meta"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/protocol"
+	"blackbird/web/ui"
 )
 
 // ErrNoAuthExposed refuses --no-auth on an address other machines can reach.
@@ -264,7 +264,7 @@ func (s *Server) Run(ctx context.Context) error {
 		listener.Close()
 		return err
 	} else if ok {
-		s.log.Warn("no users yet: open the setup link to create the first account, or run `rstorrent-web user add NAME`",
+		s.log.Warn("no users yet: open the setup link to create the first account, or run `blackbird user add NAME`",
 			"url", s.setupURL(scheme, listener.Addr(), token))
 	}
 

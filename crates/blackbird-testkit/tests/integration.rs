@@ -138,7 +138,7 @@ fn http_sidecar_requires_auth(d: &Daemon) -> Result<()> {
             "expected 401, got {anonymous:?}"
         );
         let c = Client::builder(ep)
-            .basic_auth("rstorrent", "rstorrent-test")
+            .basic_auth("blackbird", "blackbird-test")
             .build();
         ensure!(
             c.detect_protocol().await? == Protocol::Json,

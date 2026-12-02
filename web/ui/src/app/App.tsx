@@ -23,7 +23,7 @@ import "../features/torrents/table.css";
 const withGallery = import.meta.env.DEV || import.meta.env.VITE_GALLERY === "1";
 
 const Router = createRouter({
-  // The server mounts the console under <meta name="rstorrent-base"> (E16.8).
+  // The server mounts the console under <meta name="blackbird-base"> (E16.8).
   base: basePath().replace(/\/$/, ""),
   routes: [
     { path: "/", component: Main },

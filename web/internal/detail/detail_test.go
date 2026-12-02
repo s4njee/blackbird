@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/internal/rpc/jsonrpc"
-	"rstorrent/web/internal/rpc/wire"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/internal/rpc/jsonrpc"
+	"blackbird/web/internal/rpc/wire"
 )
 
 // fixture decodes a recorded 0.15.7 multicall (crates/rtorrent-rpc/tests/fixtures).

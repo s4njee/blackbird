@@ -1,5 +1,5 @@
 # rtorrent + libtorrent 0.15.x built from tagged upstream sources, with the tinyxml2
-# XML-RPC backend (JSON-RPC is built in from 0.15.2). Used by rstorrent's integration tests.
+# XML-RPC backend (JSON-RPC is built in from 0.15.2). Used by Blackbird's integration tests.
 ARG DEBIAN=trixie
 
 FROM debian:${DEBIAN}-slim AS build

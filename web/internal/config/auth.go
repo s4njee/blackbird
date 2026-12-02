@@ -14,10 +14,10 @@ import (
 // Auth configures sign-in (ADR-0010).
 type Auth struct {
 	// UsersFile holds user records with argon2id hashes. Defaults to
-	// $XDG_DATA_HOME/rstorrent-web/users.toml.
+	// $XDG_DATA_HOME/blackbird/users.toml.
 	UsersFile string `toml:"users_file"`
 	// SessionsFile keeps signed-in sessions across restarts (hashed ids only).
-	// Defaults to $XDG_STATE_HOME/rstorrent-web/sessions.json.
+	// Defaults to $XDG_STATE_HOME/blackbird/sessions.json.
 	SessionsFile string `toml:"sessions_file"`
 	// SessionIdle ends a session after this long without requests.
 	SessionIdle Duration `toml:"session_idle"`
@@ -41,7 +41,7 @@ func (a *Auth) configure(directory string, haveProxies bool) error {
 		if err != nil {
 			return fmt.Errorf("locate users_file: %w", err)
 		}
-		a.UsersFile = filepath.Join(data, "rstorrent-web", "users.toml")
+		a.UsersFile = filepath.Join(data, Folder, "users.toml")
 	} else {
 		a.UsersFile = resolve(directory, a.UsersFile)
 	}
@@ -50,7 +50,7 @@ func (a *Auth) configure(directory string, haveProxies bool) error {
 		if err != nil {
 			return fmt.Errorf("locate sessions_file: %w", err)
 		}
-		a.SessionsFile = filepath.Join(state, "rstorrent-web", "sessions.json")
+		a.SessionsFile = filepath.Join(state, Folder, "sessions.json")
 	} else {
 		a.SessionsFile = resolve(directory, a.SessionsFile)
 	}

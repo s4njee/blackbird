@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/torrentfile"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/torrentfile"
+	"blackbird/web/protocol"
 )
 
 // addFile adds a single-file torrent stopped in dir and writes its data.

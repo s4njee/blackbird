@@ -28,6 +28,6 @@ The following Playwright run used Solid 2.0.3, Chromium 159.0.8154.6, and Firefo
 
 - Typed columns met the 16 ms frame-work budget, and 50k delta application stayed at or below 2 ms p95 in both browsers. Both the 10k and 50k filter/sort and heap results stayed under WNFR-4 and WNFR-6. Chromium reported no long tasks and the maximum measured frame work for typed columns in Firefox was 9 ms.
 - The headless rAF intervals reflect a roughly 60 Hz refresh interval. The production WNFR-3 gate belongs to E23.1 and uses the completed app on the reference laptop. It will include painting and report long tasks separately from refresh cadence.
-- After installing the UI dependencies and Playwright Chromium and Firefox, run `node docs/spikes/web/browser.mjs 10000 50000` on Linux. The runner writes Playwright traces and Firefox memory reports under the local cache. Set `RSTORRENT_SPIKE_OUTPUT` to select another directory.
+- After installing the UI dependencies and Playwright Chromium and Firefox, run `node docs/spikes/web/browser.mjs 10000 50000` on Linux. The runner writes Playwright traces and Firefox memory reports under the local cache. Set `BLACKBIRD_SPIKE_OUTPUT` to select another directory.
 
 [Benchmark runner](../spikes/web/browser.mjs) · [Firefox memory reporting](https://firefox-source-docs.mozilla.org/performance/memory/dmd.html#trigger)

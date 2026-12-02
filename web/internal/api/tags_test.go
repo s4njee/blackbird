@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/engine"
+	"blackbird/web/protocol"
 )
 
 func TestTagsThroughTheAPI(t *testing.T) {

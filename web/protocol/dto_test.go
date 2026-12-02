@@ -10,7 +10,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-const schemaURL = "https://rstorrent.invalid/protocol/v0/schema.json"
+const schemaURL = "https://blackbird.invalid/protocol/v0/schema.json"
 
 func TestDTOsMatchSchema(t *testing.T) {
 	source, err := os.Open("schema.json")

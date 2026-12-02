@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/automation"
-	"rstorrent/web/internal/fsops"
-	"rstorrent/web/internal/settings"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/automation"
+	"blackbird/web/internal/fsops"
+	"blackbird/web/internal/settings"
+	"blackbird/web/protocol"
 )
 
 // Incomplete folder (E31.3): torrents added without a folder of the user's

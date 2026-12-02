@@ -61,12 +61,13 @@ impl Log {
         }
     }
 
-    /// `$XDG_STATE_HOME/blackbird/events.log`.
+    /// `$XDG_STATE_HOME/blackbird/desktop/events.log`.
     pub fn default_file() -> PathBuf {
         dirs::state_dir()
             .or_else(dirs::data_local_dir)
             .unwrap_or_else(|| PathBuf::from("."))
             .join(crate::legacy::NAME)
+            .join("desktop")
             .join("events.log")
     }
 

@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"rstorrent/web/internal/rpc/jsonrpc"
-	"rstorrent/web/internal/rpc/wire"
-	"rstorrent/web/internal/rpc/xmlrpc"
+	"blackbird/web/internal/rpc/jsonrpc"
+	"blackbird/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc/xmlrpc"
 )
 
 type Protocol string

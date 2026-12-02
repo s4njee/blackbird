@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/settings"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/settings"
+	"blackbird/web/protocol"
 )
 
 func (h *harness) settings() map[string]any {

@@ -18,10 +18,10 @@ import (
 	"github.com/coder/websocket"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/internal/rpc/wire"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/internal/rpc/wire"
+	"blackbird/web/protocol"
 )
 
 // fakeSource is an engine stand-in with rows the test mutates.
@@ -117,7 +117,7 @@ var schema = func() *jsonschema.Compiler {
 		panic(err)
 	}
 	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("https://rstorrent.invalid/protocol/v0/schema.json", root); err != nil {
+	if err := compiler.AddResource("https://blackbird.invalid/protocol/v0/schema.json", root); err != nil {
 		panic(err)
 	}
 	return compiler
@@ -134,7 +134,7 @@ func validate(t *testing.T, data []byte) string {
 	if name == "" {
 		t.Fatalf("unknown frame %s", data[:min(80, len(data))])
 	}
-	definition, err := schema.Compile("https://rstorrent.invalid/protocol/v0/schema.json#/definitions/" + name)
+	definition, err := schema.Compile("https://blackbird.invalid/protocol/v0/schema.json#/definitions/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}

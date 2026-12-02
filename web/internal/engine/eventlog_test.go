@@ -85,7 +85,7 @@ func TestEventLogBoundsAndCopy(t *testing.T) {
 func TestEventLogPersistence(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
-	path := filepath.Join(state, "rstorrent-web", "events.log")
+	path := filepath.Join(state, "blackbird", "events.log")
 	log := newEventLog()
 	if err := log.open(); err != nil {
 		t.Fatal(err)

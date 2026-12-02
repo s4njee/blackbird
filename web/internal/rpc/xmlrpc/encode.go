@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strconv"
 
-	"rstorrent/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc/wire"
 )
 
 const ContentType = "text/xml"

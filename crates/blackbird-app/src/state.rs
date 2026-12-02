@@ -303,12 +303,13 @@ pub const DETAIL_MIN: f32 = 120.0;
 pub const DETAIL_MAX: f32 = 640.0;
 
 impl UiState {
-    /// `$XDG_STATE_HOME/blackbird/state.toml`.
+    /// `$XDG_STATE_HOME/blackbird/desktop/state.toml`.
     pub fn default_path() -> PathBuf {
         dirs::state_dir()
             .or_else(dirs::config_dir)
             .unwrap_or_else(|| PathBuf::from("."))
             .join(blackbird_core::legacy::NAME)
+            .join("desktop")
             .join("state.toml")
     }
 

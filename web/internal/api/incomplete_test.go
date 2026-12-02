@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/settings"
-	"rstorrent/web/internal/torrentfile"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/settings"
+	"blackbird/web/internal/torrentfile"
+	"blackbird/web/protocol"
 )
 
 func TestIncompleteFolderPlacesNewTorrents(t *testing.T) {

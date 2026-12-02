@@ -14,15 +14,15 @@ import (
 	"strings"
 	"time"
 
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/rpc"
 )
 
 const rpcUsage = `Usage:
-  rstorrent-web rpc call [options] METHOD [ARG ...]
-  rstorrent-web rpc list [options]
-  rstorrent-web rpc stats [options]
-  rstorrent-web rpc bench [options]
+  blackbird rpc call [options] METHOD [ARG ...]
+  blackbird rpc list [options]
+  blackbird rpc stats [options]
+  blackbird rpc bench [options]
 
 Arguments to call are parsed as JSON when possible, otherwise as strings.
 `

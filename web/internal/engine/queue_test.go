@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 func queueAt(position uint32) OptionalUint32 {

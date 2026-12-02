@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/engine"
+	"blackbird/web/protocol"
 )
 
 // TestSeedingRatioGroup turns on rtorrent's ratio group (E26.2) against the

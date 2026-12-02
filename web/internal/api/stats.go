@@ -8,15 +8,15 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"rstorrent/web/internal/engine"
 	"slices"
 	"sync"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/detail"
-	"rstorrent/web/internal/fsops"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/detail"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/fsops"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/protocol"
 )
 
 func (s *Server) stats(w http.ResponseWriter, r *http.Request) {

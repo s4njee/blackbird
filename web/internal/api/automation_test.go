@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/automation"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/automation"
+	"blackbird/web/internal/engine"
+	"blackbird/web/protocol"
 )
 
 // stopOne stops one named torrent, once.

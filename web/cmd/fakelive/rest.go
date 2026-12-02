@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/settings"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/settings"
+	"blackbird/web/protocol"
 )
 
 const api = "/api/v1/"

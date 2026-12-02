@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/protocol"
 )
 
 // Port check (E32.3): sample incoming peers of active torrents now and then,

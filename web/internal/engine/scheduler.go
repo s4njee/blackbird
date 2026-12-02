@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 const (

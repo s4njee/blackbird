@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rstorrent.invalid/protocol/v0/schema.json",
+  "$id": "https://blackbird.invalid/protocol/v0/schema.json",
   "title": "LiveFrame",
   "description": "Live protocol v0 and REST DTOs. See protocol.md for transport and ordering rules.",
   "oneOf": [

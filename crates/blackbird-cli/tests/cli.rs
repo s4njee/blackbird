@@ -215,10 +215,10 @@ fn settings_from_rstorrent_carry_over() {
     let stderr = String::from_utf8_lossy(&out.stderr).to_string();
     assert!(ok(out).contains("seedbox"));
     assert!(
-        stderr.contains("copied") && stderr.contains("config/blackbird"),
+        stderr.contains("copied") && stderr.contains("config/blackbird/desktop"),
         "{stderr}"
     );
-    let new = home.path().join("config/blackbird/config.toml");
+    let new = home.path().join("config/blackbird/desktop/config.toml");
     assert_eq!(blackbird_core::Config::load(&new).unwrap(), config);
     assert!(old.exists(), "the old folder stays");
 

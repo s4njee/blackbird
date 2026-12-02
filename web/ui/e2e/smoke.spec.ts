@@ -25,5 +25,5 @@ test("sends the security headers with the console", async ({ request }) => {
   expect(headers["content-security-policy"]).not.toContain("unsafe-inline");
   expect(headers["x-content-type-options"]).toBe("nosniff");
   expect(headers["referrer-policy"]).toBe("no-referrer");
-  expect(await response.text()).toContain('<meta name="rstorrent-base" content="/">');
+  expect(await response.text()).toContain('<meta name="blackbird-base" content="/">');
 });

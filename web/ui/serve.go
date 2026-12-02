@@ -84,7 +84,7 @@ func rewriteIndex(page []byte, basePath string) []byte {
 			page = bytes.ReplaceAll(page, []byte(attr), []byte(attr+strings.TrimPrefix(base, "/")))
 		}
 	}
-	meta := []byte(`<meta name="rstorrent-base" content="` + base + `">` + "\n  </head>")
+	meta := []byte(`<meta name="blackbird-base" content="` + base + `">` + "\n  </head>")
 	return bytes.Replace(page, []byte("</head>"), meta, 1)
 }
 

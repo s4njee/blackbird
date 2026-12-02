@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 var slimFields = []rpc.DownloadField{

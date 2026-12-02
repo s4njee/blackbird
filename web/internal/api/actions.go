@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"time"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/automation"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/automation"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/protocol"
 )
 
 // commandTimeout bounds how long a request waits for the engine to report.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/engine"
+	"blackbird/web/internal/engine"
 )
 
 type fakeSource struct {

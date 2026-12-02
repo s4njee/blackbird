@@ -7,15 +7,15 @@ import (
 	"os"
 	"testing"
 
-	"rstorrent/web/internal/rpc/wire"
-	"rstorrent/web/internal/rpc/xmlrpc"
+	"blackbird/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc/xmlrpc"
 )
 
 func integrationSCGI(t *testing.T) *Transport {
 	t.Helper()
-	address := os.Getenv("RSTORRENT_SCGI_URL")
+	address := os.Getenv("BLACKBIRD_SCGI_URL")
 	if address == "" {
-		port := os.Getenv("RSTORRENT_SCGI_PORT")
+		port := os.Getenv("BLACKBIRD_SCGI_PORT")
 		if port == "" {
 			port = "15000"
 		}

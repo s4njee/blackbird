@@ -11,8 +11,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/auth"
+	"blackbird/web/protocol"
 )
 
 // signedIn starts a test server with one user and returns its URL, the

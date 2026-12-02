@@ -18,14 +18,53 @@ import (
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/protocol"
 )
 
 const (
-	CookieName = "rstorrent_session"
+	CookieName = "blackbird_session"
 	CSRFHeader = "X-CSRF-Token"
+	// oldCookieName is the session cookie before the rename (E33.2). It is
+	// still accepted, and swapped for CookieName on the next request, so
+	// signed-in browsers stay signed in across the upgrade.
+	oldCookieName = "rstorrent_session"
 )
+
+// sessionCookie is the request's session cookie, and whether it has the old name.
+func sessionCookie(r *http.Request) (cookie *http.Cookie, old bool) {
+	if cookie, err := r.Cookie(CookieName); err == nil {
+		return cookie, false
+	}
+	if cookie, err := r.Cookie(oldCookieName); err == nil {
+		return cookie, true
+	}
+	return nil, false
+}
+
+// renameCookie moves a session signed in under the old cookie name to the new one.
+func (s *Service) renameCookie(w http.ResponseWriter, r *http.Request, principal Principal) {
+	if principal.Via != ViaSession {
+		return
+	}
+	cookie, old := sessionCookie(r)
+	if !old {
+		return
+	}
+	s.setSessionCookie(w, r, cookie.Value, int(s.opts.SessionMax/time.Second))
+	http.SetCookie(w, &http.Cookie{
+		Name: oldCookieName, Value: "", Path: s.opts.BasePath + "/", MaxAge: -1,
+		HttpOnly: true, Secure: s.Secure(r), SameSite: http.SameSiteStrictMode,
+	})
+}
+
+func (s *Service) setSessionCookie(w http.ResponseWriter, r *http.Request, id string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name: CookieName, Value: id, Path: s.opts.BasePath + "/",
+		MaxAge: maxAge, HttpOnly: true,
+		Secure: s.Secure(r), SameSite: http.SameSiteStrictMode,
+	})
+}
 
 // Via says how a request was authenticated.
 type Via string
@@ -118,8 +157,8 @@ func (s *Service) Authenticate(r *http.Request) (Principal, bool) {
 			return Principal{Name: name, Role: RoleAdmin, Via: ViaProxy, CSRF: s.derivedToken("proxy\x00" + name)}, true
 		}
 	}
-	cookie, err := r.Cookie(CookieName)
-	if err != nil {
+	cookie, _ := sessionCookie(r)
+	if cookie == nil {
 		return Principal{}, false
 	}
 	return s.SessionPrincipal(cookie.Value)
@@ -155,6 +194,7 @@ func (s *Service) Require(next http.Handler) http.Handler {
 			httpx.Error(w, http.StatusUnauthorized, "sign in required")
 			return
 		}
+		s.renameCookie(w, r, principal)
 		next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), principal)))
 	})
 }
@@ -285,6 +325,7 @@ func (s *Service) current(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusUnauthorized, "sign in required")
 		return
 	}
+	s.renameCookie(w, r, principal)
 	httpx.WriteJSON(w, http.StatusOK, s.sessionDTO(principal))
 }
 
@@ -378,11 +419,7 @@ func (s *Service) startSession(w http.ResponseWriter, r *http.Request, user User
 		httpx.Error(w, http.StatusInternalServerError, "could not save the session")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: CookieName, Value: id, Path: s.opts.BasePath + "/",
-		MaxAge: int(s.opts.SessionMax / time.Second), HttpOnly: true,
-		Secure: s.Secure(r), SameSite: http.SameSiteStrictMode,
-	})
+	s.setSessionCookie(w, r, id, int(s.opts.SessionMax/time.Second))
 	s.log.Info("signed in", "user", user.Name, "address", ip)
 	httpx.WriteJSON(w, http.StatusOK, s.sessionDTO(Principal{Name: user.Name, Role: user.Role, Via: ViaSession, CSRF: session.CSRF}))
 }
@@ -392,13 +429,15 @@ func (s *Service) logout(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusForbidden, "cross-origin request refused")
 		return
 	}
-	if cookie, err := r.Cookie(CookieName); err == nil {
-		_ = s.opts.Sessions.Delete(cookie.Value)
+	for _, name := range []string{CookieName, oldCookieName} {
+		if cookie, err := r.Cookie(name); err == nil {
+			_ = s.opts.Sessions.Delete(cookie.Value)
+			http.SetCookie(w, &http.Cookie{
+				Name: name, Value: "", Path: s.opts.BasePath + "/", MaxAge: -1,
+				HttpOnly: true, Secure: s.Secure(r), SameSite: http.SameSiteStrictMode,
+			})
+		}
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: CookieName, Value: "", Path: s.opts.BasePath + "/", MaxAge: -1,
-		HttpOnly: true, Secure: s.Secure(r), SameSite: http.SameSiteStrictMode,
-	})
 	httpx.WriteJSON(w, http.StatusOK, protocol.OK{OK: true})
 }
 

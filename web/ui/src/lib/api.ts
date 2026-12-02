@@ -3,7 +3,7 @@ import type { ErrorResponse, Session } from "./live/protocol";
 
 /** The path the server mounts the console under, always ending in "/". */
 export function basePath(): string {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="rstorrent-base"]');
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="blackbird-base"]');
   return meta?.content || "/";
 }
 

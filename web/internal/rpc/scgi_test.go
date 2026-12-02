@@ -100,7 +100,7 @@ func TestSCGIMock(t *testing.T) {
 			if err != nil || !bytes.Contains(response, []byte(`"result":"0.15.7"`)) {
 				t.Fatalf("unexpected response %q, %v", response, err)
 			}
-			if os.Getenv("RSTORRENT_MOCK") == "" {
+			if os.Getenv("BLACKBIRD_MOCK") == "" {
 				checkMockPeerColumns(t, transport)
 			}
 		})

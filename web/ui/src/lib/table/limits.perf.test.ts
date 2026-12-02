@@ -19,7 +19,7 @@ function sortBy(n: number) {
   return { ms: performance.now() - start, shown: view.length };
 }
 
-describe.skipIf(!process.env.RSTORRENT_BENCH)("share limit column", () => {
+describe.skipIf(!process.env.BLACKBIRD_BENCH)("share limit column", () => {
   test("sorting by limit progress stays interactive", () => {
     const at10k = sortBy(10_000);
     const at50k = sortBy(50_000);

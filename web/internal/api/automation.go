@@ -5,10 +5,10 @@ import (
 	"errors"
 	"net/http"
 
-	"rstorrent/web/internal/automation"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/automation"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/protocol"
 )
 
 // automationExecutor runs the automation runner's commands on the same

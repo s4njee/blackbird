@@ -7,7 +7,7 @@ export function notifyTorrent(event: Event, body: string) {
   const completed = event.level === "info" && event.message === "Download finished";
   if (!completed && event.level !== "error") return;
   try {
-    new Notification(completed ? "Torrent completed" : "Torrent error", { body, tag: `rstorrent-${event.hash}` });
+    new Notification(completed ? "Torrent completed" : "Torrent error", { body, tag: `blackbird-${event.hash}` });
   } catch {
     // Some browsers expose Notification but require a service worker.
   }

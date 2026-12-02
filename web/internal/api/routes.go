@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"rstorrent/web/internal/detail"
+	"blackbird/web/internal/detail"
 )
 
 // routes mounts the REST API (web/protocol/protocol.md).

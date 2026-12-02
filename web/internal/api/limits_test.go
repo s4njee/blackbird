@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/engine"
+	"blackbird/web/protocol"
 )
 
 func (h *harness) put(path, body string) response {

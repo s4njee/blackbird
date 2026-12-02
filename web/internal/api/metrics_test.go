@@ -9,7 +9,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"rstorrent/web/internal/engine"
+	"blackbird/web/internal/engine"
 )
 
 func TestMetricsAndReadiness(t *testing.T) {
@@ -46,17 +46,17 @@ func TestMetricsAndReadiness(t *testing.T) {
 		t.Fatalf("local scrape = %d %v", local.status, local.header)
 	}
 	for _, want := range []string{
-		"rstorrent_torrents 3\n", "rstorrent_daemon_connected 1\n", "rstorrent_live_browsers 1\n",
-		`rstorrent_live_frames_total{type="snapshot"}`, `rstorrent_rpc_tier_polls_total{tier="T1"}`,
-		"# TYPE rstorrent_rpc_busy_seconds_total counter\n", "rstorrent_rpc_busy_ratio ", "process_resident_memory_bytes ",
-		`rstorrent_poll_interval_seconds{tier="T1"}`, "rstorrent_reconnects_total 0\n",
+		"blackbird_torrents 3\n", "blackbird_daemon_connected 1\n", "blackbird_live_browsers 1\n",
+		`blackbird_live_frames_total{type="snapshot"}`, `blackbird_rpc_tier_polls_total{tier="T1"}`,
+		"# TYPE blackbird_rpc_busy_seconds_total counter\n", "blackbird_rpc_busy_ratio ", "process_resident_memory_bytes ",
+		`blackbird_poll_interval_seconds{tier="T1"}`, "blackbird_reconnects_total 0\n",
 	} {
 		if !strings.Contains(string(local.body), want) {
 			t.Errorf("metrics lack %q in\n%s", want, local.body)
 		}
 	}
 	// Families are contiguous: each TYPE line appears once.
-	if n := strings.Count(string(local.body), "# TYPE rstorrent_rpc_tier_polls_total"); n != 1 {
+	if n := strings.Count(string(local.body), "# TYPE blackbird_rpc_tier_polls_total"); n != 1 {
 		t.Fatalf("tier polls family split %d times", n)
 	}
 	proxied := anonymous(func(r *http.Request) { r.Header.Set("X-Forwarded-For", "203.0.113.5") })

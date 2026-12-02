@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strconv"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 // QueueMove reorders the download queue. Command.Move is "top", "up",

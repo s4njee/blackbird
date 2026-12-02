@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"rstorrent/web/internal/automation"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/automation"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/protocol"
 )
 
 // Watched folders (E31.4): kept in the state file; the automation runner's

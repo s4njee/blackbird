@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"rstorrent/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc/wire"
 )
 
 const ContentType = "application/json"

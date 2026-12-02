@@ -19,16 +19,16 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/engine"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/engine"
 )
 
 // mockDaemon starts the Rust mock rtorrent (crates/blackbird-testkit) and
-// returns its SCGI URL. Set RSTORRENT_TESTKIT to choose the binary.
+// returns its SCGI URL. Set BLACKBIRD_TESTKIT to choose the binary.
 func mockDaemon(t *testing.T, torrents int) string {
 	t.Helper()
-	binary := os.Getenv("RSTORRENT_TESTKIT")
+	binary := os.Getenv("BLACKBIRD_TESTKIT")
 	if binary == "" {
 		root, _ := filepath.Abs("../../..")
 		for _, profile := range []string{"release", "debug"} {
@@ -89,7 +89,7 @@ func buildMock(t *testing.T) string {
 		buildOnce.path = filepath.Join(root, "target", "debug", "blackbird-testkit")
 	})
 	if buildOnce.err != nil {
-		t.Fatalf("build the Rust mock daemon or set RSTORRENT_TESTKIT: %v", buildOnce.err)
+		t.Fatalf("build the Rust mock daemon or set BLACKBIRD_TESTKIT: %v", buildOnce.err)
 	}
 	return buildOnce.path
 }

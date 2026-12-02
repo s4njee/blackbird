@@ -15,20 +15,20 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 func TestSchedulerDockerBudget(t *testing.T) {
-	address := os.Getenv("RSTORRENT_ENGINE_TEST_URL")
+	address := os.Getenv("BLACKBIRD_ENGINE_TEST_URL")
 	if address == "" {
-		t.Skip("set RSTORRENT_ENGINE_TEST_URL to an rtorrent daemon with 10,000 torrents")
+		t.Skip("set BLACKBIRD_ENGINE_TEST_URL to an rtorrent daemon with 10,000 torrents")
 	}
 	window := 120 * time.Second
-	if value := os.Getenv("RSTORRENT_ENGINE_TEST_WINDOW"); value != "" {
+	if value := os.Getenv("BLACKBIRD_ENGINE_TEST_WINDOW"); value != "" {
 		var err error
 		window, err = time.ParseDuration(value)
 		if err != nil || window < 5*time.Second {
-			t.Fatalf("invalid RSTORRENT_ENGINE_TEST_WINDOW %q", value)
+			t.Fatalf("invalid BLACKBIRD_ENGINE_TEST_WINDOW %q", value)
 		}
 	}
 	endpoint, err := rpc.ParseEndpoint(address)
@@ -163,9 +163,9 @@ func residentBytes(t *testing.T) uint64 {
 }
 
 func TestCommandDockerSystemMulticall(t *testing.T) {
-	address := os.Getenv("RSTORRENT_ENGINE_TEST_URL")
+	address := os.Getenv("BLACKBIRD_ENGINE_TEST_URL")
 	if address == "" {
-		t.Skip("set RSTORRENT_ENGINE_TEST_URL to the Docker fixture daemon")
+		t.Skip("set BLACKBIRD_ENGINE_TEST_URL to the Docker fixture daemon")
 	}
 	endpoint, err := rpc.ParseEndpoint(address)
 	if err != nil {
@@ -227,9 +227,9 @@ func TestCommandDockerSystemMulticall(t *testing.T) {
 }
 
 func TestSchedulerDockerStaticAndFocusedTabs(t *testing.T) {
-	address := os.Getenv("RSTORRENT_QUEUE_TEST_URL")
+	address := os.Getenv("BLACKBIRD_QUEUE_TEST_URL")
 	if address == "" {
-		t.Skip("set RSTORRENT_QUEUE_TEST_URL to the disposable two-seed Docker fixture daemon")
+		t.Skip("set BLACKBIRD_QUEUE_TEST_URL to the disposable two-seed Docker fixture daemon")
 	}
 	endpoint, err := rpc.ParseEndpoint(address)
 	if err != nil {

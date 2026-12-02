@@ -10,7 +10,7 @@ import { ready, rows, selected, sortByName } from "./table";
 const mockPort = 15601;
 const serverPort = 18083;
 const base = `http://127.0.0.1:${serverPort}`;
-const dir = mkdtempSync(join(tmpdir(), "rstorrent-reconnect-"));
+const dir = mkdtempSync(join(tmpdir(), "blackbird-reconnect-"));
 const config = join(dir, "config.toml");
 writeFileSync(config, `listen = "127.0.0.1:${serverPort}"
 state_file = "state.json"
@@ -28,7 +28,7 @@ let mock: ChildProcess | undefined;
 let server: ChildProcess | undefined;
 
 const startMock = () => (mock = spawn("../../target/release/blackbird-testkit", ["mock", "--torrents", "120", "--tcp", `127.0.0.1:${mockPort}`], { stdio: "ignore" }));
-const startServer = () => (server = spawn("../bin/rstorrent-web", ["serve", "--config", config], { stdio: "ignore" }));
+const startServer = () => (server = spawn("../bin/blackbird", ["serve", "--config", config], { stdio: "ignore" }));
 const stop = (p: ChildProcess | undefined) => new Promise<void>((done) => (p && p.exitCode === null ? (p.once("exit", () => done()), p.kill()) : done()));
 
 async function up(url: string) {
@@ -44,7 +44,7 @@ async function up(url: string) {
 }
 
 test.beforeAll(async () => {
-  execFileSync("../bin/rstorrent-web", ["user", "add", account.username, "--config", config, "--password-stdin"], { input: `${account.password}\n` });
+  execFileSync("../bin/blackbird", ["user", "add", account.username, "--config", config, "--password-stdin"], { input: `${account.password}\n` });
   startMock();
   startServer();
   await up(`${base}/readyz`);

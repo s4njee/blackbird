@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/engine"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/engine"
 )
 
 func TestPortCheckFromIncomingPeers(t *testing.T) {

@@ -107,7 +107,7 @@ func (f *Fetcher) Get(ctx context.Context, raw string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	request.Header.Set("User-Agent", "rstorrent-web")
+	request.Header.Set("User-Agent", "Blackbird")
 	request.Header.Set("Accept", "application/x-bittorrent, */*;q=0.5")
 	response, err := f.client.Do(request)
 	if err != nil {

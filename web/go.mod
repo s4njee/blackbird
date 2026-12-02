@@ -1,4 +1,4 @@
-module rstorrent/web
+module blackbird/web
 
 go 1.27.0
 

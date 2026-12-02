@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 type ConnectionPhase string

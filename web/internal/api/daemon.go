@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"sync"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/rpc"
 )
 
 // errNoDaemon is returned by daemon calls when config has no [daemon] url.

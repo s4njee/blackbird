@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/torrentfile"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/torrentfile"
 )
 
 // multiTorrent builds a multi-file .torrent (piece hashes aren't checked).

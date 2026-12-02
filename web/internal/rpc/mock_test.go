@@ -33,7 +33,7 @@ func TestMain(m *testing.M) {
 }
 
 func startMock() (func(), error) {
-	if address := os.Getenv("RSTORRENT_MOCK"); address != "" {
+	if address := os.Getenv("BLACKBIRD_MOCK"); address != "" {
 		mockEndpoints = []string{address}
 		return func() {}, nil
 	}
@@ -89,7 +89,7 @@ func startMock() (func(), error) {
 }
 
 func testkitBinary() (string, error) {
-	if binary := os.Getenv("RSTORRENT_TESTKIT"); binary != "" {
+	if binary := os.Getenv("BLACKBIRD_TESTKIT"); binary != "" {
 		return exec.LookPath(binary)
 	}
 	root, err := filepath.Abs("../../..")
@@ -111,7 +111,7 @@ func testkitBinary() (string, error) {
 	build.Dir = root
 	build.Stderr = os.Stderr
 	if err := build.Run(); err != nil {
-		return "", fmt.Errorf("build the Rust mock daemon or set RSTORRENT_MOCK: %w", err)
+		return "", fmt.Errorf("build the Rust mock daemon or set BLACKBIRD_MOCK: %w", err)
 	}
 	return exec.LookPath(binary)
 }

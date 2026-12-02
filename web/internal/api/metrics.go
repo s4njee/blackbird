@@ -13,7 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"rstorrent/web/internal/engine"
+	"blackbird/web/internal/engine"
 )
 
 // observer counts engine events that /metrics reports.
@@ -86,35 +86,35 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 			connected = 1
 		}
 		stats := e.PollStats()
-		m.metric("rstorrent_torrents", "gauge", "Torrents in rtorrent's session.", float64(stats.Torrents))
-		m.metric("rstorrent_rpc_busy_seconds_total", "counter", "Time spent waiting for rtorrent in this connection.", stats.RPCBusy.Seconds())
+		m.metric("blackbird_torrents", "gauge", "Torrents in rtorrent's session.", float64(stats.Torrents))
+		m.metric("blackbird_rpc_busy_seconds_total", "counter", "Time spent waiting for rtorrent in this connection.", stats.RPCBusy.Seconds())
 		if span := stats.MeasuredAt.Sub(stats.Since); span > 0 {
-			m.metric("rstorrent_rpc_busy_ratio", "gauge", "Share of wall time spent waiting for rtorrent in this connection.", stats.RPCBusy.Seconds()/span.Seconds())
+			m.metric("blackbird_rpc_busy_ratio", "gauge", "Share of wall time spent waiting for rtorrent in this connection.", stats.RPCBusy.Seconds()/span.Seconds())
 		}
-		m.metric("rstorrent_poll_interval_seconds", "gauge", "Current polling interval by tier.", stats.ActiveInterval.Seconds(), "tier", "T1")
-		m.metric("rstorrent_poll_interval_seconds", "gauge", "Current polling interval by tier.", stats.FullInterval.Seconds(), "tier", "T2")
-		m.metric("rstorrent_poll_backoff_level", "gauge", "Adaptive back-off level; each step doubles T2 and T4.", float64(stats.BackoffLevel))
+		m.metric("blackbird_poll_interval_seconds", "gauge", "Current polling interval by tier.", stats.ActiveInterval.Seconds(), "tier", "T1")
+		m.metric("blackbird_poll_interval_seconds", "gauge", "Current polling interval by tier.", stats.FullInterval.Seconds(), "tier", "T2")
+		m.metric("blackbird_poll_backoff_level", "gauge", "Adaptive back-off level; each step doubles T2 and T4.", float64(stats.BackoffLevel))
 		tiers := e.TierStats()
 		names := slices.Sorted(maps.Keys(tiers))
 		// Each metric family's samples must be contiguous.
 		for _, tier := range names {
-			m.metric("rstorrent_rpc_tier_seconds_total", "counter", "RPC time by polling tier.", tiers[tier].RPC.Seconds(), "tier", tier)
+			m.metric("blackbird_rpc_tier_seconds_total", "counter", "RPC time by polling tier.", tiers[tier].RPC.Seconds(), "tier", tier)
 		}
 		for _, tier := range names {
-			m.metric("rstorrent_rpc_tier_polls_total", "counter", "Polls by tier.", float64(tiers[tier].Polls), "tier", tier)
+			m.metric("blackbird_rpc_tier_polls_total", "counter", "Polls by tier.", float64(tiers[tier].Polls), "tier", tier)
 		}
 	}
-	m.metric("rstorrent_daemon_connected", "gauge", "1 while rtorrent is connected.", connected)
-	m.metric("rstorrent_reconnects_total", "counter", "Times the connection to rtorrent was lost.", float64(s.observer.reconnects.Load()))
+	m.metric("blackbird_daemon_connected", "gauge", "1 while rtorrent is connected.", connected)
+	m.metric("blackbird_reconnects_total", "counter", "Times the connection to rtorrent was lost.", float64(s.observer.reconnects.Load()))
 
 	live := s.hub.Stats()
-	m.metric("rstorrent_live_browsers", "gauge", "Open /api/live connections.", float64(live.Browsers))
+	m.metric("blackbird_live_browsers", "gauge", "Open /api/live connections.", float64(live.Browsers))
 	for _, kind := range slices.Sorted(maps.Keys(live.Frames)) {
-		m.metric("rstorrent_live_frames_total", "counter", "Live frames sent, by type.", float64(live.Frames[kind]), "type", kind)
+		m.metric("blackbird_live_frames_total", "counter", "Live frames sent, by type.", float64(live.Frames[kind]), "type", kind)
 	}
-	m.metric("rstorrent_live_bytes_total", "counter", "Live frame bytes sent, before compression.", float64(live.Bytes))
-	m.metric("rstorrent_live_dropped_deltas_total", "counter", "Deltas dropped for browsers that fell behind.", float64(live.DroppedDeltas))
-	m.metric("rstorrent_live_snapshots_total", "counter", "Snapshots built.", float64(live.Snapshots))
+	m.metric("blackbird_live_bytes_total", "counter", "Live frame bytes sent, before compression.", float64(live.Bytes))
+	m.metric("blackbird_live_dropped_deltas_total", "counter", "Deltas dropped for browsers that fell behind.", float64(live.DroppedDeltas))
+	m.metric("blackbird_live_snapshots_total", "counter", "Snapshots built.", float64(live.Snapshots))
 
 	var memory runtime.MemStats
 	runtime.ReadMemStats(&memory)

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/internal/settings"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/internal/settings"
 )
 
 // Move on complete (E26.1, docs/spec/automation.md): rtorrent moves

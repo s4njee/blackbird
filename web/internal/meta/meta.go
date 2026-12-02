@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/torrentfile"
+	"blackbird/web/internal/torrentfile"
 )
 
 // maxTorrentBytes matches the add path's limit for .torrent files.

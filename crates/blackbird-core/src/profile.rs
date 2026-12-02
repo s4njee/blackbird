@@ -1,6 +1,6 @@
 //! Connection profiles and the config file (plan E1.6).
 //!
-//! Profiles live in `~/.config/blackbird/config.toml`. Passwords never do: they are kept in
+//! Profiles live in `~/.config/blackbird/desktop/config.toml`. Passwords never do: they are kept in
 //! the OS keyring (Secret Service / Keychain / Credential Manager) through [`SecretStore`].
 
 use std::path::{Path, PathBuf};
@@ -149,11 +149,12 @@ pub enum ConfigError {
 }
 
 impl Config {
-    /// `$XDG_CONFIG_HOME/blackbird/config.toml` (or the platform equivalent).
+    /// `$XDG_CONFIG_HOME/blackbird/desktop/config.toml` (or the platform equivalent).
     pub fn default_path() -> PathBuf {
         dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join(crate::legacy::NAME)
+            .join("desktop")
             .join("config.toml")
     }
 

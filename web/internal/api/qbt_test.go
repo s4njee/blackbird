@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/config"
-	"rstorrent/web/internal/engine"
+	"blackbird/web/internal/config"
+	"blackbird/web/internal/engine"
 )
 
 // qbtClient signs in like Sonarr does and keeps the SID cookie.

@@ -100,7 +100,7 @@ func defaultEventPath() (string, error) {
 		}
 		dir = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(dir, "rstorrent-web", "events.log"), nil
+	return filepath.Join(dir, "blackbird", "events.log"), nil
 }
 
 func (l *eventLog) open() error {

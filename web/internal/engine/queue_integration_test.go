@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 func TestQueueDockerRepairAndForce(t *testing.T) {
-	address := os.Getenv("RSTORRENT_QUEUE_TEST_URL")
+	address := os.Getenv("BLACKBIRD_QUEUE_TEST_URL")
 	if address == "" {
-		t.Skip("set RSTORRENT_QUEUE_TEST_URL to the disposable two-seed Docker fixture daemon")
+		t.Skip("set BLACKBIRD_QUEUE_TEST_URL to the disposable two-seed Docker fixture daemon")
 	}
 	endpoint, err := rpc.ParseEndpoint(address)
 	if err != nil {

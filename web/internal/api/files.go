@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/fsops"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/fsops"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/protocol"
 )
 
 // dataPath is where a torrent's data lives: the torrent's own folder for a

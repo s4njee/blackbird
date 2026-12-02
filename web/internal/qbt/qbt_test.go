@@ -3,7 +3,7 @@ package qbt
 import (
 	"testing"
 
-	"rstorrent/web/internal/engine"
+	"blackbird/web/internal/engine"
 )
 
 func torrent(status engine.Status, complete bool, flags engine.Flags) engine.Torrent {

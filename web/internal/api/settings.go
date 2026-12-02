@@ -12,13 +12,13 @@ import (
 	"sync"
 	"time"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/automation"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/internal/settings"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/automation"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/internal/settings"
+	"blackbird/web/protocol"
 )
 
 // limits are KiB/s, as the settings API shows them.

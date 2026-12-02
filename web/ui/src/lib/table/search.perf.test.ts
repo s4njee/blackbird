@@ -27,7 +27,7 @@ function keystrokes(n: number): { view: number; counts: number } {
   return { view: p95(viewTimes), counts: p95(countTimes) };
 }
 
-describe.skipIf(!process.env.RSTORRENT_BENCH)("search performance", () => {
+describe.skipIf(!process.env.BLACKBIRD_BENCH)("search performance", () => {
   test("per-keystroke compute within WNFR-5 (E18.5)", () => {
     const at10k = keystrokes(10_000);
     const at50k = keystrokes(50_000);

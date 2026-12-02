@@ -65,7 +65,7 @@ export function Login() {
             required
           />
         </label>
-        {setup() && <p class="login-hint">At least 8 characters. You can add more users later with rstorrent-web user add.</p>}
+        {setup() && <p class="login-hint">At least 8 characters. You can add more users later with blackbird user add.</p>}
         {error() && (
           <p class="login-error" role="alert">
             {error()}

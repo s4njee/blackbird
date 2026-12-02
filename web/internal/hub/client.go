@@ -11,10 +11,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"rstorrent/web/internal/detail"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/httpx"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/detail"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/httpx"
+	"blackbird/web/protocol"
 )
 
 type frameKind uint8

@@ -1,6 +1,7 @@
 //! The rename from rstorrent to Blackbird (plan E33.1). Settings made under the old name keep
 //! working: `RSTORRENT_*` environment variables are read as `BLACKBIRD_*`, the old config,
-//! state and data folders are copied to the new ones on first start, and keyring entries are
+//! state and data folders (`<base>/rstorrent`) are copied to the new ones ([`folder`]) on first
+//! start, and keyring entries are
 //! copied on first use ([`crate::KeyringStore`]).
 //!
 //! The `rstorrent.*` keys stored inside rtorrent (tags, limits, the queue, the move rule) are a
@@ -11,8 +12,15 @@ use std::path::{Path, PathBuf};
 
 /// The folder and keyring name before the rename.
 pub const OLD_NAME: &str = "rstorrent";
-/// The folder and keyring name now.
+/// The keyring service name now, and the shared folder name: the web server keeps its files
+/// directly in `blackbird/` folders, the desktop app in `blackbird/desktop/` (E33.2).
 pub const NAME: &str = "blackbird";
+
+/// The desktop app's folder below a platform folder (config, state or local data):
+/// `<base>/blackbird/desktop`.
+pub fn folder(base: &Path) -> PathBuf {
+    base.join(NAME).join("desktop")
+}
 
 const OLD_PREFIX: &str = "RSTORRENT_";
 const PREFIX: &str = "BLACKBIRD_";
@@ -139,19 +147,21 @@ impl std::fmt::Display for Migration {
     }
 }
 
-/// Copies `<base>/rstorrent` to `<base>/blackbird` for each base that has the old folder and
-/// not yet the new one. The copy goes to a temporary sibling first and is renamed into place,
+/// Copies `<base>/rstorrent` to `<base>/blackbird/desktop` for each base that has the old
+/// folder and not yet the new one. The copy goes to a temporary sibling first and is renamed into place,
 /// so an interrupted copy is retried on the next start instead of leaving half a folder.
 pub fn migrate_folders(bases: &[PathBuf]) -> Vec<Migration> {
     let mut out = Vec::new();
     for base in bases {
         let from = base.join(OLD_NAME);
-        let to = base.join(NAME);
+        let to = folder(base);
         if !from.is_dir() || to.symlink_metadata().is_ok() {
             continue;
         }
-        let partial = base.join(format!(".{NAME}.migrating"));
+        let parent = base.join(NAME);
+        let partial = parent.join(".desktop.migrating");
         let result = (|| {
+            std::fs::create_dir_all(&parent)?;
             if partial.symlink_metadata().is_ok() {
                 std::fs::remove_dir_all(&partial)?;
             }
@@ -239,7 +249,7 @@ mod tests {
             matches!(done.as_slice(), [Migration::Copied { .. }]),
             "{done:?}"
         );
-        let new = base.path().join("blackbird");
+        let new = base.path().join("blackbird/desktop");
         assert_eq!(
             std::fs::read_to_string(new.join("config.toml")).unwrap(),
             "default_profile = \"desktop\"\n"
@@ -249,7 +259,7 @@ mod tests {
             "panic"
         );
         assert!(old.join("config.toml").exists(), "the old folder stays");
-        assert!(!base.path().join(".blackbird.migrating").exists());
+        assert!(!base.path().join("blackbird/.desktop.migrating").exists());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -276,14 +286,14 @@ mod tests {
 
         std::fs::create_dir_all(base.path().join("rstorrent")).unwrap();
         std::fs::write(base.path().join("rstorrent/state.toml"), "x").unwrap();
-        std::fs::create_dir_all(base.path().join(".blackbird.migrating")).unwrap();
-        std::fs::write(base.path().join(".blackbird.migrating/stale"), "").unwrap();
+        std::fs::create_dir_all(base.path().join("blackbird/.desktop.migrating")).unwrap();
+        std::fs::write(base.path().join("blackbird/.desktop.migrating/stale"), "").unwrap();
         let done = migrate_folders(&[base.path().to_path_buf()]);
         assert!(
             matches!(done.as_slice(), [Migration::Copied { .. }]),
             "{done:?}"
         );
-        assert!(base.path().join("blackbird/state.toml").exists());
-        assert!(!base.path().join("blackbird/stale").exists());
+        assert!(base.path().join("blackbird/desktop/state.toml").exists());
+        assert!(!base.path().join("blackbird/desktop/stale").exists());
     }
 }

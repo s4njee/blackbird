@@ -11,7 +11,7 @@ import (
 	"sync"
 )
 
-// A development aid for E32.2: with RSTORRENT_QBT_RECORD set to a file,
+// A development aid for E32.2: with BLACKBIRD_QBT_RECORD set to a file,
 // every /api/v2 request and response is appended to it as one JSON line,
 // with passwords and session cookies redacted. The recordings of Sonarr and
 // Radarr in internal/api/testdata were made this way and are replayed by
@@ -40,7 +40,7 @@ type qbtRecorder struct {
 }
 
 func newQbtRecorder() *qbtRecorder {
-	path := os.Getenv("RSTORRENT_QBT_RECORD")
+	path := os.Getenv("BLACKBIRD_QBT_RECORD")
 	if path == "" {
 		return nil
 	}

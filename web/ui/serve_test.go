@@ -76,7 +76,7 @@ func TestIndexBasePath(t *testing.T) {
 		{"/rtorrent", `src="/rtorrent/assets/index-6SQeParo.js"`, `href="/rtorrent/assets/index-BpghQ5eW.css"`, `content="/rtorrent/"`},
 	} {
 		got := string(rewriteIndex(append([]byte(nil), page...), tc.base))
-		for _, want := range []string{tc.script, tc.css, `<meta name="rstorrent-base" ` + tc.meta + `>`} {
+		for _, want := range []string{tc.script, tc.css, `<meta name="blackbird-base" ` + tc.meta + `>`} {
 			if !strings.Contains(got, want) {
 				t.Errorf("base %q: %q lacks %q", tc.base, got, want)
 			}

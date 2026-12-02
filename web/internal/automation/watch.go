@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/torrentfile"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/torrentfile"
 )
 
 // Watched folders (plan E31.4): the server looks in each folder on every

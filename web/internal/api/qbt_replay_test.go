@@ -14,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/config"
+	"blackbird/web/internal/config"
 )
 
-// recorded is one line of testdata/qbt-*.jsonl, made with RSTORRENT_QBT_RECORD
+// recorded is one line of testdata/qbt-*.jsonl, made with BLACKBIRD_QBT_RECORD
 // while Sonarr 4.0.20 and Radarr 7.0.3 drove the API (docs/spec/qbittorrent-api.md).
 type recorded struct {
 	Method, Path, Query, ContentType, UserAgent, Response string

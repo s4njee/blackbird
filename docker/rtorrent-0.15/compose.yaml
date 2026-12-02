@@ -1,16 +1,16 @@
-# rtorrent 0.15 for rstorrent integration tests.
+# rtorrent 0.15 for Blackbird integration tests.
 #   Unix socket: ./run/socket/rpc.socket       (unix:///…/docker/rtorrent-0.15/run/socket/rpc.socket)
-#   SCGI/TCP:    127.0.0.1:${RSTORRENT_SCGI_PORT:-15000}
-#   HTTP:        http://127.0.0.1:${RSTORRENT_HTTP_PORT:-18080}/RPC2  (basic auth, see htpasswd)
+#   SCGI/TCP:    127.0.0.1:${BLACKBIRD_SCGI_PORT:-15000}
+#   HTTP:        http://127.0.0.1:${BLACKBIRD_HTTP_PORT:-18080}/RPC2  (basic auth, see htpasswd)
 # Payload data for fixtures goes in ./run/downloads (the daemon sees /downloads).
-name: rstorrent-test
+name: blackbird-test
 services:
   rtorrent:
     build:
       context: .
       args:
         RTORRENT_VERSION: ${RTORRENT_VERSION:-0.15.7}
-    image: rstorrent/rtorrent:${RTORRENT_VERSION:-0.15.7}
+    image: blackbird/rtorrent:${RTORRENT_VERSION:-0.15.7}
     user: "${UID:-1000}:${GID:-1000}"
     volumes:
       - ./run/socket:/run/rtorrent
@@ -31,7 +31,7 @@ services:
     volumes:
       - ./run/socket:/run/rtorrent
     ports:
-      - "127.0.0.1:${RSTORRENT_SCGI_PORT:-15000}:5000"
+      - "127.0.0.1:${BLACKBIRD_SCGI_PORT:-15000}:5000"
     depends_on:
       rtorrent: { condition: service_healthy }
 
@@ -42,6 +42,6 @@ services:
       - ./htpasswd:/etc/nginx/htpasswd:ro
       - ./run/socket:/run/rtorrent
     ports:
-      - "127.0.0.1:${RSTORRENT_HTTP_PORT:-18080}:8080"
+      - "127.0.0.1:${BLACKBIRD_HTTP_PORT:-18080}:8080"
     depends_on:
       rtorrent: { condition: service_healthy }

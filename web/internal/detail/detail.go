@@ -9,9 +9,9 @@ import (
 	"net/url"
 	"strings"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/engine"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/protocol"
 )
 
 // Tab is a console detail tab name.

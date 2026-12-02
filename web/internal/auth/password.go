@@ -87,7 +87,7 @@ func parseHash(hash string) (memory, iterations uint32, threads uint8, salt, key
 
 // dummyHash is verified when a user doesn't exist, so timing doesn't reveal it.
 var dummyHash = sync.OnceValue(func() string {
-	hash, err := HashPassword("rstorrent-web timing equalizer")
+	hash, err := HashPassword("blackbird timing equalizer")
 	if err != nil {
 		panic(err)
 	}

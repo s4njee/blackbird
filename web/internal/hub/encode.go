@@ -1,9 +1,9 @@
 package hub
 
 import (
-	"rstorrent/web/internal/detail"
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/detail"
+	"blackbird/web/internal/engine"
+	"blackbird/web/protocol"
 )
 
 // Dictionary kinds, in protocol.Dictionary field order.

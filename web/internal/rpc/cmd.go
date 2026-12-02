@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"rstorrent/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc/wire"
 )
 
 // RowRequest keeps the validated result columns next to the request arguments.

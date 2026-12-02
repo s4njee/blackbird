@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 // Move on complete (plan E26.1, docs/spec/automation.md): rtorrent itself

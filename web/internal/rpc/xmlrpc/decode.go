@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"rstorrent/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc/wire"
 )
 
 // DecodeResponse reads a scalar or structured response. A daemon fault is

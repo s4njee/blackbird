@@ -9,9 +9,9 @@ import (
 )
 
 func TestHTTPTorrentNginx(t *testing.T) {
-	address := os.Getenv("RSTORRENT_HTTP_URL")
+	address := os.Getenv("BLACKBIRD_HTTP_URL")
 	if address == "" {
-		port := os.Getenv("RSTORRENT_HTTP_PORT")
+		port := os.Getenv("BLACKBIRD_HTTP_PORT")
 		if port == "" {
 			port = "18080"
 		}
@@ -21,9 +21,9 @@ func TestHTTPTorrentNginx(t *testing.T) {
 	_, err := versionRequest(t.Context(), anonymous)
 	requireKind(t, err, Unauthorized, "HTTP 401")
 
-	const envName = "RSTORRENT_NGINX_FIXTURE_PASSWORD"
-	t.Setenv(envName, "rstorrent-test")
-	c := testTransport(t, address, TransportOptions{HTTP: HTTPOptions{Username: "rstorrent", PasswordEnv: envName}})
+	const envName = "BLACKBIRD_NGINX_FIXTURE_PASSWORD"
+	t.Setenv(envName, "blackbird-test")
+	c := testTransport(t, address, TransportOptions{HTTP: HTTPOptions{Username: "blackbird", PasswordEnv: envName}})
 	t.Cleanup(c.CloseIdleConnections)
 	for _, tc := range []struct{ contentType, body string }{
 		{"text/xml", versionXML},

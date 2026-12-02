@@ -12,7 +12,7 @@ pub struct Daemon {
     pub dir: PathBuf,
     pub unix: Endpoint,
     pub tcp: Endpoint,
-    /// `http://127.0.0.1:<port>/RPC2`, basic auth `rstorrent` / `rstorrent-test`.
+    /// `http://127.0.0.1:<port>/RPC2`, basic auth `blackbird` / `blackbird-test`.
     pub http: String,
 }
 
@@ -45,10 +45,10 @@ impl Daemon {
             .unwrap_or_else(|_| compose_dir());
         Daemon {
             unix: Endpoint::Unix(dir.join("run/socket/rpc.socket")),
-            tcp: Endpoint::Tcp(format!("127.0.0.1:{}", port("RSTORRENT_SCGI_PORT", 15000))),
+            tcp: Endpoint::Tcp(format!("127.0.0.1:{}", port("BLACKBIRD_SCGI_PORT", 15000))),
             http: format!(
                 "http://127.0.0.1:{}/RPC2",
-                port("RSTORRENT_HTTP_PORT", 18080)
+                port("BLACKBIRD_HTTP_PORT", 18080)
             ),
             dir,
         }

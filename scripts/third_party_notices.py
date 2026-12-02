@@ -50,7 +50,7 @@ RUST_TARGETS = [
     "x86_64-apple-darwin",
     "aarch64-apple-darwin",
 ]
-GO_MAIN = "./cmd/rstorrent-web"
+GO_MAIN = "./cmd/blackbird"
 GO_PLATFORMS = [("linux", "amd64"), ("linux", "arm64"), ("darwin", "amd64"), ("darwin", "arm64")]
 
 # Fonts may use the SIL Open Font License; nothing else needs more than deny.toml allows.

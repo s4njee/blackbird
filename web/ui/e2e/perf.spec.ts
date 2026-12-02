@@ -3,11 +3,11 @@ import process from "node:process";
 import { signIn } from "./auth";
 import { ready } from "./table";
 
-// Run with RSTORRENT_E2E_TORRENTS=10000 (or 50000) pnpm e2e --grep perf-scroll.
-const torrents = Number(process.env.RSTORRENT_E2E_TORRENTS ?? 0);
+// Run with BLACKBIRD_E2E_TORRENTS=10000 (or 50000) pnpm e2e --grep perf-scroll.
+const torrents = Number(process.env.BLACKBIRD_E2E_TORRENTS ?? 0);
 
 test("perf-scroll", async ({ page, browserName }) => {
-  test.skip(torrents < 10_000, "set RSTORRENT_E2E_TORRENTS to 10000 or more");
+  test.skip(torrents < 10_000, "set BLACKBIRD_E2E_TORRENTS to 10000 or more");
   test.setTimeout(120_000);
   await signIn(page, "/");
   await ready(page);

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"rstorrent/web/internal/rpc"
-	"rstorrent/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc"
+	"blackbird/web/internal/rpc/wire"
 )
 
 func (s *scheduler) batch(ctx context.Context, calls []rpc.Call, sinks map[int]rpc.RowFunc) ([]rpc.Result, error) {

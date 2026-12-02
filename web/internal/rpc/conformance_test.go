@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"rstorrent/web/internal/rpc/jsonrpc"
-	"rstorrent/web/internal/rpc/wire"
-	"rstorrent/web/internal/rpc/xmlrpc"
+	"blackbird/web/internal/rpc/jsonrpc"
+	"blackbird/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc/xmlrpc"
 )
 
 func TestConformanceRecordedFixtures(t *testing.T) {

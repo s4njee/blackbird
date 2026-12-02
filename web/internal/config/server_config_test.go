@@ -18,7 +18,7 @@ import (
 
 func clearEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"RSTORRENT_WEB_LISTEN", "RSTORRENT_WEB_BASE_PATH", "RSTORRENT_WEB_DAEMON_URL"} {
+	for _, key := range []string{"BLACKBIRD_LISTEN", "BLACKBIRD_BASE_PATH", "BLACKBIRD_DAEMON_URL"} {
 		t.Setenv(key, "")
 		os.Unsetenv(key)
 	}
@@ -85,7 +85,7 @@ idle_global = "10s"
 	}
 	if cfg.Auth.SessionIdle.Std() != 12*time.Hour || cfg.Auth.SessionMax.Std() != 14*24*time.Hour ||
 		cfg.Auth.TrustedHeader != "Remote-User" ||
-		cfg.Auth.UsersFile != filepath.Join(dir, "data", "rstorrent-web", "users.toml") {
+		cfg.Auth.UsersFile != filepath.Join(dir, "data", "blackbird", "users.toml") {
 		t.Errorf("auth = %+v", cfg.Auth)
 	}
 	if len(cfg.Volumes) != 2 || cfg.Volumes[0] != (Volume{"/mnt/data", "data"}) || cfg.Volumes[1] != (Volume{"/mnt/archive", "/mnt/archive"}) {
@@ -115,7 +115,7 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.Listen != "127.0.0.1:8080" || !cfg.Loopback() || cfg.BasePath != "" || cfg.TLS.Enabled() ||
 		cfg.Auth.SessionIdle.Std() != 7*24*time.Hour || cfg.Auth.SessionMax.Std() != 30*24*time.Hour ||
-		cfg.Auth.UsersFile != filepath.Join(dir, ".local", "share", "rstorrent-web", "users.toml") ||
+		cfg.Auth.UsersFile != filepath.Join(dir, ".local", "share", "blackbird", "users.toml") ||
 		len(cfg.Warnings()) != 0 {
 		t.Fatalf("defaults = %+v, warnings %q", cfg, cfg.Warnings())
 	}
@@ -184,13 +184,13 @@ func TestLoadRejectsInvalidServerSettings(t *testing.T) {
 
 func TestBasePathEnvironment(t *testing.T) {
 	clearEnv(t)
-	t.Setenv("RSTORRENT_WEB_BASE_PATH", "/")
+	t.Setenv("BLACKBIRD_BASE_PATH", "/")
 	cfg, err := Load(writeConfig(t, t.TempDir(), `base_path = "/ignored"`))
 	if err != nil || cfg.BasePath != "" {
 		t.Fatalf("got %q, %v", cfg.BasePath, err)
 	}
-	t.Setenv("RSTORRENT_WEB_BASE_PATH", "x")
-	if _, err := Load(writeConfig(t, t.TempDir(), ``)); err == nil || !strings.Contains(err.Error(), "RSTORRENT_WEB_BASE_PATH") {
+	t.Setenv("BLACKBIRD_BASE_PATH", "x")
+	if _, err := Load(writeConfig(t, t.TempDir(), ``)); err == nil || !strings.Contains(err.Error(), "BLACKBIRD_BASE_PATH") {
 		t.Fatalf("error should name the variable: %v", err)
 	}
 }
@@ -204,7 +204,7 @@ func writeKeyPair(t *testing.T, dir string) (string, string) {
 	}
 	template := x509.Certificate{
 		SerialNumber: big.NewInt(1),
-		Subject:      pkix.Name{CommonName: "rstorrent-web test"},
+		Subject:      pkix.Name{CommonName: "blackbird test"},
 		NotBefore:    time.Now().Add(-time.Hour),
 		NotAfter:     time.Now().Add(time.Hour),
 		DNSNames:     []string{"localhost"},

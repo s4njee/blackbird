@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"rstorrent/web/internal/rpc/wire"
+	"blackbird/web/internal/rpc/wire"
 )
 
 func DecodeResponse(body []byte) (any, error) {

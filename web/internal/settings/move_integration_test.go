@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 // TestMoveRuleDocker runs the move rule (E26.1) in rtorrent 0.15.7 from
@@ -26,16 +26,16 @@ import (
 //
 //	go test ./internal/settings -tags integration -run MoveRuleDocker -v
 //
-// RSTORRENT_SCGI_URL selects the daemon (default scgi://127.0.0.1:15000);
-// RSTORRENT_DOWNLOADS is its /downloads folder on this machine (default
+// BLACKBIRD_SCGI_URL selects the daemon (default scgi://127.0.0.1:15000);
+// BLACKBIRD_DOWNLOADS is its /downloads folder on this machine (default
 // the harness's run/downloads). The test installs the rule under its own
 // names and removes its handlers and torrents afterwards.
 func TestMoveRuleDocker(t *testing.T) {
-	address := os.Getenv("RSTORRENT_SCGI_URL")
+	address := os.Getenv("BLACKBIRD_SCGI_URL")
 	if address == "" {
 		address = "scgi://127.0.0.1:15000"
 	}
-	host := os.Getenv("RSTORRENT_DOWNLOADS")
+	host := os.Getenv("BLACKBIRD_DOWNLOADS")
 	if host == "" {
 		host = "../../../docker/rtorrent-0.15/run/downloads"
 	}

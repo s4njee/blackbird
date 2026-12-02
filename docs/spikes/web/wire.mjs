@@ -12,7 +12,7 @@ const web = resolve(directory, "../../../web");
 const { chromium, firefox } = createRequire(join(web, "ui/package.json"))("@playwright/test");
 const msgpack = createRequire(import.meta.url).resolve("@msgpack/msgpack");
 const msgpackBundle = resolve(dirname(msgpack), "../dist.umd/msgpack.min.js");
-const out = process.env.RSTORRENT_SPIKE_OUTPUT || join(homedir(), ".cache/rstorrent-wire-spike");
+const out = process.env.BLACKBIRD_SPIKE_OUTPUT || join(homedir(), ".cache/rstorrent-wire-spike");
 await mkdir(out, { recursive: true });
 
 function go(args, cwd) {

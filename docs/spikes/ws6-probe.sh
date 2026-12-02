@@ -6,7 +6,7 @@
 #
 #   sh docs/spikes/ws6-probe.sh [scgi://127.0.0.1:15000] > docs/spikes/ws6-responses.jsonl
 #
-# Needs: go (builds rstorrent-web's rpc command), python3, and the harness's
+# Needs: go (builds blackbird's rpc command), python3, and the harness's
 # downloads folder at docker/rtorrent-0.15/run/downloads (seen as /downloads).
 set -eu
 
@@ -15,7 +15,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 downloads=$root/docker/rtorrent-0.15/run/downloads
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-(cd "$root/web" && go build -o "$work/rsw" ./cmd/rstorrent-web)
+(cd "$root/web" && go build -o "$work/rsw" ./cmd/blackbird)
 
 # call METHOD ARGS... : prints one JSON line {"call": [...], "response": ...}
 call() {

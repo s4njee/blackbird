@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"rstorrent/web/protocol"
+	"blackbird/web/protocol"
 )
 
 var names = []string{

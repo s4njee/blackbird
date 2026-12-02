@@ -2,10 +2,9 @@ package config
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 // Daemon describes how to reach the RPC endpoint and where its password is stored.
@@ -19,8 +18,8 @@ type Daemon struct {
 	PinSHA256    string `toml:"pin_sha256"`
 }
 
-func (d *Daemon) configure(directory string) error {
-	if value, ok := os.LookupEnv("RSTORRENT_WEB_DAEMON_URL"); ok {
+func (d *Daemon) configure(directory string, env *environment) error {
+	if value, _, ok := env.lookup("DAEMON_URL"); ok {
 		d.URL = value
 	}
 	if d.URL != "" {

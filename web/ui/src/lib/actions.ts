@@ -146,7 +146,7 @@ function optimistic(store: LiveStore, action: Action, hashes: string[], extra: P
 }
 
 /** The drag type for rows dragged out of the table; the data is the count. */
-export const selectionDrag = "application/x-rstorrent-selection";
+export const selectionDrag = "application/x-blackbird-selection";
 
 /** Whether the daemon accepts changes right now. */
 export function actionsAvailable(): boolean {

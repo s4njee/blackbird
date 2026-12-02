@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"rstorrent/web/internal/rpc"
+	"blackbird/web/internal/rpc"
 )
 
 type Action string

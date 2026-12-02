@@ -12,11 +12,11 @@ import (
 
 	"golang.org/x/term"
 
-	"rstorrent/web/internal/auth"
-	"rstorrent/web/internal/config"
+	"blackbird/web/internal/auth"
+	"blackbird/web/internal/config"
 )
 
-const userUsage = "usage: rstorrent-web user add|passwd|remove NAME [--config PATH] [--password-stdin], or user list [--config PATH]"
+const userUsage = "usage: blackbird user add|passwd|remove NAME [--config PATH] [--password-stdin], or user list [--config PATH]"
 
 func runUser(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if len(args) == 0 {

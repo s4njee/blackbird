@@ -10,8 +10,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"rstorrent/web/internal/engine"
-	"rstorrent/web/protocol"
+	"blackbird/web/internal/engine"
+	"blackbird/web/protocol"
 )
 
 // whyOf polls the Why? answers until want accepts them.
