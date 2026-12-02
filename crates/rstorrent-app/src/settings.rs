@@ -229,6 +229,14 @@ pub fn rc_snippet(d: &DaemonSettings, caps: (u64, u64), encryption: Option<&[&st
         d.ratio_upload
     ));
     out.push(format!("group2.seeding.ratio.max.set = {}", d.ratio_max));
+    let rule = rtorrent_rpc::move_rule::rc(&d.move_completed);
+    if !rule.is_empty() {
+        out.push(format!(
+            "# Move finished downloads to {} (rtorrent does it).",
+            d.move_completed
+        ));
+        out.push(rule.trim_end().to_owned());
+    }
     if d.ratio_enabled {
         out.push("method.insert = rstorrent.ratio.enabled, value, 1".into());
         out.push("group.seeding.ratio.enable =".into());
@@ -338,6 +346,7 @@ impl SettingsWindow {
         for (key, _, _) in DAEMON_FIELDS {
             this.add_field(key, String::new(), cx);
         }
+        this.add_field("move_completed", String::new(), cx);
         for (cat, path) in category_paths {
             let f = cx.new(|cx| {
                 let mut f = TextField::new(cx).with_placeholder("rtorrent's default directory");
@@ -402,6 +411,7 @@ impl SettingsWindow {
             ("ratio_min", d.ratio_min.to_string()),
             ("ratio_upload", (d.ratio_upload >> 20).to_string()),
             ("ratio_max", d.ratio_max.to_string()),
+            ("move_completed", d.move_completed.clone()),
         ];
         for (key, v) in values {
             if let Some(f) = self.fields.get(key) {
@@ -536,6 +546,20 @@ impl SettingsWindow {
                         },
                         cx,
                     );
+                }
+                "move_completed" => {
+                    let template = text.trim().to_owned();
+                    rtorrent_rpc::move_rule::split_template(&template)?;
+                    self.debounce("move_completed", cx, move |_, cx| {
+                        cx.emit(SettingsEvent::Daemon {
+                            field: "move_completed",
+                            action: Action::SetMoveTemplate(template),
+                        });
+                        cx.emit(SettingsEvent::Daemon {
+                            field: "read",
+                            action: Action::ReadDaemon,
+                        });
+                    });
                 }
                 k if POLL_FIELDS.iter().any(|(p, _)| *p == k) => {
                     let v = num(&text)?;
@@ -778,6 +802,8 @@ impl SettingsWindow {
             .gap(px(10.))
             .child(section_title("Downloads"))
             .child(self.row("Default save path (daemon)", "default_dir", p, cx))
+            .child(self.row("Move finished downloads to", "move_completed", p, cx))
+            .child(hint("rtorrent moves each finished download here itself, even when rstorrent isn't running; {label} becomes the torrent's category, e.g. /downloads/completed/{label}. Empty: downloads stay where they are. The web console edits the same setting.", p))
             .child(self.check(
                 "set-start",
                 "Start torrents when added",
@@ -1321,6 +1347,7 @@ mod tests {
         assert!(daemon_value("default_dir", "relative").is_err());
         assert_eq!(daemon_value("ratio_upload", "20"), Ok(Value::Int(20 << 20)));
         assert!(daemon_value("ratio_upload", "-1").is_err());
+        assert!(rtorrent_rpc::move_rule::split_template("downloads/{label}").is_err());
         assert_eq!(daemon_value("ratio_min", "150"), Ok(Value::Int(150)));
     }
 
@@ -1344,6 +1371,15 @@ mod tests {
         assert!(rc_snippet(&d, (0, 0), None).contains("# protocol.encryption.set"));
         assert!(s.contains("group2.seeding.ratio.upload.set = 20971520\n"));
         assert!(!s.contains("group.seeding.ratio.enable"));
+        assert!(!s.contains("rstorrent.move."));
+        let moving = DaemonSettings {
+            move_completed: "/downloads/completed/{label}".into(),
+            ..d.clone()
+        };
+        assert!(
+            rc_snippet(&moving, (0, 0), None)
+                .contains(&rtorrent_rpc::move_rule::rc("/downloads/completed/{label}"))
+        );
         let on = DaemonSettings {
             ratio_enabled: true,
             ..d

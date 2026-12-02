@@ -1271,11 +1271,27 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 Behaviour that must not depend on which client is running lives on the daemon, configured identically by both clients.
 
-**E26.1 — Move on complete** — in progress (story/E26.1-move-on-complete; pulled forward for E31.3)
+**E26.1 — Move on complete** (pulled forward for E31.3)
 `Depends:` W-S5, E14.4, E25.4 · `Area:` `rtorrent-rpc` + `web/internal/settings`
-- [ ] Rule "move completed to `<dir>/{label}`" installed with `method.set_key = event.download.finished, rstorrent_move, …` over RPC; both clients read and write the same key; the rc snippet includes it so it survives daemon restarts
-- [ ] Spec in `docs/spec/automation.md` with the exact commands
+- [x] Rule "move completed to `<dir>/{label}`" installed with `method.set_key = event.download.finished, rstorrent_move, …` over RPC; both clients read and write the same key; the rc snippet includes it so it survives daemon restarts
+- [x] Spec in `docs/spec/automation.md` with the exact commands
 - Verify: integration test on Docker: a completing torrent ends up in the label folder
+
+*The rule is versioned daemon methods (`rstorrent.move.v1.*`) plus handlers on `event.download.finished` and on `event.download.hash_done`. The second covers torrents with their own `rstorrent.move_to`, which E31.3 needs. The template lives in three variables, because rtorrent 0.15.7 can't redefine a method (`method.erase` leaves the name taken). Things learned on the real daemon, all in the spec:*
+- *A download's directory can't change while it's open once its files have moved, so the rule stops, closes, moves with a `sh` script via `execute.nothrow`, sets the directory, saves the session and restarts. Without the save, a daemon restart reverts the directory.*
+- *A failed move must clear `move_to`, or the restart's hash check re-runs the rule forever. A prototype pegged rtorrent at 200% CPU that way.*
+- *Relative targets and existing destinations are refused.*
+- *`event.download.finished` fires only after a real download; data that was already complete fires only `hash_done`.*
+
+*Go (`settings.Move*`) and Rust (`rtorrent_rpc::move_rule`) generate the rule; both are tested against `docs/spec/move-rule.txt` and `move-rule.rc`. The web server checks every 30 s that the rule is installed, reinstalls it after a daemon restart, and moves its old server-side "Move completed to" value into rtorrent. The setting now reads and writes the daemon. The desktop has "Move finished downloads to" in Settings › Downloads (Preferences › Transfers comes with E25.4). Both rc snippets include the rule. The mock records `simple` methods and `method.set_key`. `MoveRuleDocker` covers, on rtorrent 0.15.7:*
+- *single- and multi-file torrents moving to their label folder and seeding on;*
+- *a torrent added with `move_to` and complete data moving after its first check;*
+- *a stopped torrent staying stopped;*
+- *an existing destination left alone;*
+- *no template moving nothing;*
+- *the rc lines installed with `import`.*
+
+*The offline harness can't finish a download, so it fires `event.download.finished` itself. Passed three runs. Full e2e: 56 passed. The desktop control wasn't checked by eye.*
 
 **E26.2 — Stop seeding at ratio** (pulled forward for E31.1)
 `Depends:` W-S5 · `Area:` both clients' settings

@@ -1,0 +1,10 @@
+rstorrent.move.v1.target	if=(d.custom,rstorrent.move_to),(d.custom,rstorrent.move_to),(if,(rstorrent.move.v1.prefix),(if,(rstorrent.move.v1.label),(cat,(rstorrent.move.v1.prefix),(d.custom1),(rstorrent.move.v1.suffix)),(rstorrent.move.v1.prefix)),(cat,))
+rstorrent.move.v1.path	if=(d.is_multi_file),(d.directory),(cat,(d.directory),/,(d.name))
+rstorrent.move.v1.relocated	d.directory.set=$d.custom=rstorrent.move_dir ;d.custom.set=rstorrent.moved,$d.custom=rstorrent.move_dir ;d.custom.set=rstorrent.move_error, ;d.custom.set=rstorrent.move_to, ;d.save_full_session=
+rstorrent.move.v1.failed	d.custom.set=rstorrent.move_error,$d.custom=rstorrent.move_dir ;d.custom.set=rstorrent.move_to, ;d.save_full_session=
+rstorrent.move.v1.relocate	d.stop= ;d.close= ;branch=((execute.nothrow,sh,-c,"set -e; target=$1; source=$2; case \"$target\" in /*) ;; *) echo \"$target is not an absolute path\" >&2; exit 1;; esac; mkdir -p \"$target\"; dest=\"$target/$(basename \"$source\")\"; test \"$source\" = \"$dest\" && exit 0; if test -e \"$dest\"; then echo \"$dest already exists\" >&2; exit 1; fi; mv \"$source\" \"$dest\"",rstorrent-move,(d.custom,rstorrent.move_dir),(rstorrent.move.v1.path))),((rstorrent.move.v1.failed)),((rstorrent.move.v1.relocated))
+rstorrent.move.v1.restart	rstorrent.move.v1.relocate= ;d.start=
+rstorrent.move.v1.go	branch=((d.state)),((rstorrent.move.v1.restart)),((rstorrent.move.v1.relocate))
+rstorrent.move.v1.run	d.custom.set=rstorrent.move_dir,$rstorrent.move.v1.target= ;branch=((if,(d.complete),(d.custom,rstorrent.move_dir))),((rstorrent.move.v1.go))
+event.download.finished rstorrent_move	rstorrent.move.v1.run=
+event.download.hash_done rstorrent_move	branch=((d.custom,rstorrent.move_to)),((rstorrent.move.v1.run))

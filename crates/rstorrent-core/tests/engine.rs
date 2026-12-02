@@ -491,7 +491,43 @@ fn limits_and_daemon_settings() {
         unreachable!()
     };
     assert!(d.ratio_enabled);
+    assert_eq!(d.move_completed, "", "no rule installed yet");
     wait_for(&ev, 5, done(id));
+
+    // Move on complete (E26.1): installs the rule, twice is fine, and reads back.
+    for template in [
+        "/downloads/completed/{label}",
+        "/downloads/completed/{label}",
+    ] {
+        let id = h.send(Action::SetMoveTemplate(template.into()), vec![]);
+        let e = wait_for(
+            &ev,
+            5,
+            |e| matches!(e, Event::CommandDone { id: i, .. } if *i == id),
+        );
+        assert!(matches!(e, Event::CommandDone { error: None, .. }), "{e:?}");
+    }
+    {
+        let sim = mock.sim();
+        assert_eq!(
+            sim.globals.methods.len(),
+            rtorrent_rpc::move_rule::methods().len()
+        );
+        assert_eq!(sim.globals.handlers.len(), 2);
+    }
+    let id = h.send(Action::ReadDaemon, vec![]);
+    let Event::Daemon(d) = wait_for(&ev, 5, |e| matches!(e, Event::Daemon(_))) else {
+        unreachable!()
+    };
+    assert_eq!(d.move_completed, "/downloads/completed/{label}");
+    wait_for(&ev, 5, done(id));
+    let id = h.send(Action::SetMoveTemplate("relative/{label}".into()), vec![]);
+    let e = wait_for(
+        &ev,
+        5,
+        |e| matches!(e, Event::CommandDone { id: i, .. } if *i == id),
+    );
+    assert!(matches!(e, Event::CommandDone { error: Some(_), .. }));
 }
 
 #[test]

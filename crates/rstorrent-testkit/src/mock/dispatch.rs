@@ -244,7 +244,9 @@ const GLOBALS: &[&str] = &[
     "group2.seeding.ratio.upload",
     "group2.seeding.ratio.upload.set",
     "group2.seeding.view",
+    "method.has_key",
     "method.insert",
+    "method.set_key",
     "view.add",
     "view.filter",
     "view.filter_all",
@@ -365,6 +367,43 @@ impl Sim {
             }
             "group.seeding.ratio.command" => Err(Fault::params("Target of wrong type to command.")),
             "group2.seeding.view" => Ok("seeding".into()),
+            "method.set_key" => {
+                // (target, event, key, [command]); no command removes the key.
+                let arg = |i: usize| {
+                    params
+                        .get(i)
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned()
+                };
+                let (event, key) = (arg(1), arg(2));
+                if event.is_empty() || key.is_empty() {
+                    return Err(Fault::params("Invalid key."));
+                }
+                match params.get(3) {
+                    Some(command) => {
+                        self.globals
+                            .handlers
+                            .insert((event, key), value_to_arg(command));
+                    }
+                    None => {
+                        self.globals.handlers.remove(&(event, key));
+                    }
+                }
+                Ok(Value::Int(0))
+            }
+            "method.has_key" => {
+                let arg = |i: usize| {
+                    params
+                        .get(i)
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned()
+                };
+                Ok(Value::Int(
+                    self.globals.handlers.contains_key(&(arg(1), arg(2))) as i64,
+                ))
+            }
             "method.insert" => {
                 // (target, name, type, [initial value]); only plain variables are modelled.
                 let name = params
@@ -376,8 +415,17 @@ impl Sim {
                 let known = GLOBALS.contains(&name.as_str())
                     || D_GETTERS.contains(&name.as_str())
                     || D_ACTIONS.contains(&name.as_str());
-                if name.is_empty() || known || self.globals.variables.contains_key(&name) {
+                if name.is_empty()
+                    || known
+                    || self.globals.variables.contains_key(&name)
+                    || self.globals.methods.contains_key(&name)
+                {
                     return Err(Fault::Params("Invalid key.".into()));
+                }
+                if kind == "simple" {
+                    let body = params.get(3).and_then(Value::as_str).unwrap_or_default();
+                    self.globals.methods.insert(name, body.to_owned());
+                    return Ok(Value::Int(0));
                 }
                 let initial = match kind {
                     "value" => Value::Int(params.get(3).and_then(Value::as_i64).unwrap_or(0)),

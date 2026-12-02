@@ -190,6 +190,8 @@ pub enum Action {
     ReadDaemon,
     /// Turn rtorrent's seeding ratio group on or off (E26.2).
     SetSeedingRatio(bool),
+    /// Install the move-on-complete rule and set its template; empty moves nothing (E26.1).
+    SetMoveTemplate(String),
 }
 
 /// How `Action::Move` treats existing data.
@@ -352,6 +354,9 @@ pub struct DaemonSettings {
     pub ratio_min: i64,
     pub ratio_max: i64,
     pub ratio_upload: i64,
+    /// Where rtorrent moves finished downloads (`{label}` allowed); empty for nowhere
+    /// (plan E26.1, `docs/spec/automation.md`).
+    pub move_completed: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1261,6 +1266,9 @@ impl Engine {
             }
             Action::ReadDaemon => return self.read_daemon(client, id).await,
             Action::SetSeedingRatio(on) => return self.set_seeding_ratio(client, id, on).await,
+            Action::SetMoveTemplate(template) => {
+                return self.set_move_template(client, id, &template).await;
+            }
             Action::FilePriorities(_)
             | Action::BanPeers(_)
             | Action::DisconnectPeers(_)
@@ -1397,6 +1405,7 @@ impl Engine {
                 | Action::SetDaemon(..)
                 | Action::ReadDaemon
                 | Action::SetSeedingRatio(_)
+                | Action::SetMoveTemplate(_)
                 | Action::FilePriorities(_)
                 | Action::BanPeers(_)
                 | Action::DisconnectPeers(_)
@@ -1701,6 +1710,60 @@ impl Engine {
         self.soft("throttle names", back.map(|_| ()))
     }
 
+    async fn set_move_template(
+        &mut self,
+        client: &Client,
+        id: u64,
+        template: &str,
+    ) -> Result<(), RpcError> {
+        use rtorrent_rpc::move_rule;
+        let set = match move_rule::template_set(template) {
+            Ok(calls) => calls,
+            Err(e) => {
+                self.emit(Event::CommandDone { id, error: Some(e) });
+                return Ok(());
+            }
+        };
+        let install = move_rule::install();
+        let mut error = None;
+        match self.timed(client.multicall(&install)).await {
+            // method.insert faults for names that exist already; that's expected.
+            Ok(results) => {
+                for (call, result) in install.iter().zip(&results) {
+                    if let (Err(e), false) = (result, call.method == "method.insert") {
+                        error = Some(format!(
+                            "Move completed to: rtorrent refused {}: {e}",
+                            call.method
+                        ));
+                        break;
+                    }
+                }
+            }
+            Err(e) if is_transport(&e) => {
+                self.emit(Event::CommandDone {
+                    id,
+                    error: Some(e.to_string()),
+                });
+                return Err(e);
+            }
+            Err(e) => error = Some(format!("Move completed to: {e}")),
+        }
+        if error.is_none() {
+            error = match self.timed(client.multicall(&set)).await {
+                Ok(results) => results
+                    .iter()
+                    .find_map(|r| r.as_ref().err())
+                    .map(|e| format!("Move completed to: {e}")),
+                Err(e) => Some(format!("Move completed to: {e}")),
+            };
+        }
+        if let Some(e) = &error {
+            self.note(None, Level::Error, e.clone());
+        }
+        self.emit(Event::CommandDone { id, error });
+        Ok(())
+    }
+
     async fn set_seeding_ratio(
         &mut self,
         client: &Client,
@@ -1753,6 +1816,7 @@ impl Engine {
         ] {
             calls.push(Call::new(name, vec![Value::from("")]));
         }
+        calls.extend(rtorrent_rpc::move_rule::template_read());
         let r = match self.timed(client.multicall(&calls)).await {
             Ok(r) => r,
             Err(e) if is_transport(&e) => {
@@ -1800,6 +1864,8 @@ impl Engine {
             ratio_min: n(11),
             ratio_max: n(12),
             ratio_upload: n(13),
+            // Faults mean the rule isn't installed: nothing moves.
+            move_completed: rtorrent_rpc::move_rule::template_of(&s(14), &s(15), n(16) != 0),
         };
         self.emit(Event::Daemon(settings));
         self.emit(Event::CommandDone { id, error: None });

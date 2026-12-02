@@ -155,6 +155,11 @@ pub struct Globals {
     pub encryption: Vec<String>,
     /// Variables created with `method.insert` (value or string), by name.
     pub variables: std::collections::BTreeMap<String, Value>,
+    /// `simple` methods created with `method.insert`: name → body. The mock
+    /// records them but can't run rtorrent's command language.
+    pub methods: std::collections::BTreeMap<String, String>,
+    /// `method.set_key` handlers: (event, key) → command.
+    pub handlers: std::collections::BTreeMap<(String, String), String>,
     /// Whether the seeding ratio group's schedule is installed
     /// (`group.seeding.ratio.enable`); rtorrent can't report it.
     pub ratio_enabled: bool,
@@ -225,6 +230,8 @@ impl Sim {
                 dht_mode: "auto".into(),
                 encryption: Vec::new(),
                 variables: Default::default(),
+                methods: Default::default(),
+                handlers: Default::default(),
                 ratio_enabled: false,
             },
             ratio_every: Duration::from_secs(1),

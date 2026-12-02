@@ -44,6 +44,7 @@ export function validateSetting(key: SettingKey, input: SettingInput): Validated
     return { error: "Enter a clean absolute path." };
   }
   if (key.id === "rstorrent.move_completed" && value) {
+    if (value.split("{label}").length > 2) return { error: "Use {label} at most once." };
     const path = value.replaceAll("{label}", "label");
     if (!path.startsWith("/") || /\/\.{1,2}(\/|$)|\/\/|[{}]/.test(path) || (path.length > 1 && path.endsWith("/"))) {
       return { error: "Enter a clean absolute path, optionally containing {label}." };

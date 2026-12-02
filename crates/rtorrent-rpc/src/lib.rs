@@ -14,6 +14,7 @@ pub mod cmd;
 mod endpoint;
 mod error;
 pub mod jsonrpc;
+pub mod move_rule;
 pub mod rows;
 pub mod scgi;
 pub mod tls;

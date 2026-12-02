@@ -164,6 +164,15 @@ func (s *Server) readSettings(ctx context.Context) (map[string]any, error) {
 			}
 		}
 	}
+	if template, installed, err := s.moveTemplate(ctx); err == nil && installed {
+		values[settings.MoveCompleted] = template
+	} else if err == nil {
+		// Not installed yet: a value the server kept before the rule existed, or none.
+		s.state.mu.Lock()
+		legacy, _ := s.state.data.Values[settings.MoveCompleted].(string)
+		s.state.mu.Unlock()
+		values[settings.MoveCompleted] = legacy
+	}
 	if _, known := values[settings.RatioEnabled]; !known {
 		// The variable exists only once a client turned the rule on or off.
 		values[settings.RatioEnabled] = false
@@ -307,6 +316,8 @@ func (s *Server) applySetting(ctx context.Context, key settings.Key, value any) 
 		return s.setAlt(ctx, value.(bool))
 	case settings.RatioEnabled:
 		return s.setRatioGroup(ctx, value.(bool))
+	case settings.MoveCompleted:
+		return s.setMoveTemplate(ctx, value.(string))
 	}
 	if key.Server {
 		st.mu.Lock()
@@ -458,6 +469,7 @@ func (s *Server) runAltSchedule(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		s.altTick(ctx, time.Now())
+		s.moveTick(ctx)
 		select {
 		case <-ctx.Done():
 			return
