@@ -137,6 +137,9 @@ jobs:
           dist/bin/blackbird-cli --help >/dev/null
           dist/libexec/blackbird/rtorrent -h | head -1
       - run: make install PREFIX="$RUNNER_TEMP/prefix" && test -x "$RUNNER_TEMP/prefix/libexec/blackbird/rtorrent"
+      # From source to a finished download: init, serve, sign in, add a torrent seeded by a
+      # second rtorrent (E36.3).
+      - run: scripts/smoke-test.sh "$RUNNER_TEMP/prefix"
 
   notices:
     name: Third-party notices up to date, licences allowed

@@ -82,8 +82,9 @@ if [ "$static" = yes ]; then
 fi
 [ "$fetch_only" = yes ] && exit 0
 
-# Homebrew keeps curl, OpenSSL and ncurses out of the default search paths.
-if [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1; then
+# Homebrew keeps curl, OpenSSL and ncurses out of the default search paths (a --static
+# build makes its own instead).
+if [ "$static" = no ] && [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1; then
   for formula in curl openssl@3 ncurses; do
     prefix=$(brew --prefix "$formula" 2>/dev/null) || continue
     PKG_CONFIG_PATH=$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}
@@ -147,13 +148,18 @@ if [ "$static" = yes ]; then
       --with-default-terminfo-dir=/usr/share/terminfo \
     && step ncurses ncurses.log make -j"$jobs" && step ncurses ncurses.log make install)
 
-  # libcurl's own dependencies go on the link line through pkg-config. configure's test
-  # programs link with -static; libtool only links a fully static program with
-  # -all-static (it takes -static to mean "prefer static libtool libraries").
+  # libcurl's own dependencies go on the link line through pkg-config.
   PKG_CONFIG="pkg-config --static"
-  link_flags="-all-static $LDFLAGS"
-  LDFLAGS="-static $LDFLAGS"
-  export PKG_CONFIG LDFLAGS
+  export PKG_CONFIG
+  if [ "$(uname -s)" != Darwin ]; then
+    # configure's test programs link with -static; libtool only links a fully static
+    # program with -all-static (it takes -static to mean "prefer static libtool libraries").
+    link_flags="-all-static $LDFLAGS"
+    LDFLAGS="-static $LDFLAGS"
+    export LDFLAGS
+  fi
+  # macOS has no static libSystem: the libraries above are static archives only, so
+  # rtorrent links them in and depends on nothing but the system.
 fi
 
 say "building libtorrent $RTORRENT_VERSION"

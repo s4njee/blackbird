@@ -1,0 +1,186 @@
+# Release builds (plan E36.2): a tag vX.Y.Z builds Linux and macOS archives with the bundled
+# rtorrent, the desktop AppImage, a container image, rtorrent's complete source and SHA256SUMS,
+# with build provenance attestations, and publishes them as a GitHub release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: x86_64, platform: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, platform: arm64 }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      # Everything in pinned images, reproducibly (E34.3); rtorrent is static and its sources
+      # land in dist-docker/source.
+      - run: make dist-docker VERSION="$VERSION"
+      - run: packaging/release/archive.sh dist-docker out "$VERSION" linux-${{ matrix.arch }}
+      - name: Keep rtorrent's source from one architecture only
+        if: matrix.arch != 'x86_64'
+        run: rm -f out/rtorrent-source-*.tar.gz
+      - name: AppImage of the desktop app
+        run: |
+          case "${{ matrix.arch }}" in
+            x86_64) sum=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 ;;
+            aarch64) sum=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158 ;;
+          esac
+          tool="$RUNNER_TEMP/appimagetool"
+          curl -fsSL -o "$tool" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${{ matrix.arch }}.AppImage"
+          echo "$sum  $tool" | sha256sum -c -
+          chmod +x "$tool"
+          mkdir -p "$RUNNER_TEMP/bin" && ln -s "$tool" "$RUNNER_TEMP/bin/appimagetool"
+          sudo apt-get install -y --no-install-recommends libfuse2t64
+          PATH="$RUNNER_TEMP/bin:$PATH" BLACKBIRD_BIN_DIR=dist-docker/bin packaging/appimage/build.sh out
+      - name: Container image for this architecture
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION-${{ matrix.platform }}"
+          docker build -f docker/release/Dockerfile -t "$image" .
+          docker run --rm "$image" version
+          docker push "$image"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: linux-${{ matrix.arch }}
+          path: out/*
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-14, arch: arm64 }
+          - { runner: macos-15-intel, arch: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - run: brew install pkg-config
+      - uses: dtolnay/rust-toolchain@1.98.0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: web/go.mod
+          cache-dependency-path: web/go.sum
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/ui/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: web/ui/pnpm-lock.yaml
+      # rtorrent with its libraries built in from the pinned sources, so it needs nothing
+      # from Homebrew at run time.
+      - run: third_party/rtorrent/build.sh --static --dist dist
+      - run: make server desktop licences VERSION="$VERSION"
+      - name: The rtorrent needs only the system
+        run: |
+          otool -L dist/libexec/blackbird/rtorrent
+          ! otool -L dist/libexec/blackbird/rtorrent | grep -E '/opt/homebrew|/usr/local/(opt|Cellar)'
+          dist/bin/blackbird version
+      - run: packaging/release/archive.sh dist out "$VERSION" macos-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: macos-${{ matrix.arch }}
+          path: out/*
+
+  image:
+    name: Multi-architecture image
+    needs: linux
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          version="${GITHUB_REF_NAME#v}"
+          docker buildx imagetools create -t "$image:$version" -t "$image:latest" \
+            "$image:$version-amd64" "$image:$version-arm64"
+
+  # The archives on clean systems, as a new user gets them: unpack, init, serve, sign in,
+  # and download a torrent from a second rtorrent (E36.3). The release waits for it.
+  smoke-linux:
+    name: Smoke test on ${{ matrix.image }}
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:trixie-slim", "fedora:42", "archlinux:latest"]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    steps:
+      - name: Tools the test itself needs
+        run: |
+          if command -v apt-get >/dev/null; then apt-get update && apt-get install -y --no-install-recommends python3 curl ca-certificates; fi
+          if command -v dnf >/dev/null; then dnf install -y python3 curl; fi
+          if command -v pacman >/dev/null; then pacman -Sy --noconfirm python curl; fi
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          name: linux-x86_64
+          path: out
+      - run: |
+          mkdir -p "$RUNNER_TEMP/unpacked" && tar -xzf out/blackbird-*-linux-x86_64.tar.gz -C "$RUNNER_TEMP/unpacked"
+          scripts/smoke-test.sh "$RUNNER_TEMP"/unpacked/blackbird-*
+
+  smoke-macos:
+    name: Smoke test on macOS ${{ matrix.arch }}
+    needs: macos
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-14, arch: arm64 }
+          - { runner: macos-15-intel, arch: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          name: macos-${{ matrix.arch }}
+          path: out
+      - run: |
+          mkdir -p "$RUNNER_TEMP/unpacked" && tar -xzf out/blackbird-*-macos-${{ matrix.arch }}.tar.gz -C "$RUNNER_TEMP/unpacked"
+          scripts/smoke-test.sh "$RUNNER_TEMP"/unpacked/blackbird-*
+
+  release:
+    name: Publish the release
+    needs: [linux, macos, image, smoke-linux, smoke-macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        working-directory: out
+        run: sha256sum -- * | tee SHA256SUMS
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: "out/*"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* --title "Blackbird ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes "Install: download the archive for your system, unpack it, and run bin/blackbird init. Container: ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME#v}. rtorrent's complete source is rtorrent-source-${GITHUB_REF_NAME#v}.tar.gz."

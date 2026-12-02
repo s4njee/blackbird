@@ -1,0 +1,6 @@
+*
+!dist-docker/bin/blackbird
+!dist-docker/libexec
+!dist-docker/share/licenses
+!dist-docker/share/doc/blackbird
+!docker/release/config.toml

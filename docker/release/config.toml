@@ -1,0 +1,10 @@
+# The container's config (docker/release/Dockerfile). Mount your own over
+# /etc/blackbird/config.toml to change it; every setting is in the user guide's reference.
+
+# Inside a container the console must listen on every interface; publish the port only to
+# where you need it, and put TLS in front (see the guide's TLS and reverse-proxy pages).
+listen = "0.0.0.0:8080"
+
+[rtorrent]
+downloads = "/downloads"
+port = 51413
