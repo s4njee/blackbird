@@ -517,6 +517,9 @@ export interface Preferences {
   tagColors?: {
     [k: string]: "accent" | "up" | "warn" | "apps" | "error" | "neutral";
   };
+  labelIncomplete?: {
+    [k: string]: string;
+  };
 }
 export interface OK {
   ok: boolean;

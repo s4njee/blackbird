@@ -97,6 +97,13 @@ func validPrefs(p protocol.Preferences) error {
 			}
 		}
 	}
+	if p.LabelIncomplete != nil {
+		for label, path := range *p.LabelIncomplete {
+			if len(label) > 200 || !filepath.IsAbs(path) || filepath.Clean(path) != path {
+				return errors.New("incomplete folders must be clean absolute paths")
+			}
+		}
+	}
 	if p.DetailHeight != nil && *p.DetailHeight > 10000 || p.SidebarWidth != nil && *p.SidebarWidth > 10000 {
 		return errors.New("sizes are at most 10000 pixels")
 	}
@@ -211,6 +218,9 @@ func mergePrefs(into *protocol.Preferences, from protocol.Preferences) {
 	}
 	if from.LabelPaths != nil {
 		into.LabelPaths = from.LabelPaths
+	}
+	if from.LabelIncomplete != nil {
+		into.LabelIncomplete = from.LabelIncomplete
 	}
 	if from.TagColors != nil {
 		into.TagColors = from.TagColors

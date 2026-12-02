@@ -1544,6 +1544,13 @@
               "neutral"
             ]
           }
+        },
+        "labelIncomplete": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "maxProperties": 200
         }
       },
       "required": []

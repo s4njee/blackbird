@@ -21,6 +21,7 @@ export function Labels() {
   const [selected, setSelected] = createSignal("", { ownedWrite: true });
   const [name, setName] = createSignal("", { ownedWrite: true });
   const [path, setPath] = createSignal("", { ownedWrite: true });
+  const [incompletePath, setIncompletePath] = createSignal("", { ownedWrite: true });
   const [color, setColor] = createSignal<Color | "">("", { ownedWrite: true });
   const [message, setMessage] = createSignal("", { ownedWrite: true });
   const [error, setError] = createSignal(false, { ownedWrite: true });
@@ -43,6 +44,7 @@ export function Labels() {
     setSelected(label);
     setName(label);
     setPath(Object.hasOwn(prefs().labelPaths ?? {}, label) ? prefs().labelPaths![label] : "");
+    setIncompletePath(Object.hasOwn(prefs().labelIncomplete ?? {}, label) ? prefs().labelIncomplete![label] : "");
     setColor(Object.hasOwn(prefs().labelColors ?? {}, label) ? prefs().labelColors![label] : "");
     setLimits(draftOf(label ? shareLimitSettings()?.labels[label] : undefined));
   };
@@ -59,6 +61,12 @@ export function Labels() {
     if (!remove && dir && !dir.startsWith("/")) {
       setError(true);
       setMessage("Enter an absolute save path.");
+      return;
+    }
+    const unfinished = incompletePath().trim().replace(/(.)\/+$/, "$1");
+    if (!remove && unfinished && (!unfinished.startsWith("/") || /\/\.{1,2}(\/|$)|\/\//.test(unfinished))) {
+      setError(true);
+      setMessage("Enter a clean absolute folder for incomplete downloads.");
       return;
     }
     const result = parsedLimits();
@@ -78,15 +86,18 @@ export function Labels() {
         if (result.failed.length) throw new Error(`${result.failed.length} torrents could not be relabelled. ${result.failed[0].fault}`);
       }
       const labelPaths = { ...prefs().labelPaths };
+      const labelIncomplete = { ...prefs().labelIncomplete };
       const labelColors: NonNullable<Preferences["labelColors"]> = { ...prefs().labelColors };
       if (old) {
+        delete labelIncomplete[old];
         delete labelPaths[old];
         delete labelColors[old];
       }
       const tone = color();
       const paths = label && dir ? { ...labelPaths, [label]: dir } : labelPaths;
       const palette = label && tone ? { ...labelColors, [label]: tone } : labelColors;
-      await commitPrefs({ labelPaths: paths, labelColors: palette });
+      if (label && unfinished) labelIncomplete[label] = unfinished;
+      await commitPrefs({ labelPaths: paths, labelColors: palette, labelIncomplete });
       // Share limits move with a rename and go with a cleared label.
       const levels = await api<ShareLimitSettings>("share-limits");
       const labels: Record<string, ShareLimits> = { ...levels.labels };
@@ -113,6 +124,7 @@ export function Labels() {
         <Input label="Label name" value={name()} onInput={setName} />
         <Select label="Label colour" value={color()} options={[{value: "", label: "Automatic"}, ...colors]} onChange={(value) => setColor(value as Color | "")} />
         <Input label="Default save path" value={path()} onInput={setPath} />
+        <Input label="Incomplete downloads in" value={incompletePath()} placeholder="The global incomplete folder (Settings › Directories)" onInput={setIncompletePath} />
         <h3 class="settings-subtitle">Share limits</h3>
         <LimitFields draft={limits()} problems={"problems" in parsedLimits() ? (parsedLimits() as { problems: object }).problems : {}}
           inherited={inherited("")} onChange={setLimits} />

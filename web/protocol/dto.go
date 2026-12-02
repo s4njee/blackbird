@@ -545,10 +545,12 @@ type Preferences struct {
 	// ConfirmRemove is false after "Don't ask again" on removing (data stays).
 	ConfirmRemove *bool `json:"confirmRemove,omitempty"`
 	// LabelPaths is each label's default save path.
-	LabelPaths    *map[string]string `json:"labelPaths,omitempty"`
-	LabelColors   *map[string]string `json:"labelColors,omitempty"`
-	TagColors     *map[string]string `json:"tagColors,omitempty"`
-	Notifications *bool              `json:"notifications,omitempty"`
+	LabelPaths *map[string]string `json:"labelPaths,omitempty"`
+	// LabelIncomplete is each label's folder for unfinished downloads (E31.3).
+	LabelIncomplete *map[string]string `json:"labelIncomplete,omitempty"`
+	LabelColors     *map[string]string `json:"labelColors,omitempty"`
+	TagColors       *map[string]string `json:"tagColors,omitempty"`
+	Notifications   *bool              `json:"notifications,omitempty"`
 }
 
 type OK struct {

@@ -75,6 +75,7 @@ const (
 // Server-side keys.
 const (
 	MoveCompleted = "rstorrent.move_completed"
+	IncompleteDir = "rstorrent.incomplete_dir"
 	AltEnabled    = "rstorrent.alt.enabled"
 	AltDown       = "rstorrent.alt.down"
 	AltUp         = "rstorrent.alt.up"
@@ -111,6 +112,7 @@ var Catalogue = []Key{
 	{ID: AltSchedule, Label: "Alternative limits schedule", Section: "bandwidth", Kind: Text, Server: true, Hint: `Days and hours, e.g. "mon-fri 09:00-18:00"; empty for none`},
 	{ID: AltEnabled, Label: "Alternative limits on", Section: "bandwidth", Kind: Boolean, Server: true},
 	{ID: "directory.default", Label: "Default download directory", Section: "directories", Getter: "directory.default", Setter: "directory.default.set", Kind: Text, Path: true},
+	{ID: IncompleteDir, Label: "Keep incomplete downloads in", Section: "directories", Kind: Text, Path: true, Server: true, Hint: "Inside a download root. Torrents added without a folder of your choosing download here, then rtorrent moves them to their label's folder or the default directory when they finish. A label can have its own (Settings › Labels). Empty: off."},
 	{ID: MoveCompleted, Label: "Move completed to", Section: "directories", Kind: Text, Hint: "rtorrent moves each finished download here itself, even when no console is running; {label} becomes the torrent's label. Empty: downloads stay where they are."},
 	{ID: QueueOn, Label: "Download queue", Section: "queue", Kind: Boolean, Server: true, Hint: "Enforced only while this server holds the queue lease"},
 	{ID: QueueDown, Label: "Max active downloads", Section: "queue", Kind: Integer, Min: 0, Max: 100000, Server: true, Hint: "0 = unlimited"},
@@ -183,7 +185,7 @@ func (k Key) Validate(value any) (any, error) {
 		}
 		s = strings.TrimSpace(s)
 		switch {
-		case k.Path && (!filepath.IsAbs(s) || filepath.Clean(s) != s && filepath.Clean(s)+"/" != s):
+		case k.Path && !(k.ID == IncompleteDir && s == "") && (!filepath.IsAbs(s) || filepath.Clean(s) != s && filepath.Clean(s)+"/" != s):
 			return nil, errors.New("expected an absolute path")
 		case k.ID == "network.port_range":
 			return s, validPortRange(s)

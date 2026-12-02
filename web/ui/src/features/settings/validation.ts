@@ -40,7 +40,7 @@ export function validateSetting(key: SettingKey, input: SettingInput): Validated
       return { error: "Enter a port from 1 to 65535 or a range such as 6881-6889." };
     }
   }
-  if (key.path && (!value.startsWith("/") || /\/\.{1,2}(\/|$)|\/\//.test(value))) {
+  if (key.path && !(key.id === "rstorrent.incomplete_dir" && value === "") && (!value.startsWith("/") || /\/\.{1,2}(\/|$)|\/\//.test(value))) {
     return { error: "Enter a clean absolute path." };
   }
   if (key.id === "rstorrent.move_completed" && value) {

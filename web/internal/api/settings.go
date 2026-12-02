@@ -318,6 +318,12 @@ func (s *Server) applySetting(ctx context.Context, key settings.Key, value any) 
 		return s.setRatioGroup(ctx, value.(bool))
 	case settings.MoveCompleted:
 		return s.setMoveTemplate(ctx, value.(string))
+	case settings.IncompleteDir:
+		if dir := value.(string); dir != "" {
+			if _, _, err := s.roots.Resolve(dir); err != nil {
+				return fmt.Errorf("the incomplete folder must be inside a download root: %w", err)
+			}
+		}
 	}
 	if key.Server {
 		st.mu.Lock()

@@ -8,7 +8,7 @@ import { api, ApiError, upload } from "../../lib/api";
 import { actionsAvailable } from "../../lib/actions";
 import { closeDialog, onAddChange, type AddMode, type Dialog } from "../../lib/dialogs";
 import { defaultDirectory } from "../../lib/disk";
-import type { AddOptions, AddResult } from "../../lib/live/protocol";
+import type { AddOptions, AddResult, Settings } from "../../lib/live/protocol";
 import { currentPrefs } from "../../lib/prefs";
 import { bytes, count } from "../../lib/table/format";
 import { PathField, pathProblem } from "../actions/PathField";
@@ -76,6 +76,9 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
   const sent = new Map<string, string | File>();
 
   const chosenLabel = () => (label() === newLabel ? customLabel().trim() : label());
+  // The incomplete folder this add would go through, if any (E31.3).
+  const [globalIncomplete, setGlobalIncomplete] = createSignal("", { ownedWrite: true });
+  const incomplete = () => currentPrefs().labelIncomplete?.[chosenLabel()] || globalIncomplete();
   const labelPath = (name: string) => (name ? currentPrefs().labelPaths?.[name] : undefined);
   const suggested = () => labelPath(chosenLabel()) ?? fallback();
 
@@ -88,6 +91,9 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
         setMode("file");
       }
     });
+    void api<Settings>("settings")
+      .then((s) => setGlobalIncomplete(typeof s.values["rstorrent.incomplete_dir"] === "string" ? (s.values["rstorrent.incomplete_dir"] as string) : ""))
+      .catch(() => undefined);
     void defaultDirectory().then((dir) => {
       setFallback(dir);
       if (!edited()) setDestination(labelPath(chosenLabel()) ?? dir);
@@ -109,7 +115,8 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
 
   const chooseLabel = (value: string) => {
     setLabel(value);
-    if (!edited()) setDestination(suggested());
+    // Signal writes are batched: work from the value, not label().
+    if (!edited()) setDestination(labelPath(value === newLabel ? customLabel().trim() : value) ?? fallback());
   };
   const addFiles = (list: FileList | null | undefined) => {
     if (!list?.length) return;
@@ -118,8 +125,10 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
 
   const options = (): AddOptions => {
     const o: AddOptions = { start: start(), skipHashCheck: skipCheck() };
+    // Only a folder the user chose is sent: otherwise the server picks the
+    // label's folder or the default, through the incomplete folder (E31.3).
     const dir = destination().trim().replace(/(.)\/+$/, "$1");
-    if (dir) o.directory = dir;
+    if (dir && edited()) o.directory = dir;
     if (chosenLabel()) o.label = chosenLabel();
     if (tags().length) o.tags = tags();
     return o;
@@ -301,7 +310,13 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
           label="Destination"
           value={destination()}
           invalid={destinationProblem()}
-          hint={destination().trim() ? undefined : "rtorrent's default folder"}
+          hint={
+            !edited() && incomplete()
+              ? `Downloads into ${incomplete()} first; rtorrent moves it here when it finishes.`
+              : destination().trim()
+                ? undefined
+                : "rtorrent's default folder"
+          }
           onInput={(v) => {
             setEdited(v !== suggested());
             setDestination(v);
@@ -317,8 +332,9 @@ export function AddModal(props: { request: Extract<Dialog, { kind: "add" }> }) {
                 value={customLabel()}
                 autofocus
                 onInput={(e) => {
-                  setCustomLabel(e.currentTarget.value);
-                  if (!edited()) setDestination(suggested());
+                  const name = e.currentTarget.value;
+                  setCustomLabel(name);
+                  if (!edited()) setDestination(labelPath(name.trim()) ?? fallback());
                 }}
               />
             </div>

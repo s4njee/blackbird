@@ -35,6 +35,8 @@ type addItem struct {
 	info   *torrentfile.Torrent
 	hash   string
 	fault  string
+	// directory is where it loads; moveTo, when set, is where rtorrent moves it once finished (E31.3).
+	directory, moveTo string
 }
 
 func (s *Server) add(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +70,8 @@ func (s *Server) add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.prepareItems(r.Context(), items, options)
+	place := s.placementFor(r.Context(), options)
+	s.prepareItems(r.Context(), items, place.resumeDir(), options)
 	result := protocol.AddResult{Accepted: []string{}, Failed: []protocol.AddFailure{}}
 	var calls []rpc.Call
 	var callers []int
@@ -93,10 +96,17 @@ func (s *Server) add(w http.ResponseWriter, r *http.Request) {
 		if item.fault != "" {
 			continue
 		}
+		item.directory, item.moveTo = s.forItem(place, item)
 		calls = append(calls, s.loadCall(item, options))
 		callers = append(callers, i)
 		if item.hash != "" {
 			hashes = append(hashes, item.hash)
+		}
+	}
+	if place.incomplete != "" && len(calls) > 0 {
+		// The move to the final folder is rtorrent's rule; make sure it's there.
+		if err := s.ensureMoveRule(r.Context()); err != nil {
+			s.log.Warn("move-on-complete rule", "error", err)
 		}
 	}
 	if len(calls) > 0 {
@@ -117,6 +127,9 @@ func (s *Server) add(w http.ResponseWriter, r *http.Request) {
 			result.Failed = append(result.Failed, protocol.AddFailure{Source: item.source, Fault: item.fault})
 		} else {
 			result.Accepted = append(result.Accepted, item.source)
+			if item.moveTo != "" && item.hash != "" {
+				s.rememberIncomplete(item.hash, item.directory, item.moveTo)
+			}
 		}
 	}
 	s.audit(r, "add", hashes, "items", len(items), "accepted", len(result.Accepted))
@@ -227,7 +240,7 @@ func (s *Server) readAdd(w http.ResponseWriter, r *http.Request) (protocol.AddOp
 
 // prepareItems fetches URLs (four at a time), parses torrents and magnets,
 // and applies skip-hash-check.
-func (s *Server) prepareItems(ctx context.Context, items []addItem, options protocol.AddOptions) {
+func (s *Server) prepareItems(ctx context.Context, items []addItem, directory string, options protocol.AddOptions) {
 	fetcher := fetch.New(s.cfg.Fetch.AllowPrivate, fetch.DefaultTimeout, maxTorrentBytes)
 	slots := make(chan struct{}, 4)
 	var wg sync.WaitGroup
@@ -252,10 +265,6 @@ func (s *Server) prepareItems(ctx context.Context, items []addItem, options prot
 	wg.Wait()
 
 	skip := options.SkipHashCheck != nil && *options.SkipHashCheck
-	directory := options.Directory
-	if directory == "" {
-		directory = s.source.Snapshot().Global.DefaultDirectory
-	}
 	for i := range items {
 		item := &items[i]
 		switch {
@@ -301,8 +310,11 @@ func (s *Server) fastResume(info torrentfile.Torrent, directory string) ([]byte,
 
 func (s *Server) loadCall(item *addItem, options protocol.AddOptions) rpc.Call {
 	load := []rpc.LoadOption{rpc.LoadCustom("addtime", strconv.FormatInt(time.Now().Unix(), 10))}
-	if options.Directory != "" {
-		load = append(load, rpc.LoadDirectory(options.Directory))
+	if item.directory != "" {
+		load = append(load, rpc.LoadDirectory(item.directory))
+	}
+	if item.moveTo != "" {
+		load = append(load, rpc.LoadCustom("rstorrent.move_to", item.moveTo))
 	}
 	if options.Label != "" {
 		load = append(load, rpc.LoadLabel(options.Label))

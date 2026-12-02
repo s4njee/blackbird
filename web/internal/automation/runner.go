@@ -70,6 +70,8 @@ type Action struct {
 	// Reason is the sentence the event log and the dry run show,
 	// e.g. "Ratio 2.00 reached the label's limit of 2.00".
 	Reason string
+	// Level is the event log level once it has run; empty is Info.
+	Level engine.EventLevel
 }
 
 // Planned is an action the runner would take now, or is holding back.
@@ -312,6 +314,18 @@ func (r *Runner) Preview(ctx context.Context, rule Rule) ([]Planned, error) {
 	return planned, nil
 }
 
+// Remember stores a value in a rule's memory from outside an evaluation,
+// for example a torrent the add path handed to the rule.
+func (r *Runner) Remember(rule, key string, value any) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	memory := r.memoryLocked(rule)
+	if err := memory.Set(key, value); err != nil {
+		return err
+	}
+	return r.store.SaveAutomation(r.state)
+}
+
 func (r *Runner) memoryLocked(rule string) *Memory {
 	state := r.state[rule]
 	if state == nil {
@@ -385,7 +399,11 @@ func (r *Runner) runLocked(ctx context.Context, rule string, action Action, queu
 	}
 	state.Fired[action.Key] = now.Unix()
 	outcome.Ran = true
-	r.recordAll(engine.Info, action, fmt.Sprintf("Automation (%s): %s", rule, action.Reason))
+	level := action.Level
+	if level == "" {
+		level = engine.Info
+	}
+	r.recordAll(level, action, fmt.Sprintf("Automation (%s): %s", rule, action.Reason))
 	r.cfg.Logger.Info("automation action", "rule", rule, "key", action.Key, "count", len(action.Hashes), "reason", action.Reason)
 	return outcome, true
 }

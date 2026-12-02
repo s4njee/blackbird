@@ -1454,12 +1454,31 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *It restores what it changed, since the e2e server runs the real automation. Go tests cover the new endpoints and the preview against the mock. Full e2e: 56 passed. Not yet: the Why? tab's `share_limit` answer, and the desktop.*
 
-**E31.3 — Incomplete folder** (backlog B3.2) — in progress (story/E31.3-incomplete-folder)
+**E31.3 — Incomplete folder** (backlog B3.2)
 `Depends:` E26.1, E28.1 · `Area:` `web/internal/automation/`, `web/internal/api/add.go`, `features/settings/`
-- [ ] Settings › Directories: "Keep incomplete downloads in" (inside the download roots), with a per-label override
-- [ ] Torrents added without an explicit destination download there and move to their final folder (the label's default path, or the default directory) on completion, using E26.1's mechanism; moves are logged
-- [ ] Torrents already complete when added go straight to the final folder
+- [x] Settings › Directories: "Keep incomplete downloads in" (inside the download roots), with a per-label override
+- [x] Torrents added without an explicit destination download there and move to their final folder (the label's default path, or the default directory) on completion, using E26.1's mechanism; moves are logged
+- [x] Torrents already complete when added go straight to the final folder
 - Verify: Docker integration test: a torrent downloads into the incomplete folder and ends up in the final one; Playwright for the settings
+
+*Settings:*
+- *"Keep incomplete downloads in" is a server setting, checked against the download roots; empty means off.*
+- *A label's own folder sits beside its save path in Settings › Labels (`labelIncomplete`, the adding user's preferences, like `labelPaths`).*
+
+*Adding:*
+- *The Add dialog now sends a destination only when the user changed it, and the server picks the label's folder or the default. With an incomplete folder, the torrent loads there with `rstorrent.move_to` set to its final folder, and E26.1's rule moves it when it finishes. The dialog says "Downloads into … first; rtorrent moves it here when it finishes."*
+- *A `.torrent` whose data the server already sees in the final folder, or one added with skip hash check, goes straight there. Data that turns out complete on the first check moves at once (`hash_done`).*
+- *Fixed on the way: choosing a label in the Add dialog didn't switch the destination to the label's folder. Solid 2 batches signal writes, so the code read the old label.*
+
+*Logging: a new `incomplete` automation rule logs "rtorrent moved it to …" in the torrent's log. If a finished torrent stays in the folder for 5 minutes it logs a warning instead, citing `rstorrent.move_error`. Automation actions gained a level, and `Runner.Remember` lets the add path hand torrents to the rule.*
+
+*Tests:*
+- *Go tests against the mock: global and label folders, a chosen folder, data already present, outside the roots, switching off.*
+- *Fake-clock rule tests: the move, the stuck warning, no repeats, forgetting.*
+- *`IncompleteFolderDocker`, on rtorrent 0.15.7 through the real server: data lands in the incomplete folder, the torrent is added with a label and no folder, rtorrent completes it and moves it to the label's folder in about 0.2 s, and the server logs it.*
+- *`incomplete.spec.ts` for the settings, a label's folder, the dialog hint and where a new torrent loads.*
+
+*Full e2e: 57 passed. Not yet: the desktop's own Add doesn't use the incomplete folder.*
 
 **E31.4 — Watched folders** (backlog B3.3)
 `Depends:` E28.2, E19.7 · `Area:` `web/internal/automation/watch.go`, `features/settings/`

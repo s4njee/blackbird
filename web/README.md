@@ -143,6 +143,6 @@ RSTORRENT_ENGINE_TEST_URL=scgi://127.0.0.1:15000 \
 
 The scheduler compares two-minute windows with one and twenty simulated browsers. It reports daemon RPC busy time, CPU, and peak RSS.
 
-The move-on-complete rule (E26.1) has its own Docker test, which writes torrents and data into the harness's downloads folder and removes them afterwards: `go test ./internal/settings -tags integration -run MoveRuleDocker -v` from `web` (set `RSTORRENT_SCGI_URL` and `RSTORRENT_DOWNLOADS` for another daemon).
+The move-on-complete rule (E26.1) has its own Docker test, which writes torrents and data into the harness's downloads folder and removes them afterwards: `go test ./internal/settings -tags integration -run MoveRuleDocker -v` from `web` (set `RSTORRENT_SCGI_URL` and `RSTORRENT_DOWNLOADS` for another daemon). The incomplete folder (E31.3) runs end to end through the server the same way: `go test ./internal/api -tags integration -run IncompleteFolderDocker -v`.
 
 For the queue and detail integration tests, set `RSTORRENT_QUEUE_TEST_URL` to a separate disposable daemon. Load two complete fixtures generated with `testkit gen --count 2 --seed 82`, then run `go test ./internal/engine -tags integration -run 'QueueDocker|SchedulerDockerStatic' -v` from `web`. The queue test changes the fixture torrents' positions and start state.

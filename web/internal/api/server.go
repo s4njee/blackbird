@@ -112,7 +112,7 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	if s.daemon != nil {
 		s.daemon.engine.SetQueue(state.queueConfig())
 		s.limitsRule = &automation.ShareLimits{Settings: state.shareLimits, Group: s.ratioGroup, RemoveData: s.removeDataFor}
-		runner, err := automation.New(s.source, automationExecutor{s}, s.daemon.engine.Record, state, automation.Config{Logger: logger}, s.limitsRule)
+		runner, err := automation.New(s.source, automationExecutor{s}, s.daemon.engine.Record, state, automation.Config{Logger: logger}, s.limitsRule, automation.IncompleteMoves{MoveError: s.moveError})
 		if err != nil {
 			return nil, err
 		}

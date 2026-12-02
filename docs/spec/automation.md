@@ -89,3 +89,13 @@ Either way a torrent that was started is started again; a stopped one stays stop
 **Restarts.** The rule lives in the running daemon. Both clients' `.rtorrent.rc` snippets include it, so it survives a restart without a client.
 
 **Tested** against rtorrent 0.15.7 in `web/internal/settings/move_integration_test.go`: single- and multi-file torrents moving to their label folder and seeding on, a torrent added with `move_to` and complete data moving after its first check, a stopped torrent staying stopped, an existing destination left alone with the torrent seeding where it was, no template moving nothing, and the rc lines installed with `import`. The offline harness can't complete a download, so the test fires `event.download.finished` itself, which runs exactly the handlers rtorrent runs on completion.
+
+## Incomplete folder (E31.3)
+
+The web server can download new torrents into a separate folder and leave the move to rtorrent. Settings › Directories has "Keep incomplete downloads in" (a server setting, `rstorrent.incomplete_dir`, which must lie inside a download root); each label can have its own (`labelIncomplete` in the user's preferences, set in Settings › Labels). Empty means off.
+
+A torrent added without a folder chosen by the user loads into the incomplete folder with `rstorrent.move_to` set to its final folder: the label's folder (`labelPaths`), else rtorrent's default directory. The rule above moves it when it finishes: `event.download.finished` for a download, or `event.download.hash_done` when its data is already complete on the first check. Torrents whose data is already where it belongs go straight there: a `.torrent` whose name the server can see in the final folder, or any torrent added with "skip hash check". A folder the user chose is used as it is, with no move.
+
+The server remembers the torrents it sent through the incomplete folder (the `incomplete` automation rule). When one has finished and left the folder, the torrent's log says "rtorrent moved it to …". If one sits finished in the folder for five minutes, the log has a warning with `rstorrent.move_error`'s explanation, and the user can use Move data. The final location shows up once the engine's static poll sees the new folder.
+
+Tested on rtorrent 0.15.7 by `web/internal/api/incomplete_integration_test.go`: data lands in the incomplete folder, the torrent is added with a label and no folder, rtorrent completes and moves it to the label's folder within a second, and the server logs the move.
