@@ -105,11 +105,15 @@ test("priority up and down, shown in the Priority column (E19.5)", async ({ page
     const priority = rows(page).first().locator(".cell-priority");
     await expect(priority).toHaveText("Normal");
     await rows(page).first().click();
-    await page.getByRole("button", { name: "Priority ↑" }).click();
+    const changePriority = async (step: "Raise" | "Lower") => {
+      await page.getByRole("toolbar", { name: "Torrent actions" }).getByRole("button", { name: /^Priority/ }).click();
+      await page.getByRole("menuitem", { name: step }).click();
+    };
+    await changePriority("Raise");
     await expect(priority).toHaveText("High");
-    await expect(page.getByRole("button", { name: "Priority ↑" })).toBeEnabled();
-    await page.getByRole("button", { name: "Priority ↓" }).click();
-    await page.getByRole("button", { name: "Priority ↓" }).click();
+    await expect(page.getByRole("toolbar", { name: "Torrent actions" }).getByRole("button", { name: /^Priority/ })).toBeEnabled();
+    await changePriority("Lower");
+    await changePriority("Lower");
     await expect(priority).toHaveText("Low");
     // It sticks once the server confirms.
     await page.waitForTimeout(1500);

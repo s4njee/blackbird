@@ -18,7 +18,7 @@ const groups: { id: StatusGroup; label: string; tone: string }[] = [
   { id: "seeding", label: "Seeding", tone: "complete" },
   { id: "stopped", label: "Stopped", tone: "stopped" },
   { id: "checking", label: "Checking", tone: "active" },
-  { id: "errored", label: "Errored", tone: "error" },
+  { id: "errored", label: "Error", tone: "error" },
 ];
 
 /** Faceting is on unless the user turned it off for a very large session. */
@@ -47,12 +47,18 @@ const chooseLabel = (label: string) => setFilter({ label: view.state.filter.labe
 const chooseTracker = (tracker: string) => setFilter({ tracker: view.state.filter.tracker === tracker ? undefined : tracker, failing: undefined });
 const chooseFailing = () => setFilter({ failing: view.state.filter.failing ? undefined : true, tracker: undefined });
 
+const sum = (counts: Map<string, number>) => {
+  let n = 0;
+  for (const value of counts.values()) n += value;
+  return n;
+};
+
 function Item(props: {
   active: boolean;
   label: string;
   count: number;
   title?: string;
-  marker: JSX.Element;
+  marker?: JSX.Element;
   onSelect: () => void;
   onDropSelection?: () => void;
 }) {
@@ -101,21 +107,22 @@ export function Sidebar() {
     <nav class="sidebar" aria-label="Filters">
       <div class="sidebar-scroll">
         <h2 class="sidebar-caption">Status</h2>
-        <ul class="sidebar-list">
+        <ul class="sidebar-list" aria-label="Status">
           {groups.map((g) => (
             <Item
               active={(filter().status ?? "all") === g.id}
               label={g.label}
               count={facets().status[g.id]}
-              marker={<span class={["status-dot", `dot-${g.tone}`]} aria-hidden="true" />}
               onSelect={() => chooseStatus(g.id)}
             />
           ))}
         </ul>
         {labels().length > 0 && (
           <>
-            <h2 class="sidebar-caption sidebar-caption-gap">Labels</h2>
-            <ul class="sidebar-list">
+            <hr class="sidebar-divider" />
+            <h2 class="sidebar-caption">Labels</h2>
+            <ul class="sidebar-list" aria-label="Labels">
+              <Item active={filter().label === undefined} label="All" count={sum(facets().labels)} onSelect={() => setFilter({ label: undefined })} />
               <For each={labels()} keyed={(entry) => entry[0]}>
                 {(entry) => (
                   <Item
@@ -134,8 +141,15 @@ export function Sidebar() {
         )}
         {(trackers().length > 0 || facets().failing > 0) && (
           <>
-            <h2 class="sidebar-caption sidebar-caption-gap">Trackers</h2>
-            <ul class="sidebar-list">
+            <hr class="sidebar-divider" />
+            <h2 class="sidebar-caption">Trackers</h2>
+            <ul class="sidebar-list" aria-label="Trackers">
+              <Item
+                active={filter().tracker === undefined && !filter().failing}
+                label="All"
+                count={sum(facets().trackers)}
+                onSelect={() => setFilter({ tracker: undefined, failing: undefined })}
+              />
               {(facets().failing > 0 || !!filter().failing) && (
                 <Item
                   active={!!filter().failing}
@@ -152,7 +166,6 @@ export function Sidebar() {
                     label={entry()[0]}
                     count={entry()[1]}
                     title={entry()[0]}
-                    marker={<span class="status-dot dot-tracker" aria-hidden="true" />}
                     onSelect={() => chooseTracker(entry()[0])}
                   />
                 )}

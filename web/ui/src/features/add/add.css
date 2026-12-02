@@ -22,7 +22,7 @@
   color: var(--text-ghost);
 }
 .add-links:focus {
-  border-color: var(--accent);
+  border-color: var(--focus-ring);
 }
 .add-links-invalid,
 .add-links-invalid:focus {
@@ -48,7 +48,7 @@
   font: inherit;
 }
 .dropzone:focus-visible {
-  outline: var(--space-2) solid var(--accent);
+  outline: var(--space-2) solid var(--focus-ring);
   outline-offset: var(--space-2);
 }
 .dropzone-title {
@@ -64,7 +64,7 @@
 }
 .dropzone-over .dropzone-title,
 .dropzone-over .dropzone-hint {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .add-files,
 .add-results {
@@ -160,7 +160,7 @@
   place-items: center;
   background: var(--bg-canvas-overlay);
   border: var(--space-2) dashed var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--type-settings-title);
   pointer-events: none;
 }

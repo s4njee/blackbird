@@ -36,7 +36,7 @@ pub fn status_color(s: Status, p: &Palette) -> Hsla {
 /// Progress bar fill for a status.
 pub fn bar_color(s: Status, p: &Palette) -> Hsla {
     match s {
-        Status::Downloading => p.accent_bright,
+        Status::Downloading => p.progress,
         Status::Checking | Status::Stalled => p.warning,
         Status::Seeding | Status::Completed => p.success,
         Status::Paused | Status::Queued => p.text_dim,
@@ -144,8 +144,8 @@ pub fn checkbox(id: impl Into<ElementId>, checked: bool, p: &Palette) -> gpui::S
         } else {
             p.input_border
         })
-        .when(checked, |d| d.bg(p.accent_bright))
-        .when(checked, |d| d.child(icon("check", 10., p.background)))
+        .when(checked, |d| d.bg(p.accent_fill))
+        .when(checked, |d| d.child(icon("check", 10., p.text_on_accent)))
 }
 
 /// Keyboard focus order inside a dialog (E11.3). Render records each focusable control in

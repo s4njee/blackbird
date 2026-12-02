@@ -6,6 +6,29 @@
   background: var(--bg-panel);
   flex: none;
 }
+.detail-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  min-width: 0;
+}
+.detail-hide {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  width: var(--space-20);
+  height: var(--space-20);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.detail-hide:hover {
+  background: var(--bg-control);
+  color: var(--text-body);
+}
 .detail-name {
   max-width: var(--width-detail-name);
   overflow: hidden;
@@ -77,7 +100,7 @@
   white-space: nowrap;
 }
 .fact-down {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .fact-up {
   color: var(--rate-up);
@@ -93,6 +116,14 @@
   height: var(--space-12);
   line-height: 0;
 }
+/* Copy buttons show on hover or keyboard focus, so values line up (Blackbird). */
+.fact-copy {
+  opacity: 0;
+}
+.fact:hover .fact-copy,
+.fact-copy:focus-visible {
+  opacity: 1;
+}
 .fact-copy:hover {
   color: var(--text-body);
 }
@@ -107,7 +138,7 @@
   font-size: var(--type-control);
 }
 .detail-table:focus-visible {
-  box-shadow: inset 0 0 0 var(--space-1) var(--accent);
+  box-shadow: inset 0 0 0 var(--space-1) var(--focus-ring);
 }
 .detail-head {
   position: sticky;
@@ -178,7 +209,7 @@
   text-align: right;
 }
 .detail-row .rate-down {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .detail-row .rate-up {
   color: var(--rate-up);
@@ -236,7 +267,24 @@
   color: var(--text-faint);
 }
 .detail-row .progress {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+}
+.detail-row > .file-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.priority-set-all {
+  border: 0;
+  background: var(--bg-track);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--type-chip);
+  cursor: pointer;
+}
+.priority-set-all:hover {
+  color: var(--text-body);
 }
 .priority-chip {
   display: inline-flex;
@@ -322,7 +370,7 @@
   font-size: var(--type-detail);
 }
 .tracker-list:focus-visible {
-  box-shadow: inset 0 0 0 var(--space-1) var(--accent);
+  box-shadow: inset 0 0 0 var(--space-1) var(--focus-ring);
 }
 .tracker-row {
   display: flex;
@@ -438,7 +486,7 @@
   stroke-linejoin: round;
 }
 .chart-down {
-  stroke: var(--accent);
+  stroke: var(--accent-text);
 }
 .chart-up {
   stroke: var(--rate-up);
@@ -468,7 +516,7 @@
   white-space: nowrap;
 }
 .chart-readout .rate-down {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .chart-readout .rate-up {
   color: var(--rate-up);
@@ -528,4 +576,12 @@
 }
 .availability-value {
   color: var(--text-body);
+}
+
+/* Inline buttons opt out of the shell's 28px button minimum. */
+.fact-copy,
+.file-toggle,
+.priority-set-all,
+.detail-sort {
+  min-height: 0;
 }

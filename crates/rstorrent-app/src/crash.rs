@@ -161,7 +161,9 @@ impl Render for CrashNotice {
                 .rounded(px(6.))
                 .font_weight(FontWeight::MEDIUM)
                 .cursor_pointer()
-                .when(primary, |d| d.bg(p.accent_bright).text_color(p.background))
+                .when(primary, |d| {
+                    d.bg(p.accent_fill).text_color(p.text_on_accent)
+                })
                 .when(!primary, move |d| {
                     d.border_1()
                         .border_color(p.input_border)

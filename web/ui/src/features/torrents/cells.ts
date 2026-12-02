@@ -53,18 +53,17 @@ export const cells: Record<ColumnId, (cell: HTMLElement) => Update> = {
   done(cell) {
     const bar = cell.appendChild(document.createElement("div"));
     const fill = bar.appendChild(document.createElement("span"));
-    const label = bar.appendChild(document.createElement("span"));
+    const label = cell.appendChild(document.createElement("span"));
     fill.className = "progress-fill";
-    label.className = "progress-label num";
+    label.className = "progress-text num";
+    label.setAttribute("aria-hidden", "true");
     bar.setAttribute("role", "progressbar");
     bar.setAttribute("aria-valuemin", "0");
     bar.setAttribute("aria-valuemax", "100");
     return (store, slot) => {
       const f = Math.max(0, Math.min(1, fraction(store, slot)));
       const stopped = store.statusOf(slot) === "Paused" || store.statusOf(slot) === "Queued";
-      const state = progressState(f, stopped);
-      // The label turns dark over the bright fills only; the stopped grey is dark already.
-      setClass(bar, "progress progress-row", `progress-${state}${f >= 0.5 && state !== "stopped" ? " progress-over" : ""}`);
+      setClass(bar, "progress progress-row", `progress-${progressState(f, stopped)}`);
       fill.style.setProperty("--fill", String(f));
       const next = progressLabel(f);
       if (label.textContent !== next) label.textContent = next;

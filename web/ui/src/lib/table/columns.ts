@@ -43,7 +43,7 @@ export interface ColumnDef {
 export const columnDefs: readonly ColumnDef[] = [
   { id: "name", label: "Name", width: 240, min: 160, align: "left", fluid: true },
   { id: "size", label: "Size", width: 74, min: 56, align: "right" },
-  { id: "done", label: "Done", width: 112, min: 72, align: "left" },
+  { id: "done", label: "Done", width: 120, min: 96, align: "left" },
   { id: "status", label: "Status", width: 108, min: 72, align: "left" },
   { id: "swarm", label: "Seeds/Peers", width: 112, min: 64, align: "right" },
   { id: "down", label: "Down", width: 88, min: 60, align: "right" },

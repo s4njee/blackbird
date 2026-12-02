@@ -75,22 +75,23 @@ test("files: a 10k-file tree, folder and keyboard priorities, smooth scrolling (
     await expect(files).toHaveAttribute("aria-rowcount", "9521");
     await expect(folder).toHaveAttribute("aria-expanded", "false");
 
-    // A folder's priority applies to every file in it, and sticks once polled.
-    await folder.click({ button: "right" });
+    // "Set all" on a folder sets every file in it, and sticks once polled.
+    await folder.getByRole("button", { name: "Set all" }).click();
     await page.getByRole("menuitem", { name: /Priority: Skip/ }).click();
-    await expect(folder.locator(".priority-chip")).toHaveText("Skip");
     await expect(folder).toHaveClass(/file-skip/);
     await page.waitForTimeout(3000);
-    await expect(folder.locator(".priority-chip")).toHaveText("Skip");
+    await expect(folder).toHaveClass(/file-skip/);
 
     // Keyboard: arrows move, Right opens, H sets High.
     await folder.getByRole("button", { name: "Expand" }).click();
+    const first = files.getByRole("row", { name: /file00000\.bin/ });
+    await expect(first.locator(".priority-chip")).toHaveText("Skip");
     await files.focus();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("h");
-    const first = files.getByRole("row", { name: /file00000\.bin/ });
     await expect(first.locator(".priority-chip")).toHaveText("High");
-    await expect(folder.locator(".priority-chip")).toHaveText("Mixed");
+    // Mixed priorities: the folder is no longer dimmed as skipped.
+    await expect(folder).not.toHaveClass(/file-skip/);
 
     // Smooth: scroll the whole list a step per frame.
     const frames = await files.evaluate(async (el) => {

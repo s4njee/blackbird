@@ -141,7 +141,7 @@
   background: var(--bg-panel);
 }
 .input:focus-within {
-  border-color: var(--accent);
+  border-color: var(--focus-ring);
 }
 .input-invalid {
   border-color: var(--status-error);
@@ -320,7 +320,16 @@
   line-height: 1;
 }
 .progress-over .progress-label {
-  color: var(--text-on-accent);
+  color: var(--text-on-accent-dark);
+}
+/* Blackbird draws the percentage beside the bar, not on it. */
+.progress-text {
+  flex: none;
+  width: 36px;
+  font-size: var(--type-progress);
+  letter-spacing: var(--letter-progress);
+  color: var(--text-primary);
+  text-align: left;
 }
 
 /* Menus: 196px, elevated, items 26px. */
@@ -357,7 +366,7 @@
   color: var(--text-primary);
 }
 .menu-item:focus-visible {
-  outline: var(--space-1) solid var(--accent);
+  outline: var(--space-1) solid var(--focus-ring);
 }
 .menu-item:disabled {
   color: var(--state-disabled);
@@ -572,7 +581,7 @@
   vector-effect: non-scaling-stroke;
 }
 .sparkline-down {
-  stroke: var(--accent);
+  stroke: var(--accent-text);
 }
 .sparkline-up {
   stroke: var(--rate-up);

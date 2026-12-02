@@ -26,11 +26,8 @@
 }
 
 .logo-mark {
-  width: var(--space-16);
-  height: var(--space-16);
-  box-sizing: border-box;
-  border: var(--space-2) solid var(--accent);
-  border-radius: var(--radius-chip);
+  flex: none;
+  border-radius: var(--radius-card);
 }
 
 .login-wordmark {
@@ -68,7 +65,7 @@
 }
 
 .login-field input:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--focus-ring);
 }
 
 .login-hint {

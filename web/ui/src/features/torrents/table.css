@@ -67,7 +67,7 @@
   text-overflow: ellipsis;
 }
 .header-caret {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .header-resize {
   position: absolute;
@@ -105,8 +105,9 @@
   color: var(--text-body);
   cursor: default;
 }
+/* Blackbird rows don't alternate; the separators do the work. */
 .row-alt {
-  background: var(--bg-row-alt);
+  background: var(--bg-app);
 }
 .row:hover {
   background: var(--bg-control);
@@ -155,9 +156,16 @@
   background: transparent;
   cursor: pointer;
 }
-.cell-check input:checked {
+/* Checked: an accent square inset in an accent outline (Blackbird). */
+.cell-check input:checked,
+.cell-check input:indeterminate {
+  padding: var(--space-2);
   background: var(--accent);
-  border-color: var(--accent);
+  background-clip: content-box;
+  border-color: var(--accent-text);
+}
+.cell-check input:indeterminate {
+  padding: var(--space-4) var(--space-2);
 }
 .cell-name {
   color: var(--text-name);
@@ -185,8 +193,14 @@
 .cell-hash {
   color: var(--text-fainter);
 }
+.cell-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
 .cell-done .progress {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
 }
 .cell.status-error {
   color: var(--status-error);
@@ -201,10 +215,10 @@
   color: var(--status-warn);
 }
 .cell.status-active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .cell.rate-down {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .cell.rate-up {
   color: var(--rate-up);

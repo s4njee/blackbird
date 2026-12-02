@@ -55,6 +55,6 @@ button {
 }
 
 :focus-visible {
-  outline: var(--space-2) solid var(--accent);
+  outline: var(--space-2) solid var(--focus-ring);
   outline-offset: var(--space-2);
 }

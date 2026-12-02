@@ -14,9 +14,10 @@ mod console_tokens;
 #[serde(rename_all = "kebab-case")]
 pub enum ThemeChoice {
     /// The design's navy palette.
-    #[default]
     Navy,
-    /// The v2 Console palette.
+    /// Blackbird: the web console's palette and indigo accent (serialized as
+    /// "console", its earlier name).
+    #[default]
     Console,
     ShadcnDark,
     ShadcnLight,
@@ -29,8 +30,8 @@ pub enum ThemeChoice {
 
 impl ThemeChoice {
     pub const ALL: [ThemeChoice; 8] = [
-        ThemeChoice::Navy,
         ThemeChoice::Console,
+        ThemeChoice::Navy,
         ThemeChoice::ShadcnDark,
         ThemeChoice::ShadcnLight,
         ThemeChoice::Dark,
@@ -42,7 +43,7 @@ impl ThemeChoice {
     pub fn label(self) -> &'static str {
         match self {
             ThemeChoice::Navy => "Navy",
-            ThemeChoice::Console => "Console",
+            ThemeChoice::Console => "Blackbird",
             ThemeChoice::ShadcnDark => "shadcn dark",
             ThemeChoice::ShadcnLight => "shadcn light",
             ThemeChoice::Dark => "Dark",
@@ -73,8 +74,14 @@ pub struct Palette {
     /// Selection and pressed fills.
     pub accent: Hsla,
     pub accent_text: Hsla,
-    /// Selection bar, downloading status and progress.
+    /// Downloading status text, chart lines and other accent-coloured text.
     pub accent_bright: Hsla,
+    /// Primary buttons and checked boxes.
+    pub accent_fill: Hsla,
+    /// Text and marks drawn on `accent_fill`.
+    pub text_on_accent: Hsla,
+    /// Progress bar fill while downloading.
+    pub progress: Hsla,
     pub focus: Hsla,
     pub success: Hsla,
     pub warning: Hsla,
@@ -127,6 +134,9 @@ pub fn navy() -> Palette {
         accent: h(rgb(0x032360)),
         accent_text: h(rgb(0xfafafa)),
         accent_bright: h(rgb(0x7fa8ff)),
+        accent_fill: h(rgb(0x7fa8ff)),
+        text_on_accent: h(rgb(0x182a4b)),
+        progress: h(rgb(0x7fa8ff)),
         focus: h(rgb(0xa3a3a3)),
         success: h(rgb(0x4ade80)),
         warning: h(rgb(0xfacc15)),
@@ -136,7 +146,7 @@ pub fn navy() -> Palette {
     }
 }
 
-/// The v2 palette generated from the shared design tokens.
+/// Blackbird: the palette generated from the shared design tokens.
 fn console() -> Palette {
     use console_tokens as t;
 
@@ -155,6 +165,9 @@ fn console() -> Palette {
         accent: h(rgb(t::ACCENT)),
         accent_text: h(rgb(t::ACCENT_TEXT)),
         accent_bright: h(rgb(t::ACCENT_BRIGHT)),
+        accent_fill: h(rgb(t::ACCENT_FILL)),
+        text_on_accent: h(rgb(t::TEXT_ON_ACCENT)),
+        progress: h(rgb(t::PROGRESS)),
         focus: h(rgb(t::FOCUS)),
         success: h(rgb(t::SUCCESS)),
         warning: h(rgb(t::WARNING)),
@@ -203,6 +216,9 @@ fn from_mkit(t: &Theme) -> Palette {
         accent: h(c.accent),
         accent_text: h(c.accent_text),
         accent_bright: fix(c.focus),
+        accent_fill: fix(c.focus),
+        text_on_accent: bg,
+        progress: fix(c.focus),
         focus: h(c.focus),
         success: fix(c.success),
         warning: fix(c.warning),
@@ -260,12 +276,8 @@ impl AppTheme {
                 t.colors.text = p.text.to_rgb();
                 t.colors.text_muted = p.text_muted.to_rgb();
                 t.colors.border = p.border.to_rgb();
-                t.colors.accent = p.accent_bright.to_rgb();
-                t.colors.accent_text = if self.choice == ThemeChoice::Console {
-                    rgb(console_tokens::TEXT_ON_ACCENT)
-                } else {
-                    p.background.to_rgb()
-                };
+                t.colors.accent = p.accent_fill.to_rgb();
+                t.colors.accent_text = p.text_on_accent.to_rgb();
                 t.colors.focus = if self.choice == ThemeChoice::Console {
                     p.focus.to_rgb()
                 } else {
@@ -343,6 +355,12 @@ mod tests {
                 }
                 let r = contrast(p.accent_text, p.accent);
                 assert!(r >= 4.5, "{}: accent_text on accent is {r:.2}:1", t.name);
+                let r = contrast(p.text_on_accent, p.accent_fill);
+                assert!(
+                    r >= 4.5,
+                    "{}: text_on_accent on accent_fill is {r:.2}:1",
+                    t.name
+                );
                 // Selected rows paint primary text on the accent fill.
                 let r = contrast(p.text, p.accent).max(contrast(p.accent_text, p.accent));
                 assert!(r >= 4.5, "{}: selected row text is {r:.2}:1", t.name);

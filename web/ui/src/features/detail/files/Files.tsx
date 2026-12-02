@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For } from "solid-js";
 import { aria } from "../../../components/aria";
 import { Menu, type MenuItem } from "../../../components/Menu";
-import { ProgressBar } from "../../../components/Progress";
+import { ProgressBar, progressLabel } from "../../../components/Progress";
 import { toast } from "../../../components/Toast";
 import { api, ApiError } from "../../../lib/api";
 import { actionsAvailable } from "../../../lib/actions";
@@ -172,12 +172,30 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
                   <span class="file-label">{node().name}</span>
                 </span>
                 <span role="gridcell" class="cell-right">{bytes(node().size)}</span>
-                <span role="gridcell">
+                <span role="gridcell" class="file-progress">
                   <ProgressBar fraction={fraction()} size="detail" label={false} name={`${node().name} progress`} />
+                  <span class="progress-text num" aria-hidden="true">{progressLabel(fraction())}</span>
                 </span>
-                <span role="gridcell" class="cell-right">{`${(Math.floor(fraction() * 1000) / 10).toFixed(1)}%`}</span>
+                <span role="gridcell" class="cell-right">{bytes(node().done)}</span>
                 <span role="gridcell">
-                  <span class={["priority-chip", `priority-${node().priority}`]}>{chipText[node().priority]}</span>
+                  {folder() ? (
+                    <button
+                      type="button"
+                      class={["priority-chip", "priority-set-all"]}
+                      title={`Set the priority of every file in ${node().name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelected(new Set([node().key]));
+                        setCursor(node().key);
+                        const r = e.currentTarget.getBoundingClientRect();
+                        setMenu({ x: r.left, y: r.bottom + 2 });
+                      }}
+                    >
+                      Set all
+                    </button>
+                  ) : (
+                    <span class={["priority-chip", `priority-${node().priority}`]}>{chipText[node().priority]}</span>
+                  )}
                 </span>
               </div>
             );
