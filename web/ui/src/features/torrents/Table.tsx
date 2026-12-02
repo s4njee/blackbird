@@ -2,6 +2,7 @@
 // either side, exist in the DOM; a fixed pool of row elements is moved and
 // refilled as the user scrolls, and each row re-renders only when its
 // torrent, the order or the selection changes.
+import { loadShareLimits, shareLimitsVersion } from "../../lib/limits";
 import { createEffect, createMemo, createRenderEffect, createRoot, createSignal, onSettled } from "solid-js";
 import { Icon } from "../../components/Icon";
 import { aria } from "../../components/aria";
@@ -60,6 +61,17 @@ export function Table(props: { initialColumns?: readonly string[]; onScrollResto
     }),
   );
 
+  // The Share limit column needs the levels and torrents' own limits; keep them fresh while it shows.
+  createEffect(
+    () => shown().includes("limit"),
+    (showing) => {
+      if (!showing) return;
+      void loadShareLimits(0);
+      const refresh = setInterval(() => void loadShareLimits(), 60_000);
+      return () => clearInterval(refresh);
+    },
+  );
+
   // Rebuild the row pool when the columns or the viewport height change.
   createEffect(
     () => [shown(), pool()] as const,
@@ -92,6 +104,7 @@ export function Table(props: { initialColumns?: readonly string[]; onScrollResto
             () => {
               view.version();
               selection.version();
+              shareLimitsVersion();
               const index = first() + i;
               const slot = index < view.length ? view.order[index] : -1;
               if (slot >= 0) live.store.version(slot);

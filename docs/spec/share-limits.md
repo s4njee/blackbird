@@ -58,3 +58,10 @@ The dry run (`GET /api/v1/automation/preview`) lists what limits would do now.
 - `GET /api/v1/share-limits` returns `ShareLimitSettings`: `global` (limits, where `ratio` mirrors rtorrent's group and is read-only), `labels` (label → limits) and `minimumSeedingMinutes`.
 - `PUT /api/v1/share-limits` replaces them; `global.ratio` must be left out (set it in Settings › Queue).
 - `POST /api/v1/torrents/actions` with `action: "set_limits"` and `limits` (an object, or null to clear) writes the torrent level.
+- `GET /api/v1/torrents/{hash}/share-limits` returns the torrent's own limits and the limits in force, each with its level (`torrent`, `label`, `global`, or `rtorrent` for the ratio group); the General tab carries the same.
+- `GET /api/v1/share-limits/torrents` lists the torrents with limits of their own.
+- `POST /api/v1/share-limits/preview` takes unsaved settings and returns what the limits would do now (the dry run), without saving or running anything.
+
+## Console (E31.2)
+
+Settings › Seeding edits the global level and the minimum seeding time, and shows the preview as you type. Settings › Labels edits each label's limits. "Share limits…" in the row menu edits the selected torrents' own limits, showing what empty fields inherit and, for one torrent, the limits in force. The General tab lists the limits in force. Two optional columns show seeding time and progress toward the nearest ratio or seeding-time limit; inactivity is known only to the server, so the column leaves it out. Times are typed as `90m`, `36h`, `3d` or `none`.

@@ -200,6 +200,42 @@ type ShareLimits struct {
 	Action          *string  `json:"action,omitempty"` // stop, remove or remove_data
 }
 
+// EffectiveLimit is one limit in force and its level: torrent, label,
+// global, or rtorrent (the ratio group). -1 means a level said no limit.
+type EffectiveLimit struct {
+	Value float64 `json:"value"`
+	From  string  `json:"from"`
+}
+
+// EffectiveAction is the action in force and its level.
+type EffectiveAction struct {
+	Value string `json:"value"`
+	From  string `json:"from"`
+}
+
+// EffectiveShareLimits resolves a torrent's levels (docs/spec/share-limits.md).
+// A missing limit is set at no level.
+type EffectiveShareLimits struct {
+	Ratio                 *EffectiveLimit `json:"ratio,omitempty"`
+	SeedingMinutes        *EffectiveLimit `json:"seedingMinutes,omitempty"`
+	InactiveMinutes       *EffectiveLimit `json:"inactiveMinutes,omitempty"`
+	Action                EffectiveAction `json:"action"`
+	MinimumSeedingMinutes int64           `json:"minimumSeedingMinutes"`
+	Label                 string          `json:"label,omitempty"`
+}
+
+// TorrentShareLimits is GET /torrents/{hash}/share-limits.
+type TorrentShareLimits struct {
+	Hash      string               `json:"hash"`
+	Own       ShareLimits          `json:"own"`
+	Effective EffectiveShareLimits `json:"effective"`
+}
+
+// TorrentLimitList is GET /share-limits/torrents: every torrent with limits of its own.
+type TorrentLimitList struct {
+	Torrents map[string]ShareLimits `json:"torrents"`
+}
+
 // ShareLimitSettings is GET/PUT /share-limits: the server's levels. In
 // GET, global.ratio mirrors rtorrent's ratio group; PUT must leave it out.
 type ShareLimitSettings struct {
@@ -379,6 +415,8 @@ type General struct {
 	CreatedBy string `json:"createdBy"`
 	Comment   string `json:"comment"`
 	Private   bool   `json:"private"`
+	// ShareLimits are the limits in force and where each comes from (E31.2).
+	ShareLimits *EffectiveShareLimits `json:"shareLimits,omitempty"`
 }
 
 // WhyAnswer is one reason from the Why? rules (docs/spec/why.md).

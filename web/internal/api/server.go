@@ -68,6 +68,7 @@ type Server struct {
 	automation *automation.Runner
 	// ratioCache holds rtorrent's ratio group settings for the share limits.
 	ratioCache ratioGroupCache
+	limitsRule *automation.ShareLimits
 	prefs      *prefsStore
 	observer   observer
 	handler    http.Handler
@@ -110,8 +111,8 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	}
 	if s.daemon != nil {
 		s.daemon.engine.SetQueue(state.queueConfig())
-		limitsRule := &automation.ShareLimits{Settings: state.shareLimits, Group: s.ratioGroup, RemoveData: s.removeDataFor}
-		runner, err := automation.New(s.source, automationExecutor{s}, s.daemon.engine.Record, state, automation.Config{Logger: logger}, limitsRule)
+		s.limitsRule = &automation.ShareLimits{Settings: state.shareLimits, Group: s.ratioGroup, RemoveData: s.removeDataFor}
+		runner, err := automation.New(s.source, automationExecutor{s}, s.daemon.engine.Record, state, automation.Config{Logger: logger}, s.limitsRule)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +122,8 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	s.hub = hub.New(s.source, hub.Config{
 		ServerVersion: opts.Version, MaxBrowsers: cfg.Live.MaxBrowsers,
 		MaxPerUser: cfg.Live.MaxBrowsersPerUser, Roots: cfg.DownloadRoots, Logger: logger,
-		Metadata: func(hash string) detail.Metadata { return metadataOf(s.meta.Peek(hash)) },
+		Metadata:    func(hash string) detail.Metadata { return metadataOf(s.meta.Peek(hash)) },
+		ShareLimits: s.effectiveLimits,
 	})
 
 	mux := http.NewServeMux()

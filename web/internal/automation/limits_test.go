@@ -226,6 +226,28 @@ func TestLimitsParseLeniently(t *testing.T) {
 	}
 }
 
+func TestPreviewUsesUnsavedSettingsAndTheSameActivity(t *testing.T) {
+	busy := seeding(hashB, "", 0, "")
+	busy.UpRate = 1000
+	h := newLimits(t, seeding(hashA, "", 0, ""), busy)
+	rule := &ShareLimits{Settings: func() LimitSettings { return h.settings }}
+	runner, err := New(h.source, h.exec, nil, h.store, Config{Now: func() time.Time { return h.now }}, rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner.Tick(context.Background())
+	h.now = h.now.Add(2 * time.Hour)
+	runner.Tick(context.Background())
+	// Saved settings have no limits; an unsaved inactive limit of an hour would stop only A.
+	planned, err := runner.Preview(context.Background(), rule.WithSettings(LimitSettings{Global: protocol.ShareLimits{InactiveMinutes: mins(60)}}))
+	if err != nil || len(planned) != 1 || planned[0].Hashes[0] != hashA || !strings.Contains(planned[0].Reason, "inactive for 2h 00m ≥ 1h 00m (global)") {
+		t.Fatalf("preview %+v %v", planned, err)
+	}
+	if h.exec.count() != 0 {
+		t.Fatal("the preview ran something")
+	}
+}
+
 func TestDryRunShowsWhatLimitsWouldDo(t *testing.T) {
 	h := newLimits(t, seeding(hashA, "tv", 2*gib, ""))
 	h.settings.Labels = map[string]protocol.ShareLimits{"tv": {Ratio: ratio(1.5)}}

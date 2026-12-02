@@ -40,6 +40,7 @@ export function TorrentMenu(props: { x: number; y: number; hash: string; onClose
       })),
     },
     { id: "move", label: "Move data…", disabled: offline, onSelect: () => openDialog({ kind: "move" }) },
+    { id: "limits", label: "Share limits…", disabled: offline, onSelect: () => openDialog({ kind: "limits" }) },
     { id: "magnet", label: "Copy magnet link", onSelect: () => copyMagnet(selection.focused() ?? props.hash) },
     { id: "remove", label: "Remove", shortcut: "Del", separator: true, disabled: offline, onSelect: () => requestRemove(false) },
     {

@@ -2,6 +2,7 @@
 // After the first build, a delta only moves the rows whose sort or filter
 // columns changed: they are taken out, sorted among themselves and merged
 // back in one pass, so a rates-only update costs nothing (E17.4).
+import { limitFraction, seedingSeconds } from "../limits";
 import { createSignal, type Accessor, type Setter } from "solid-js";
 import type { Filter } from "../live/protocol";
 import { bit, type ColumnName, type LiveStore, type StoreEvent } from "../live/store";
@@ -49,6 +50,15 @@ const keys: Record<ColumnId, Key> = {
   priority: (s, slot) => s.priority[slot],
   // Untagged sorts last ascending, like an empty string after letters would not.
   tags: (s, slot) => (s.dict.tags[s.tags[slot]] || "\uffff").toLowerCase(),
+  // Incomplete torrents (no seeding time, no limit progress) sort last.
+  seeding: (s, slot) => {
+    const seconds = seedingSeconds(s, slot);
+    return seconds < 0 ? Infinity : seconds;
+  },
+  limit: (s, slot) => {
+    const fraction = limitFraction(s, slot);
+    return Number.isNaN(fraction) ? Infinity : fraction;
+  },
 };
 
 /** Store columns each sort column reads. */
@@ -57,6 +67,7 @@ const sortSources: Record<ColumnId, ColumnName[]> = {
   down: ["down"], up: ["up"], eta: ["eta"], ratio: ["ratio"], label: ["label"], added: ["added"],
   tracker: ["tracker"], downloaded: ["completed"], uploaded: ["uploaded"], remaining: ["size", "completed"],
   directory: ["directory"], finished: ["finished"], hash: ["hash"], queue: ["queue"], priority: ["priority"], tags: ["tags"],
+  seeding: ["size", "completed", "finished"], limit: ["size", "completed", "uploaded", "finished", "label"],
 };
 
 export function comparator(store: LiveStore, sort: Sort): (a: number, b: number) => number {

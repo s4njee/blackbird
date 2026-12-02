@@ -110,8 +110,30 @@ type ShareLimits struct {
 	// RemoveData removes one torrent and its data, as the console's Remove + data does.
 	RemoveData func(ctx context.Context, hash string) error
 
-	mu     sync.Mutex
-	active map[string]int64 // last second each seeding torrent moved data
+	mu       sync.Mutex
+	activity *activity
+}
+
+// activity is the last second each seeding torrent moved data. A preview
+// rule shares it with the real one.
+type activity struct {
+	mu   sync.Mutex
+	last map[string]int64
+}
+
+func (r *ShareLimits) activityLog() *activity {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.activity == nil {
+		r.activity = &activity{last: map[string]int64{}}
+	}
+	return r.activity
+}
+
+// WithSettings is the same rule over other settings, for previewing
+// changes before they are saved. It shares this rule's activity record.
+func (r *ShareLimits) WithSettings(settings LimitSettings) *ShareLimits {
+	return &ShareLimits{Settings: func() LimitSettings { return settings }, Group: r.Group, RemoveData: r.RemoveData, activity: r.activityLog()}
 }
 
 func (*ShareLimits) Name() string { return "share-limits" }
@@ -120,30 +142,66 @@ func (*ShareLimits) Name() string { return "share-limits" }
 // rtorrent's ratio group.
 const heldKey = "held/"
 
-// level is one resolved field and where it came from.
-type level[T any] struct {
-	value T
-	from  string // "torrent", `label "tv"` or "global"; "" when no level sets it
+// Level is one resolved limit and where it came from: "torrent", "label"
+// or "global"; From is "" when no level sets it. A Value of -1 means a
+// level said "no limit".
+type Level[T any] struct {
+	Value T
+	From  string
 }
 
-func pick[T any](torrent, label, global *T, labelName string) level[T] {
+func pick[T any](torrent, label, global *T) Level[T] {
 	switch {
 	case torrent != nil:
-		return level[T]{*torrent, "torrent"}
+		return Level[T]{*torrent, "torrent"}
 	case label != nil:
-		return level[T]{*label, fmt.Sprintf("label %q", labelName)}
+		return Level[T]{*label, "label"}
 	case global != nil:
-		return level[T]{*global, "global"}
+		return Level[T]{*global, "global"}
 	}
-	return level[T]{}
+	return Level[T]{}
+}
+
+// Effective is a torrent's limits after resolving the levels. Ratio covers
+// the torrent and label levels only: without either, the global ratio is
+// rtorrent's ratio group.
+type Effective struct {
+	Ratio                           Level[float64]
+	SeedingMinutes, InactiveMinutes Level[int64]
+	Action                          Level[string]
+	Label                           string
+}
+
+// Resolve applies the levels to one torrent.
+func Resolve(row engine.Torrent, settings LimitSettings) Effective {
+	torrent := ParseLimits(row.Limits)
+	label := settings.Labels[row.Label]
+	global := settings.Global
+	e := Effective{
+		Ratio:           pick(torrent.Ratio, label.Ratio, nil),
+		SeedingMinutes:  pick(torrent.SeedingMinutes, label.SeedingMinutes, global.SeedingMinutes),
+		InactiveMinutes: pick(torrent.InactiveMinutes, label.InactiveMinutes, global.InactiveMinutes),
+		Action:          pick(torrent.Action, label.Action, global.Action),
+		Label:           row.Label,
+	}
+	if e.Action.From == "" {
+		e.Action = Level[string]{LimitStop, "global"}
+	}
+	return e
+}
+
+// source names a level in a sentence: torrent, label "tv", global.
+func (e Effective) source(from string) string {
+	if from == "label" {
+		return fmt.Sprintf("label %q", e.Label)
+	}
+	return from
 }
 
 func (r *ShareLimits) Evaluate(ctx context.Context, in Input) ([]Action, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.active == nil {
-		r.active = map[string]int64{}
-	}
+	log := r.activityLog()
+	log.mu.Lock()
+	defer log.mu.Unlock()
 	settings := r.Settings()
 	group, err := RatioGroup{}, error(nil)
 	if r.Group != nil {
@@ -160,22 +218,14 @@ func (r *ShareLimits) Evaluate(ctx context.Context, in Input) ([]Action, error) 
 		}
 		seen[row.Hash] = true
 		// Inactivity: the server's own record; unknown counts as active now.
-		active, known := r.active[row.Hash]
+		active, known := log.last[row.Hash]
 		if !known || row.DownRate+row.UpRate > 0 {
 			active = now
-			r.active[row.Hash] = now
+			log.last[row.Hash] = now
 		}
 
-		torrent := ParseLimits(row.Limits)
-		label := settings.Labels[row.Label]
-		global := settings.Global
-		ratio := pick(torrent.Ratio, label.Ratio, nil, row.Label)
-		seedingLimit := pick(torrent.SeedingMinutes, label.SeedingMinutes, global.SeedingMinutes, row.Label)
-		inactiveLimit := pick(torrent.InactiveMinutes, label.InactiveMinutes, global.InactiveMinutes, row.Label)
-		action := pick(torrent.Action, label.Action, global.Action, row.Label)
-		if action.from == "" {
-			action = level[string]{LimitStop, "global"}
-		}
+		e := Resolve(row, settings)
+		ratio, seedingLimit, inactiveLimit, action := e.Ratio, e.SeedingMinutes, e.InactiveMinutes, e.Action
 		finished := row.FinishedAt
 		if finished <= 0 {
 			finished = row.AddedAt
@@ -185,13 +235,13 @@ func (r *ShareLimits) Evaluate(ctx context.Context, in Input) ([]Action, error) 
 
 		// Take the torrent over from rtorrent's group when the group would do the wrong thing.
 		held := in.Memory.Has(heldKey + row.Hash)
-		if groupKnown && group.Enabled && !held && (ratio.from != "" || action.value != LimitStop || guarded) {
+		if groupKnown && group.Enabled && !held && (ratio.From != "" || action.Value != LimitStop || guarded) {
 			var why string
 			switch {
-			case ratio.from != "":
-				why = "its ratio limit comes from the " + ratio.from
-			case action.value != LimitStop:
-				why = "its action is " + action.value
+			case ratio.From != "":
+				why = "its ratio limit comes from the " + e.source(ratio.From)
+			case action.Value != LimitStop:
+				why = "its action is " + action.Value
 			default:
 				why = "it hasn't seeded for the minimum time yet"
 			}
@@ -210,24 +260,24 @@ func (r *ShareLimits) Evaluate(ctx context.Context, in Input) ([]Action, error) 
 		// The first limit reached acts.
 		var reached, kind, value, from string
 		switch {
-		case ratio.from != "" && ratio.value != noLimit && float64(row.UpTotal) >= ratio.value*float64(row.Completed):
-			kind, value, from = "ratio", fmt.Sprintf("%.2f", ratio.value), ratio.from
-			reached = fmt.Sprintf("ratio %.2f ≥ %.2f (%s)", float64(row.UpTotal)/float64(row.Completed), ratio.value, from)
-		case ratio.from == "" && held && groupKnown && group.Enabled && group.Reached(row.UpTotal, row.Completed):
+		case ratio.From != "" && ratio.Value != noLimit && float64(row.UpTotal) >= ratio.Value*float64(row.Completed):
+			kind, value, from = "ratio", fmt.Sprintf("%.2f", ratio.Value), e.source(ratio.From)
+			reached = fmt.Sprintf("ratio %.2f ≥ %.2f (%s)", float64(row.UpTotal)/float64(row.Completed), ratio.Value, from)
+		case ratio.From == "" && held && groupKnown && group.Enabled && group.Reached(row.UpTotal, row.Completed):
 			kind, value, from = "ratio", fmt.Sprintf("%d/%d/%d", group.MinPercent, group.UploadBytes, group.MaxPercent), "global"
 			reached = fmt.Sprintf("ratio %.2f, rtorrent's ratio group (global)", float64(row.UpTotal)/float64(row.Completed))
-		case seedingLimit.from != "" && seedingLimit.value != noLimit && seeded >= seedingLimit.value*60:
-			kind, value, from = "seeding", fmt.Sprint(seedingLimit.value), seedingLimit.from
-			reached = fmt.Sprintf("seeded for %s ≥ %s (%s)", minutes(seeded/60), minutes(seedingLimit.value), from)
-		case inactiveLimit.from != "" && inactiveLimit.value != noLimit && now-active >= inactiveLimit.value*60:
-			kind, value, from = "inactive", fmt.Sprint(inactiveLimit.value), inactiveLimit.from
-			reached = fmt.Sprintf("inactive for %s ≥ %s (%s)", minutes((now-active)/60), minutes(inactiveLimit.value), from)
+		case seedingLimit.From != "" && seedingLimit.Value != noLimit && seeded >= seedingLimit.Value*60:
+			kind, value, from = "seeding", fmt.Sprint(seedingLimit.Value), e.source(seedingLimit.From)
+			reached = fmt.Sprintf("seeded for %s ≥ %s (%s)", minutes(seeded/60), minutes(seedingLimit.Value), from)
+		case inactiveLimit.From != "" && inactiveLimit.Value != noLimit && now-active >= inactiveLimit.Value*60:
+			kind, value, from = "inactive", fmt.Sprint(inactiveLimit.Value), e.source(inactiveLimit.From)
+			reached = fmt.Sprintf("inactive for %s ≥ %s (%s)", minutes((now-active)/60), minutes(inactiveLimit.Value), from)
 		default:
 			continue
 		}
-		key := fmt.Sprintf("%s:%s:%s=%s:%d", action.value, row.Hash, kind, value, finished)
+		key := fmt.Sprintf("%s:%s:%s=%s:%d", action.Value, row.Hash, kind, value, finished)
 		a := Action{Key: key, Hashes: []string{row.Hash}}
-		switch action.value {
+		switch action.Value {
 		case LimitStop:
 			a.Command, a.Reason = &engine.Command{Action: engine.Stop}, "Share limit reached: "+reached+"; stopped."
 		case LimitRemove:
@@ -245,9 +295,9 @@ func (r *ShareLimits) Evaluate(ctx context.Context, in Input) ([]Action, error) 
 		actions = append(actions, a)
 	}
 	// Forget activity of torrents no longer seeding, and takeovers of torrents that are gone.
-	for hash := range r.active {
+	for hash := range log.last {
 		if !seen[hash] {
-			delete(r.active, hash)
+			delete(log.last, hash)
 		}
 	}
 	present := make(map[string]bool, len(in.Snapshot.Rows))

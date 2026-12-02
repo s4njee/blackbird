@@ -45,7 +45,10 @@ type Config struct {
 	// Metadata returns a torrent's .torrent details for the General tab
 	// without blocking (internal/meta's Peek). Nil means none.
 	Metadata func(hash string) detail.Metadata
-	Logger   *slog.Logger
+	// ShareLimits returns a torrent's limits in force for the General tab;
+	// it must not block.
+	ShareLimits func(t engine.Torrent) *protocol.EffectiveShareLimits
+	Logger      *slog.Logger
 }
 
 // Stats are counters for /metrics.
@@ -396,7 +399,11 @@ func (h *Hub) sendDetailLocked(d engine.Detail, only *client) {
 			if h.cfg.Metadata != nil {
 				meta = h.cfg.Metadata(torrent.Hash)
 			}
-			payload = detail.General(torrent, d.Fields, d.NextAnnounce, meta)
+			general := detail.General(torrent, d.Fields, d.NextAnnounce, meta)
+			if h.cfg.ShareLimits != nil {
+				general.ShareLimits = h.cfg.ShareLimits(torrent)
+			}
+			payload = general
 		case detail.TransferTab:
 			payload = detail.Transfer(torrent, d.Fields, h.src.RateHistory(torrent.Hash))
 		case detail.PiecesTab:

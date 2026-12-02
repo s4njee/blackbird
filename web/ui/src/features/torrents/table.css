@@ -302,3 +302,8 @@
   flex: none;
   border-radius: var(--radius-desktop-label);
 }
+
+/* Share limit column: a reached limit reads as a warning (E31.2). */
+.cell.cell-limit-reached {
+  color: var(--status-warn);
+}

@@ -6,6 +6,7 @@ import { progressLabel, progressState } from "../../components/Progress";
 import type { LiveStore } from "../../lib/live/store";
 import type { ColumnId } from "../../lib/table/columns";
 import * as format from "../../lib/table/format";
+import { limitProgress, seedingSeconds } from "../../lib/limits";
 
 export type Update = (store: LiveStore, slot: number) => void;
 
@@ -112,6 +113,21 @@ export const cells: Record<ColumnId, (cell: HTMLElement) => Update> = {
   hash: (cell) => text(cell, () => (s, slot) => s.hash[slot].toLowerCase(), true),
   queue: (cell) => text(cell, () => (s, slot) => (Number.isNaN(s.queue[slot]) ? "—" : String(s.queue[slot]))),
   priority: (cell) => text(cell, () => (s, slot) => format.priority(s.priority[slot])),
+  seeding: (cell) =>
+    text(cell, () => (s, slot) => {
+      const seconds = seedingSeconds(s, slot);
+      return seconds < 0 ? "—" : format.eta(seconds, false);
+    }),
+  limit(cell) {
+    const base = cell.className;
+    return (store, slot) => {
+      const progress = limitProgress(store, slot);
+      const next = progress?.text ?? "—";
+      if (cell.textContent !== next) cell.textContent = next;
+      cell.title = progress?.title ?? "No ratio or seeding-time limit applies";
+      setClass(cell, base, progress && progress.fraction >= 1 ? "cell-limit-reached" : "");
+    };
+  },
   tags(cell) {
     // Chips for the torrent's tags, rebuilt only when its tag list changes.
     let shown = -1;

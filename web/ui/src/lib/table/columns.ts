@@ -22,7 +22,9 @@ export type ColumnId =
   | "hash"
   | "queue"
   | "priority"
-  | "tags";
+  | "tags"
+  | "seeding"
+  | "limit";
 
 export interface ColumnDef {
   id: ColumnId;
@@ -63,6 +65,8 @@ export const columnDefs: readonly ColumnDef[] = [
   { id: "queue", label: "Queue #", width: 64, min: 44, align: "right", optional: true },
   { id: "priority", label: "Priority", width: 72, min: 56, align: "left", optional: true },
   { id: "tags", label: "Tags", width: 150, min: 72, align: "left", optional: true },
+  { id: "seeding", label: "Seeding time", width: 92, min: 60, align: "right", optional: true },
+  { id: "limit", label: "Share limit", width: 84, min: 56, align: "right", optional: true },
 ];
 
 export const columnById = new Map(columnDefs.map((c) => [c.id, c]));

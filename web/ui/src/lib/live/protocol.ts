@@ -550,32 +550,43 @@ export interface General {
   createdBy: string;
   comment: string;
   private: boolean;
+  shareLimits?: EffectiveShareLimits;
+}
+/**
+ * A torrent's limits in force and where each comes from; a missing limit is set at no level. -1 means a level said no limit.
+ */
+export interface EffectiveShareLimits {
+  ratio?: EffectiveLimit;
+  seedingMinutes?: EffectiveLimit;
+  inactiveMinutes?: EffectiveLimit;
+  action: EffectiveAction;
+  minimumSeedingMinutes: number;
+  label?: string;
+}
+export interface EffectiveLimit {
+  value: number;
+  from: "torrent" | "label" | "global" | "rtorrent";
+}
+export interface EffectiveAction {
+  value: "stop" | "remove" | "remove_data";
+  from: "torrent" | "label" | "global";
 }
 /**
  * One level of share limits (docs/spec/share-limits.md). A missing field is inherited; -1 means no limit.
  */
 export interface ShareLimits {
-  ratio?: number &
-    (
-      | -1
-      | {
-          [k: string]: unknown;
-        }
-    );
-  seedingMinutes?: number &
-    (
-      | -1
-      | {
-          [k: string]: unknown;
-        }
-    );
-  inactiveMinutes?: number &
-    (
-      | -1
-      | {
-          [k: string]: unknown;
-        }
-    );
+  /**
+   * 0.01 to 1000, or -1 for no limit
+   */
+  ratio?: number;
+  /**
+   * 1 to 5256000, or -1 for no limit
+   */
+  seedingMinutes?: number;
+  /**
+   * 1 to 5256000, or -1 for no limit
+   */
+  inactiveMinutes?: number;
   action?: "stop" | "remove" | "remove_data";
 }
 export interface AddLinks {
@@ -651,6 +662,16 @@ export interface ShareLimitSettings {
     [k: string]: ShareLimits;
   };
   minimumSeedingMinutes: number;
+}
+export interface TorrentShareLimits {
+  hash: Hash;
+  own: ShareLimits;
+  effective: EffectiveShareLimits;
+}
+export interface TorrentLimitList {
+  torrents: {
+    [k: string]: ShareLimits;
+  };
 }
 
 export type LiveFrame = ServerFrame | ClientFrame;

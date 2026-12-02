@@ -2,9 +2,11 @@ import { createMemo, createSignal, onSettled } from "solid-js";
 import { Button } from "../../../components/Button";
 import { Input, Select } from "../../../components/Field";
 import { api } from "../../../lib/api";
+import { draftOf, inherited, type LimitDraft, limitsOf, loadShareLimits, reloadShareLimits, shareLimitSettings } from "../../../lib/limits";
+import { LimitFields } from "../../limits/LimitFields";
 import { live } from "../../../lib/app";
 import { bit } from "../../../lib/live/store";
-import type { BatchResult, Preferences } from "../../../lib/live/protocol";
+import type { BatchResult, Preferences, ShareLimits, ShareLimitSettings } from "../../../lib/live/protocol";
 import { commitPrefs, prefs } from "../../../lib/prefs";
 import { knownLabels } from "../../torrents/ContextMenu";
 
@@ -24,6 +26,9 @@ export function Labels() {
   const [error, setError] = createSignal(false, { ownedWrite: true });
   const [busy, setBusy] = createSignal(false, { ownedWrite: true });
   const [version, setVersion] = createSignal(0, { ownedWrite: true });
+  const [limits, setLimits] = createSignal<LimitDraft>(draftOf(undefined), { ownedWrite: true });
+  onSettled(() => void loadShareLimits(0));
+  const parsedLimits = createMemo(() => limitsOf(limits()));
   onSettled(() => live.store.subscribe((event) => {
     if (event.type === "reset" || event.added.length || event.removed.length ||
         Array.from(event.changed.values()).some((mask) => mask & bit.label)) setVersion((current) => current + 1);
@@ -33,12 +38,13 @@ export function Labels() {
     version();
     return knownLabels();
   });
-  const options = createMemo(() => [...new Set([...inUse(), ...Object.keys(prefs().labelPaths ?? {}), ...Object.keys(prefs().labelColors ?? {})])].sort());
+  const options = createMemo(() => [...new Set([...inUse(), ...Object.keys(prefs().labelPaths ?? {}), ...Object.keys(prefs().labelColors ?? {}), ...Object.keys(shareLimitSettings()?.labels ?? {})])].sort());
   const pick = (label: string) => {
     setSelected(label);
     setName(label);
     setPath(Object.hasOwn(prefs().labelPaths ?? {}, label) ? prefs().labelPaths![label] : "");
     setColor(Object.hasOwn(prefs().labelColors ?? {}, label) ? prefs().labelColors![label] : "");
+    setLimits(draftOf(label ? shareLimitSettings()?.labels[label] : undefined));
   };
   const update = async (remove: boolean) => {
     const old = selected();
@@ -53,6 +59,12 @@ export function Labels() {
     if (!remove && dir && !dir.startsWith("/")) {
       setError(true);
       setMessage("Enter an absolute save path.");
+      return;
+    }
+    const result = parsedLimits();
+    if (!remove && "problems" in result) {
+      setError(true);
+      setMessage("Fix the share limits first.");
       return;
     }
     setBusy(true);
@@ -75,6 +87,15 @@ export function Labels() {
       const paths = label && dir ? { ...labelPaths, [label]: dir } : labelPaths;
       const palette = label && tone ? { ...labelColors, [label]: tone } : labelColors;
       await commitPrefs({ labelPaths: paths, labelColors: palette });
+      // Share limits move with a rename and go with a cleared label.
+      const levels = await api<ShareLimitSettings>("share-limits");
+      const labels: Record<string, ShareLimits> = { ...levels.labels };
+      if (old) delete labels[old];
+      if (label && "limits" in result && Object.keys(result.limits).length) labels[label] = result.limits;
+      if (JSON.stringify(labels) !== JSON.stringify(levels.labels)) {
+        await api<ShareLimitSettings>("share-limits", { method: "PUT", body: { global: { ...levels.global, ratio: undefined }, labels, minimumSeedingMinutes: levels.minimumSeedingMinutes } });
+      }
+      await reloadShareLimits();
       pick(label);
       setMessage(remove ? "Label cleared." : "Label saved.");
     } catch (failure) {
@@ -92,6 +113,9 @@ export function Labels() {
         <Input label="Label name" value={name()} onInput={setName} />
         <Select label="Label colour" value={color()} options={[{value: "", label: "Automatic"}, ...colors]} onChange={(value) => setColor(value as Color | "")} />
         <Input label="Default save path" value={path()} onInput={setPath} />
+        <h3 class="settings-subtitle">Share limits</h3>
+        <LimitFields draft={limits()} problems={"problems" in parsedLimits() ? (parsedLimits() as { problems: object }).problems : {}}
+          inherited={inherited("")} onChange={setLimits} />
         <div class="settings-inline-actions">
           <Button onClick={() => void update(false)}>Save label</Button>
           <Button variant="danger" disabled={!selected()} onClick={() => void update(true)}>Clear label</Button>

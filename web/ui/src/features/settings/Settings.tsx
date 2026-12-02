@@ -12,12 +12,13 @@ import { Directories } from "./sections/Directories";
 import { Labels } from "./sections/Labels";
 import { Tags } from "./sections/Tags";
 import { Queue } from "./sections/Queue";
+import { Seeding } from "./sections/Seeding";
 import { Interface } from "./sections/Interface";
 import { StatusBar } from "../statusbar/StatusBar";
 import { type SettingInput, validateSetting } from "./validation";
 import "./settings.css";
 
-const sections = ["General", "Connection", "Bandwidth", "Queue", "Directories", "Labels", "Interface", "Advanced"] as const;
+const sections = ["General", "Connection", "Bandwidth", "Queue", "Seeding", "Directories", "Labels", "Interface", "Advanced"] as const;
 
 export function SettingsPage() {
   const params = useParams<{ section?: string }>();
@@ -158,6 +159,7 @@ export function SettingsPage() {
                 </For>
               </fieldset>
               {section() === "Queue" && <Queue />}
+              {section() === "Seeding" && <Seeding />}
               {section() === "Directories" && <Directories />}
               {section() === "Labels" && (
                 <>

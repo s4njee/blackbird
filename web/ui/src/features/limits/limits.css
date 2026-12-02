@@ -1,0 +1,70 @@
+/* Share limits editors (E31.2). */
+.limit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-8) var(--space-12);
+  align-items: start;
+}
+.limit-help {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.limits-in-force {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-12);
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-control);
+  background: var(--bg-row-alt);
+  font-size: var(--type-detail);
+}
+.limits-in-force div {
+  display: flex;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.limits-in-force dt {
+  color: var(--text-faint);
+  flex: none;
+}
+.limits-in-force dd {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.limit-preview {
+  margin-top: var(--space-12);
+  padding: var(--space-10) var(--space-12);
+  border: var(--space-1) solid var(--border-default);
+  border-radius: var(--radius-control);
+}
+.limit-preview h3 {
+  margin: 0 0 var(--space-6);
+  font-size: var(--type-detail);
+  font-weight: var(--weight-regular);
+  color: var(--text-secondary);
+}
+.limit-preview ul {
+  margin: 0;
+  padding-left: var(--space-16);
+  font-size: var(--type-detail);
+  color: var(--text-faint);
+}
+.limit-preview-name {
+  color: var(--text-secondary);
+}
+.settings-subtitle {
+  margin: var(--space-8) 0 0;
+  font-size: var(--type-detail);
+  font-weight: var(--weight-regular);
+  color: var(--text-secondary);
+}
+.seeding-intro {
+  margin: 0 0 var(--space-12);
+}
+.limits-target {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}

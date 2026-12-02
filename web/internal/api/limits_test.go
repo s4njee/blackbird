@@ -151,3 +151,87 @@ func TestTorrentLimitsAreStoredAndEnforced(t *testing.T) {
 		t.Fatal("no event for the torrent")
 	}
 }
+
+func TestEffectiveLimitsListAndPreview(t *testing.T) {
+	h := newHarness(t, 60, nil)
+	row := h.waitFor(func(s engine.Snapshot) bool {
+		for _, r := range s.Rows {
+			if r.Flags.Has(engine.HasStatic) && r.Label != "" {
+				return true
+			}
+		}
+		return false
+	}).Rows[0]
+	for _, r := range h.rows() {
+		if r.Flags.Has(engine.HasStatic) && r.Label != "" {
+			row = r
+			break
+		}
+	}
+	if r := h.put("/api/v1/share-limits", fmt.Sprintf(`{"global":{"seedingMinutes":600},"labels":{%q:{"ratio":3}},"minimumSeedingMinutes":30}`, row.Label)); r.status != 200 {
+		t.Fatalf("put = %d %s", r.status, r.body)
+	}
+	h.post("/api/v1/torrents/actions", fmt.Sprintf(`{"hashes":[%q],"action":"set_limits","limits":{"inactiveMinutes":-1}}`, row.Hash))
+	h.waitFor(func(s engine.Snapshot) bool {
+		for _, r := range s.Rows {
+			if r.Hash == row.Hash {
+				return r.Limits != ""
+			}
+		}
+		return false
+	})
+
+	reply := h.get("/api/v1/torrents/" + strings.ToLower(row.Hash) + "/share-limits")
+	conforms(t, "TorrentShareLimits", reply.body)
+	var got protocol.TorrentShareLimits
+	reply.decode(t, &got)
+	e := got.Effective
+	if *got.Own.InactiveMinutes != -1 || e.Ratio == nil || *e.Ratio != (protocol.EffectiveLimit{Value: 3, From: "label"}) ||
+		*e.SeedingMinutes != (protocol.EffectiveLimit{Value: 600, From: "global"}) || *e.InactiveMinutes != (protocol.EffectiveLimit{Value: -1, From: "torrent"}) ||
+		e.Action != (protocol.EffectiveAction{Value: "stop", From: "global"}) || e.MinimumSeedingMinutes != 30 {
+		t.Fatalf("effective %+v", got)
+	}
+	// The General tab carries the same.
+	general := h.get("/api/v1/torrents/" + row.Hash + "/general")
+	conforms(t, "General", general.body)
+	if !strings.Contains(string(general.body), `"shareLimits":{"ratio":{"value":3,"from":"label"}`) {
+		t.Fatalf("general %s", general.body)
+	}
+
+	var list protocol.TorrentLimitList
+	reply = h.get("/api/v1/share-limits/torrents")
+	conforms(t, "TorrentLimitList", reply.body)
+	reply.decode(t, &list)
+	if len(list.Torrents) != 1 || *list.Torrents[row.Hash].InactiveMinutes != -1 {
+		t.Fatalf("list %+v", list)
+	}
+
+	// The saved settings stop nothing yet; a one-minute seeding limit would stop every seeding torrent.
+	var preview protocol.AutomationPreview
+	h.get("/api/v1/automation/preview").decode(t, &preview)
+	saved := len(preview.Actions)
+	reply = h.post("/api/v1/share-limits/preview", `{"global":{"seedingMinutes":1},"labels":{},"minimumSeedingMinutes":0}`)
+	if reply.status != 200 {
+		t.Fatalf("preview = %d %s", reply.status, reply.body)
+	}
+	conforms(t, "AutomationPreview", reply.body)
+	reply.decode(t, &preview)
+	seeding := 0
+	for _, r := range h.rows() {
+		if r.Flags.Has(engine.Started) && r.Flags.Has(engine.HasStatic) && r.Size > 0 && r.Completed >= r.Size {
+			seeding++
+		}
+	}
+	if seeding == 0 || len(preview.Actions) < seeding-1 || !strings.Contains(preview.Actions[0].Reason, "(global); stopped.") {
+		t.Fatalf("preview of %d seeding: %d actions (saved settings: %d) %+v", seeding, len(preview.Actions), saved, preview.Actions[:min(2, len(preview.Actions))])
+	}
+	if r := h.post("/api/v1/share-limits/preview", `{"global":{"seedingMinutes":0},"labels":{},"minimumSeedingMinutes":0}`); r.status != 400 {
+		t.Fatalf("bad preview = %d", r.status)
+	}
+	// Nothing was saved or run.
+	var settings protocol.ShareLimitSettings
+	h.get("/api/v1/share-limits").decode(t, &settings)
+	if *settings.Global.SeedingMinutes != 600 {
+		t.Fatalf("settings changed: %+v", settings.Global)
+	}
+}

@@ -2479,6 +2479,9 @@
         },
         "private": {
           "type": "boolean"
+        },
+        "shareLimits": {
+          "$ref": "#/definitions/EffectiveShareLimits"
         }
       },
       "required": [
@@ -2575,39 +2578,21 @@
       "properties": {
         "ratio": {
           "type": "number",
-          "oneOf": [
-            {
-              "const": -1
-            },
-            {
-              "minimum": 0.01,
-              "maximum": 1000
-            }
-          ]
+          "minimum": -1,
+          "maximum": 1000,
+          "description": "0.01 to 1000, or -1 for no limit"
         },
         "seedingMinutes": {
           "type": "integer",
-          "oneOf": [
-            {
-              "const": -1
-            },
-            {
-              "minimum": 1,
-              "maximum": 5256000
-            }
-          ]
+          "minimum": -1,
+          "maximum": 5256000,
+          "description": "1 to 5256000, or -1 for no limit"
         },
         "inactiveMinutes": {
           "type": "integer",
-          "oneOf": [
-            {
-              "const": -1
-            },
-            {
-              "minimum": 1,
-              "maximum": 5256000
-            }
-          ]
+          "minimum": -1,
+          "maximum": 5256000,
+          "description": "1 to 5256000, or -1 for no limit"
         },
         "action": {
           "enum": [
@@ -2641,6 +2626,116 @@
         "global",
         "labels",
         "minimumSeedingMinutes"
+      ]
+    },
+    "EffectiveLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "from": {
+          "enum": [
+            "torrent",
+            "label",
+            "global",
+            "rtorrent"
+          ]
+        }
+      },
+      "required": [
+        "value",
+        "from"
+      ]
+    },
+    "EffectiveAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "enum": [
+            "stop",
+            "remove",
+            "remove_data"
+          ]
+        },
+        "from": {
+          "enum": [
+            "torrent",
+            "label",
+            "global"
+          ]
+        }
+      },
+      "required": [
+        "value",
+        "from"
+      ]
+    },
+    "EffectiveShareLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A torrent's limits in force and where each comes from; a missing limit is set at no level. -1 means a level said no limit.",
+      "properties": {
+        "ratio": {
+          "$ref": "#/definitions/EffectiveLimit"
+        },
+        "seedingMinutes": {
+          "$ref": "#/definitions/EffectiveLimit"
+        },
+        "inactiveMinutes": {
+          "$ref": "#/definitions/EffectiveLimit"
+        },
+        "action": {
+          "$ref": "#/definitions/EffectiveAction"
+        },
+        "minimumSeedingMinutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "minimumSeedingMinutes"
+      ]
+    },
+    "TorrentShareLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hash": {
+          "$ref": "#/definitions/Hash"
+        },
+        "own": {
+          "$ref": "#/definitions/ShareLimits"
+        },
+        "effective": {
+          "$ref": "#/definitions/EffectiveShareLimits"
+        }
+      },
+      "required": [
+        "hash",
+        "own",
+        "effective"
+      ]
+    },
+    "TorrentLimitList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "torrents": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/ShareLimits"
+          }
+        }
+      },
+      "required": [
+        "torrents"
       ]
     }
   }

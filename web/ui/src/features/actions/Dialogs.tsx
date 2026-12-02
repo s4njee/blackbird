@@ -12,6 +12,7 @@ import { parentOf, summary } from "../../lib/selected";
 import { bytes, count } from "../../lib/table/format";
 import { AddModal } from "../add/AddModal";
 import { ShortcutHelp } from "../layout/ShortcutHelp";
+import { LimitsDialog } from "../limits/LimitsDialog";
 import { knownTags, tagProblem } from "../../lib/tags";
 import { knownLabels } from "../torrents/ContextMenu";
 import { PathField, pathProblem } from "./PathField";
@@ -31,6 +32,9 @@ export function Dialogs() {
       </Match>
       <Match when={dialog()?.kind === "shortcuts"}>
         <ShortcutHelp onClose={closeDialog} />
+      </Match>
+      <Match when={dialog()?.kind === "limits"}>
+        <LimitsDialog />
       </Match>
       <Match when={dialog()?.kind === "tag"}>
         <TagDialog />

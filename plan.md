@@ -1417,12 +1417,26 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Limits are one object at every level (`ratio`, `seedingMinutes`, `inactiveMinutes`, `action`); a missing field inherits and -1 means "no limit here". `d.custom=rstorrent.limits` joins the shared field catalogue (Rust, Go, docs, re-recorded fixtures) and the static poll; real rtorrent 0.15.7 round-trips the JSON through `d.custom.set` and `d.multicall2`. Label limits, global time limits, the global action and the minimum seeding time live in the state file behind `GET`/`PUT /api/v1/share-limits`; `set_limits` writes a torrent's own. rtorrent's ratio group enforces the global ratio by itself. When a torrent needs more (a torrent or label ratio, a remove action, or the minimum-time guard), the server sets `d.ignore_commands` on it (checked on 0.15.7), remembers it, and enforces its ratio, including the group's rule. Time limits are always the server's. Inactivity is tracked in memory and counts from a server restart, as W-S6 set; persisting it would have rewritten 3 MB of state every 10 s at 50k torrents. Remove + data reuses the console's checks. Each action is keyed by torrent, limit, value and finish time, so it never repeats after a restart, while raising the limit or finishing again arms it again. Each one writes an event-log entry such as "Share limit reached: ratio 2.00 ≥ 2.00 (label "tv"); stopped." and an audit line as `automation`. Fake-clock tests cover each level, -1 overrides, the global group with and without takeover, an unreadable group, seeding and inactive time, each action, the minimum-time guard, restarts and the dry run. API tests against the mock cover the endpoints, `set_limits` round trips and a real stop. One rule pass over 10k seeding torrents takes 2.8 ms and over 50k takes 17 ms, every 10 s, with no state writes in steady state (`BenchmarkShareLimits*`). Full e2e: 54 passed. Not yet: the Why? tab's `share_limit` answer and any console UI (E31.2); the desktop doesn't read the field yet.*
 
-**E31.2 — Share limits in the console** (backlog B3.1) — in progress (story/E31.2-share-limits-console)
+**E31.2 — Share limits in the console** (backlog B3.1)
 `Depends:` E31.1 · `Area:` `web/ui/src/features/settings/`, `features/actions/`, `features/detail/`
-- [ ] Settings gains a Seeding section for the global defaults and the minimum seeding time; Settings › Labels gains per-label limits
-- [ ] "Share limits…" in the row menu for the selection, showing inherited values and where they come from
-- [ ] Optional columns for seeding time and limit progress; the General tab shows the effective limits
+- [x] Settings gains a Seeding section for the global defaults and the minimum seeding time; Settings › Labels gains per-label limits
+- [x] "Share limits…" in the row menu for the selection, showing inherited values and where they come from
+- [x] Optional columns for seeding time and limit progress; the General tab shows the effective limits
 - Verify: Playwright `share-limits.spec.ts` using the dry-run to show what would stop
+
+*New server endpoints:*
+- *`GET /torrents/{hash}/share-limits`: the torrent's own limits and those in force, each with its level. The General payload's `shareLimits` carries the same, using the ratio group cached by the rule, so the live hub never waits on rtorrent.*
+- *`GET /share-limits/torrents`: the sparse list of torrents with limits of their own. The console keeps it, with the levels, in `lib/limits.ts`, refreshed after changes and every minute while the Share limit column shows. This avoided another live column for data most torrents don't have.*
+- *`POST /share-limits/preview`: runs the rule on unsaved settings through a new `Runner.Preview`. The preview shares the real rule's activity record, so inactivity counts match.*
+
+*Settings › Seeding shows the global ratio read-only (rtorrent's group, with a link to Queue), edits the global seeding and inactive limits, the action and the minimum seeding time, and previews what saving would do as you type. Settings › Labels edits limits with each label; they move with a rename and go with Clear. The row menu's Share limits… shows the torrent's name and label, the limits in force, and fields whose placeholders say what they would inherit and from where. For several torrents it notes differing labels or own limits. Times parse as `90m`, `36h`, `3d` or `none`. The General tab gains a Share limits group. The optional Seeding time and Share limit columns: the second shows the nearest ratio or seeding-time limit as a percentage, with the limit and its level in the tooltip, and turns warning-coloured once reached. Sorting by it takes 25 ms at 10k and 91 ms at 50k, within WNFR-4 (`limits.perf.test.ts`). `share-limits.spec.ts` covers:*
+- *the preview of a one-minute limit before saving, and the field validation;*
+- *saving and reading back harmless global limits;*
+- *a label limit;*
+- *a torrent's own limits through the dialog, the General tab and both columns;*
+- *clearing them.*
+
+*It restores what it changed, since the e2e server runs the real automation. Go tests cover the new endpoints and the preview against the mock. Full e2e: 56 passed. Not yet: the Why? tab's `share_limit` answer, and the desktop.*
 
 **E31.3 — Incomplete folder** (backlog B3.2)
 `Depends:` E26.1, E28.1 · `Area:` `web/internal/automation/`, `web/internal/api/add.go`, `features/settings/`

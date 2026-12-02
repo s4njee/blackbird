@@ -287,6 +287,31 @@ func (r *Runner) DryRun(ctx context.Context) ([]Planned, error) {
 	return planned, nil
 }
 
+// Preview reports what rule would do now if it replaced the rule of the
+// same name, for settings that aren't saved yet. Like DryRun it runs
+// nothing and leaves the saved memory alone.
+func (r *Runner) Preview(ctx context.Context, rule Rule) ([]Planned, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	snapshot := r.source.Snapshot()
+	if snapshot.Connection.Phase != engine.Connected {
+		return nil, engine.ErrDisconnected
+	}
+	now := r.cfg.Now()
+	memory := r.memoryLocked(rule.Name()).clone()
+	actions, err := rule.Evaluate(ctx, Input{Now: now, Snapshot: snapshot, Memory: memory})
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", rule.Name(), err)
+	}
+	planned := []Planned{}
+	for _, action := range actions {
+		if p, skip := r.planLocked(rule.Name(), action, snapshot.Queue, now); !skip {
+			planned = append(planned, p)
+		}
+	}
+	return planned, nil
+}
+
 func (r *Runner) memoryLocked(rule string) *Memory {
 	state := r.state[rule]
 	if state == nil {

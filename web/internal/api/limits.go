@@ -209,3 +209,91 @@ func (s *Server) removeDataFor(ctx context.Context, hash string) error {
 	s.log.Info("removed torrent data", "user", automation.User, "hash", hash, "path", paths[0], "trash", s.cfg.TrashDir != "")
 	return nil
 }
+
+// cachedRatioGroup returns the last ratio group read, without asking
+// rtorrent; false when it was never read.
+func (s *Server) cachedRatioGroup() (automation.RatioGroup, bool) {
+	s.ratioCache.mu.Lock()
+	defer s.ratioCache.mu.Unlock()
+	return s.ratioCache.group, !s.ratioCache.at.IsZero()
+}
+
+// effectiveLimits resolves a torrent's levels for the console. It never
+// waits on rtorrent: the ratio group comes from the cache the rule keeps warm.
+func (s *Server) effectiveLimits(t engine.Torrent) *protocol.EffectiveShareLimits {
+	settings := s.state.shareLimits()
+	e := automation.Resolve(t, settings)
+	out := &protocol.EffectiveShareLimits{
+		Action:                protocol.EffectiveAction{Value: e.Action.Value, From: e.Action.From},
+		MinimumSeedingMinutes: settings.MinimumSeedingMinutes,
+		Label:                 t.Label,
+	}
+	if e.Ratio.From != "" {
+		out.Ratio = &protocol.EffectiveLimit{Value: e.Ratio.Value, From: e.Ratio.From}
+	} else if group, ok := s.cachedRatioGroup(); ok && group.Enabled {
+		out.Ratio = &protocol.EffectiveLimit{Value: float64(group.MinPercent) / 100, From: "rtorrent"}
+	}
+	if e.SeedingMinutes.From != "" {
+		out.SeedingMinutes = &protocol.EffectiveLimit{Value: float64(e.SeedingMinutes.Value), From: e.SeedingMinutes.From}
+	}
+	if e.InactiveMinutes.From != "" {
+		out.InactiveMinutes = &protocol.EffectiveLimit{Value: float64(e.InactiveMinutes.Value), From: e.InactiveMinutes.From}
+	}
+	return out
+}
+
+func (s *Server) torrentShareLimits(w http.ResponseWriter, r *http.Request) {
+	torrent, ok := s.detailTorrent(w, r)
+	if !ok {
+		return
+	}
+	if s.daemon != nil {
+		s.ratioGroup(r.Context()) // warm the cache; errors leave the ratio unknown
+	}
+	httpx.WriteJSON(w, http.StatusOK, protocol.TorrentShareLimits{
+		Hash: torrent.Hash, Own: automation.ParseLimits(torrent.Limits), Effective: *s.effectiveLimits(torrent),
+	})
+}
+
+// torrentLimitList lists the torrents that have limits of their own.
+func (s *Server) torrentLimitList(w http.ResponseWriter, _ *http.Request) {
+	out := protocol.TorrentLimitList{Torrents: map[string]protocol.ShareLimits{}}
+	for _, row := range s.source.Snapshot().Rows {
+		if row.Limits == "" {
+			continue
+		}
+		if own := automation.ParseLimits(row.Limits); own != (protocol.ShareLimits{}) {
+			out.Torrents[row.Hash] = own
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// previewShareLimits reports what the limits would do now with settings
+// that aren't saved yet (the settings pages show it before saving).
+func (s *Server) previewShareLimits(w http.ResponseWriter, r *http.Request) {
+	var request protocol.ShareLimitSettings
+	if !httpx.DecodeJSON(w, r, &request) {
+		return
+	}
+	request.Global.Ratio = nil // rtorrent's group, not part of the settings
+	if err := validShareLimitSettings(request); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "%v", err)
+		return
+	}
+	if s.automation == nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "%v", errNoDaemon)
+		return
+	}
+	proposed := automation.LimitSettings{Global: request.Global, Labels: request.Labels, MinimumSeedingMinutes: request.MinimumSeedingMinutes}
+	planned, err := s.automation.Preview(r.Context(), s.limitsRule.WithSettings(proposed))
+	if errors.Is(err, engine.ErrDisconnected) {
+		httpx.Error(w, http.StatusServiceUnavailable, "%v", err)
+		return
+	}
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, "%v", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, previewOf(planned))
+}

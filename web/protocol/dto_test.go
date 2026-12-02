@@ -43,6 +43,10 @@ func TestDTOsMatchSchema(t *testing.T) {
 	ratio, none, sixty, removeData := 2.5, int64(-1), int64(60), "remove_data"
 	general := General{Hash: hash, Name: "debian.iso", Tags: []string{"iso", "linux"}, Size: 4096, Completed: 512, PieceSize: 16384, Pieces: 1,
 		SwarmSeeds: &seven, Added: 1795000000, Metadata: true, CreatedBy: "mktorrent", Comment: "Official image"}
+	effective := EffectiveShareLimits{Ratio: &EffectiveLimit{Value: 2, From: "rtorrent"}, SeedingMinutes: &EffectiveLimit{Value: -1, From: "label"},
+		Action: EffectiveAction{Value: "stop", From: "global"}, MinimumSeedingMinutes: 60, Label: "tv"}
+	withLimits := general
+	withLimits.ShareLimits = &effective
 	transfer := Transfer{Size: 4096, Done: 512, ETA: &zero, PieceSize: 16384, Pieces: 1, History: []HistoryPoint{{TS: 1, Down: 2, Up: 3}}}
 	pieces := Pieces{Count: 2, Size: 16384, Have: "80", Availability: "0100"}
 	cases := []struct {
@@ -64,6 +68,9 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"Detail", Detail[Transfer]{T: "detail", Hash: hash, Tab: "transfer", Data: transfer}},
 		{"Detail", Detail[General]{T: "detail", Hash: hash, Tab: "general", Data: general}},
 		{"General", general},
+		{"General", withLimits},
+		{"TorrentShareLimits", TorrentShareLimits{Hash: hash, Own: ShareLimits{Ratio: &ratio}, Effective: effective}},
+		{"TorrentLimitList", TorrentLimitList{Torrents: map[string]ShareLimits{hash: {SeedingMinutes: &sixty}}}},
 		{"Detail", Detail[Pieces]{T: "detail", Hash: hash, Tab: "pieces", Data: pieces}},
 		{"Sub", Sub{T: "sub", Torrents: true, Global: true, History: true}},
 		{"Focus", Focus{T: "focus", Hash: &hash, Tab: "peers"}},

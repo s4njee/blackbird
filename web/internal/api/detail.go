@@ -67,7 +67,9 @@ func (s *Server) detailHandler(tab detail.Tab) http.HandlerFunc {
 		case detail.GeneralTab:
 			var fields []rpc.Result
 			if fields, err = s.general(r.Context(), torrent.Hash); err == nil {
-				payload = detail.General(torrent, fields, s.nextAnnounce(r.Context(), torrent.Hash), metadataOf(s.meta.Load(r.Context(), torrent.Hash)))
+				general := detail.General(torrent, fields, s.nextAnnounce(r.Context(), torrent.Hash), metadataOf(s.meta.Load(r.Context(), torrent.Hash)))
+				general.ShareLimits = s.effectiveLimits(torrent)
+				payload = general
 			}
 		case detail.TransferTab:
 			var fields []rpc.Result

@@ -3,6 +3,7 @@ import { Icon } from "../../../components/Icon";
 import type { General } from "../../../lib/live/protocol";
 import * as format from "../../../lib/table/format";
 import { copyText, untilText } from "../common";
+import { actionLabels, limitText, sourceText } from "../../../lib/limits";
 
 interface Row {
   key: string;
@@ -57,6 +58,18 @@ export function GeneralTab(props: { general: General }) {
     { key: "Hash", value: () => g().hash.toLowerCase(), copy: "Info hash" },
     { key: "Comment", value: () => (g().metadata ? g().comment || "—" : "Unknown"), copy: "Comment", wrap: true },
   ];
+  // Share limits in force, each with its level (E31.2).
+  const limits = () => g().shareLimits;
+  const share: Row[] = [
+    { key: "Ratio limit", value: () => (limits() ? limitText("ratio", limits()!.ratio, limits()!.label) : "—") },
+    { key: "Seeding limit", value: () => (limits() ? limitText("seeding", limits()!.seedingMinutes, limits()!.label) : "—") },
+    { key: "Inactive limit", value: () => (limits() ? limitText("inactive", limits()!.inactiveMinutes, limits()!.label) : "—") },
+    {
+      key: "At the limit",
+      value: () => (limits() ? `${actionLabels[limits()!.action.value]} (${sourceText(limits()!.action.from, limits()!.label)})` : "—"),
+    },
+    { key: "Minimum seeding", value: () => (limits()?.minimumSeedingMinutes ? span(limits()!.minimumSeedingMinutes * 60) : "None") },
+  ];
   const column = (title: string, rows: Row[]) => (
     <section class="general-group" aria-label={title}>
       <h3 class="general-title">{title}</h3>
@@ -83,6 +96,7 @@ export function GeneralTab(props: { general: General }) {
     <div class="general">
       {column("Transfer", transfer)}
       {column("Information", information)}
+      {column("Share limits", share)}
     </div>
   );
 }
