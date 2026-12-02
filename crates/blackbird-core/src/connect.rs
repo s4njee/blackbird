@@ -175,7 +175,8 @@ pub async fn test_connection(
 /// `network.scgi.open_local` lines in the user's rtorrent.rc are checked too.
 pub fn detect_sockets() -> Vec<PathBuf> {
     let home = dirs::home_dir();
-    let mut candidates: Vec<PathBuf> = Vec::new();
+    // Blackbird's own rtorrent first (ADR-0014).
+    let mut candidates: Vec<PathBuf> = crate::managed::socket().into_iter().collect();
     for rc in [
         home.as_ref().map(|h| h.join(".rtorrent.rc")),
         dirs::config_dir().map(|c| c.join("rtorrent/rtorrent.rc")),

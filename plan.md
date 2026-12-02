@@ -1666,6 +1666,8 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 #### Epic E35: Blackbird runs rtorrent
 
+**Status: done (2026-12-02).** `blackbird init` and `blackbird serve` give a working client with nothing else installed; `blackbird service install` starts it at login, and the desktop app finds or starts the same rtorrent. Left open: the launchd agent and a started systemd unit are checked in E36.3's smoke test.
+
 **E35.1 — Managed rtorrent → ADR-0014**
 `Depends:` E34.1 · `Area:` `web/internal/daemon/`
 - [x] Without `[daemon] url`, `blackbird serve` writes an rtorrent config (RPC socket private to the user, session and download folders, port, DHT and PeX), starts the bundled rtorrent, restarts it with backoff and stops it cleanly; an existing rtorrent still works with `url`
@@ -1687,10 +1689,12 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 *Done 2026-12-02. `blackbird service install` checks the config loads (else it says to run `init`), writes `~/.config/systemd/user/blackbird.service` (`Restart=on-failure`, `TimeoutStopSec=45` so the managed rtorrent stops cleanly) or `~/Library/LaunchAgents/local.blackbird.plist` (`RunAtLoad`, `KeepAlive` on failure, log in `~/Library/Logs/blackbird.log`), runs `ExecStart`/`ProgramArguments` from the resolved binary and absolute config path, then enables and starts it (`systemctl --user enable --now`, `launchctl bootstrap`) and mentions `loginctl enable-linger` for headless machines. `--no-start` only writes, `--print` prints, `uninstall` stops and removes it. Verified here with tests: the unit passes `systemd-analyze verify --user`, the plist is well-formed XML with quoting checked, and install/uninstall round-trip with `--no-start`. Not verified: actually starting the units (that changes this machine's services, and GitHub's Linux runners have no user systemd); the launchd agent hasn't run on a Mac. Both are left to the release smoke test (E36.3).*
 
-**E35.4 — The desktop app and the managed rtorrent** — in progress (story/E35.4-desktop-managed)
+**E35.4 — The desktop app and the managed rtorrent**
 `Depends:` E35.1, E33.1 · `Area:` `crates/blackbird-app`
-- [ ] The desktop app finds and connects to the managed rtorrent, and offers to start one when no server is installed
+- [x] The desktop app finds and connects to the managed rtorrent, and offers to start one when no server is installed
 - Verify: a desktop engine test against a managed rtorrent
+
+*Done 2026-12-02. `blackbird_core::managed` knows where the managed rtorrent lives (`$XDG_STATE_HOME/blackbird/rtorrent`, defaulting to `~/.local/state` on every platform as the server does), finds the bundled binary the same way, and writes the same `rtorrent.rc`: the Rust and Go generators are both checked against `docs/spec/managed-rtorrent.rc`. Socket detection lists the managed socket first. When the connect dialog finds no rtorrent and the bundled one is installed, it explains what will happen (downloads folder, port, that it keeps running after quitting and `blackbird serve` takes it over) and offers "Start Blackbird's rtorrent" (Enter works on the focused button); the app starts it detached in its own process group, waits for the socket, fills in the address and tests the connection, or shows rtorrent's last log line if it exits. `tests/managed.rs` starts the real rtorrent 0.15.7 this way, checks the folder is private and a second start is refused, and connects with the desktop's `test_connection`. The dialog itself was checked by building and by clippy, not by a UI test: driving it would mean starting a real rtorrent inside GPUI's test executor.*
 
 #### Epic E36: Releases
 

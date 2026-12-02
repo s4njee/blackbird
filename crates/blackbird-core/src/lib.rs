@@ -9,6 +9,7 @@
 //! - [`history`]: 5-minute speed history (E2.5). [`log`]: the client event log (E2.6).
 //! - [`engine`]: the polling engine that ties it together (E2.2, E2.4, E2.7).
 //! - [`legacy`]: reading settings made under the old name, rstorrent (E33.1).
+//! - [`managed`]: the rtorrent Blackbird runs, found or started by the desktop app (E35.4).
 
 pub mod bencode;
 pub mod connect;
@@ -19,6 +20,7 @@ pub mod history;
 mod info_hash;
 pub mod legacy;
 pub mod log;
+pub mod managed;
 pub mod paths;
 pub mod profile;
 pub mod queue;

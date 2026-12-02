@@ -1,9 +1,11 @@
 //! The connection dialog (plan E1.6, moved to E3.1): shown on first run and from the status
 //! bar. Detects local sockets, tests the connection, offers to trust a self-signed HTTPS
-//! certificate, and saves the profile (password in the OS keyring).
+//! certificate, and saves the profile (password in the OS keyring). With no rtorrent running
+//! and Blackbird's bundled one installed, it offers to start that one (E35.4, ADR-0014).
 
 use std::path::PathBuf;
 
+use blackbird_core::managed::{self, Managed};
 use blackbird_core::profile::KeyringStore;
 use blackbird_core::{
     Config, ConnectError, ConnectionReport, Profile, SecretStore, detect_sockets, test_connection,
@@ -28,6 +30,8 @@ pub enum DialogEvent {
 enum TestState {
     Idle,
     Running,
+    /// Starting Blackbird's own rtorrent.
+    Starting,
     Ok(ConnectionReport),
     Failed(String),
     /// HTTPS with an untrusted certificate: offer to pin this fingerprint.
@@ -39,6 +43,8 @@ pub struct ConnectDialog {
     user: Entity<TextField>,
     password: Entity<TextField>,
     sockets: Vec<PathBuf>,
+    /// Blackbird's bundled rtorrent, offered when no rtorrent answers on this machine.
+    managed: Option<Managed>,
     fingerprint: Option<String>,
     test: TestState,
     config_path: PathBuf,
@@ -63,6 +69,11 @@ impl ConnectDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let sockets = detect_sockets();
+        let managed = sockets
+            .is_empty()
+            .then(managed::find_binary)
+            .flatten()
+            .and_then(Managed::default_with);
         let default_url = existing
             .as_ref()
             .map(|p| p.url.clone())
@@ -92,6 +103,7 @@ impl ConnectDialog {
             user,
             password,
             sockets,
+            managed,
             fingerprint: existing.as_ref().and_then(|p| p.tls_fingerprint.clone()),
             test: TestState::Idle,
             config_path,
@@ -120,6 +132,38 @@ impl ConnectDialog {
             tls_fingerprint: self.fingerprint.clone(),
             ..Profile::new(name, url)
         }
+    }
+
+    /// Starts the bundled rtorrent, then tests the connection to it.
+    fn start_managed(&mut self, cx: &mut Context<Self>) {
+        let Some(m) = self.managed.clone() else {
+            return;
+        };
+        self.test = TestState::Starting;
+        cx.notify();
+        let task = cx.background_spawn(async move {
+            m.start(std::time::Duration::from_secs(15))
+                .map(|_| m.socket())
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                match result {
+                    Ok(socket) => {
+                        this.managed = None;
+                        this.sockets = detect_sockets();
+                        let url = format!("unix://{}", socket.display());
+                        this.url.update(cx, |f, cx| f.set_value(url, cx));
+                        this.run_test(cx);
+                    }
+                    Err(e) => {
+                        this.test = TestState::Failed(format!("Couldn't start rtorrent: {e}"))
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn password(&self, cx: &App) -> Option<String> {
@@ -190,6 +234,10 @@ impl Render for ConnectDialog {
         let socket_h: Vec<FocusHandle> = (0..self.sockets.len())
             .map(|i| self.keys.handle(format!("socket-{i}"), cx))
             .collect();
+        let start_h = self
+            .managed
+            .is_some()
+            .then(|| self.keys.handle("start-managed", cx));
         self.keys.push(self.url.focus_handle(cx));
         self.keys.push(self.user.focus_handle(cx));
         self.keys.push(self.password.focus_handle(cx));
@@ -223,6 +271,12 @@ impl Render for ConnectDialog {
                 div()
                     .text_color(p.text_muted)
                     .child("Testing…")
+                    .into_any_element(),
+            ),
+            TestState::Starting => Some(
+                div()
+                    .text_color(p.text_muted)
+                    .child("Starting rtorrent…")
                     .into_any_element(),
             ),
             TestState::Ok(r) => Some(
@@ -292,6 +346,30 @@ impl Render for ConnectDialog {
                 );
             }
         }
+        if let Some(m) = &self.managed {
+            let starting = matches!(self.test, TestState::Starting);
+            sockets = sockets.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(10.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(p.border)
+                    .child(div().text_color(p.text_muted).child(format!(
+                        "No rtorrent is running on this machine. Blackbird can start its own, downloading to {} (port {}). It keeps running after you quit; `blackbird serve` takes it over if you install the web console.",
+                        m.downloads.display(),
+                        m.port
+                    )))
+                    .child(
+                        div().flex().child(
+                            tab_stop(button("start-managed", "Start Blackbird's rtorrent", !starting), start_h.as_ref(), &p)
+                                .on_click(cx.listener(|this, _, _, cx| this.start_managed(cx))),
+                        ),
+                    ),
+            );
+        }
         let field = |name: &'static str, hint: &'static str, input: gpui::AnyElement| {
             div()
                 .flex()
@@ -323,6 +401,8 @@ impl Render for ConnectDialog {
             .on_action(cx.listener(|this, _: &Submit, window, cx| {
                 if this.keys.is_focused("cancel", window) {
                     cx.emit(DialogEvent::Cancel)
+                } else if this.keys.is_focused("start-managed", window) {
+                    this.start_managed(cx)
                 } else if this.keys.is_focused("test", window) {
                     this.run_test(cx)
                 } else {
