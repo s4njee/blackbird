@@ -2,10 +2,11 @@ import { Match, Switch } from "solid-js";
 import { Icon } from "../../components/Icon";
 import { Tabs } from "../../components/Tabs";
 import { detailTab, live, selection, showDetailTab } from "../../lib/app";
-import type { DetailTab, File, Peer, Pieces, Tracker, Transfer } from "../../lib/live/protocol";
+import type { DetailTab, File, General, Peer, Pieces, Tracker, Transfer } from "../../lib/live/protocol";
 import { savePrefs } from "../../lib/prefs";
 import { Facts } from "./Facts";
 import { FilesTab } from "./files/Files";
+import { GeneralTab } from "./general/General";
 import { PeersTab } from "./peers/Peers";
 import { PiecesTab } from "./pieces/Pieces";
 import { TrackersTab } from "./trackers/Trackers";
@@ -13,6 +14,7 @@ import { TransferTab } from "./transfer/Transfer";
 import "./detail.css";
 
 const tabs: { id: DetailTab; label: string }[] = [
+  { id: "general", label: "General" },
   { id: "files", label: "Files" },
   { id: "peers", label: "Peers" },
   { id: "trackers", label: "Trackers" },
@@ -65,6 +67,7 @@ export function DetailPanel(props: { onHide?: () => void }) {
               <>
                 <div class="detail-content" id="detail-panel" role="tabpanel" aria-labelledby={`detail-tab-${detailTab()}`}>
                   <Switch fallback={<p class="detail-empty detail-overlay">Loading…</p>}>
+                    <Match when={detailTab() === "general" && data<General>("general")}>{(general) => <GeneralTab general={general()} />}</Match>
                     <Match when={detailTab() === "files" && data<File[]>("files")}>{(files) => <FilesTab hash={h()} files={files()} />}</Match>
                     <Match when={detailTab() === "peers" && data<Peer[]>("peers")}>{(peers) => <PeersTab hash={h()} peers={peers()} />}</Match>
                     <Match when={detailTab() === "trackers" && data<Tracker[]>("trackers")}>{(trackers) => <TrackersTab hash={h()} trackers={trackers()} />}</Match>

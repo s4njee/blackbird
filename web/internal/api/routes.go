@@ -13,7 +13,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/torrents/remove", s.mutation(s.remove))
 	mux.Handle("POST /api/v1/torrents/move", s.mutation(s.move))
 	mux.Handle("GET /api/v1/fs/complete", s.read(s.complete))
-	for _, tab := range []detail.Tab{detail.FilesTab, detail.PeersTab, detail.TrackersTab, detail.TransferTab, detail.PiecesTab} {
+	for _, tab := range []detail.Tab{detail.GeneralTab, detail.FilesTab, detail.PeersTab, detail.TrackersTab, detail.TransferTab, detail.PiecesTab} {
 		mux.Handle("GET /api/v1/torrents/{hash}/"+string(tab), s.read(s.detailHandler(tab)))
 	}
 	mux.Handle("GET /api/v1/torrents/{hash}/magnet", s.read(s.magnet))

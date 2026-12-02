@@ -28,7 +28,12 @@ type Torrent struct {
 	MultiFile   bool
 	Private     bool
 	Trackers    []string // announce, then announce-list, without duplicates
-	doc         Dict
+	// Comment, CreatedBy and CreationDate are informational and optional;
+	// text is valid UTF-8 and capped so a hostile file can't bloat the UI.
+	Comment      string
+	CreatedBy    string
+	CreationDate int64 // Unix seconds, 0 when absent
+	doc          Dict
 }
 
 // Parse validates a .torrent file and computes its info hash.
@@ -54,6 +59,11 @@ func Parse(data []byte) (Torrent, error) {
 		return Torrent{}, errors.New("the torrent's name is missing or unsafe")
 	}
 	t.Name = name
+	t.Comment = info0(doc, "comment", 4096)
+	t.CreatedBy = info0(doc, "created by", 256)
+	if created, ok := integer(doc, "creation date"); ok && created > 0 {
+		t.CreationDate = created
+	}
 	t.PieceLength, _ = integer(info, "piece length")
 	pieces, _ := text(info, "pieces")
 	if t.PieceLength <= 0 || len(pieces) == 0 || len(pieces)%20 != 0 {
@@ -123,6 +133,16 @@ func Parse(data []byte) (Torrent, error) {
 		}
 	}
 	return t, nil
+}
+
+// info0 reads an optional top-level text field as valid UTF-8, at most max bytes.
+func info0(doc Dict, key string, max int) string {
+	s, _ := text(doc, key)
+	s = strings.ToValidUTF8(strings.TrimSpace(s), "\uFFFD")
+	if len(s) > max {
+		s = strings.ToValidUTF8(s[:max], "")
+	}
+	return s
 }
 
 func asList(v Value) []Value {

@@ -327,6 +327,41 @@ type Transfer struct {
 	History []HistoryPoint `json:"history"`
 }
 
+// General is the General tab (E30.1): everything about one torrent that
+// fits on one screen. Times are Unix seconds, 0 when unknown or never.
+type General struct {
+	Hash              string   `json:"hash"`
+	Name              string   `json:"name"`
+	Label             string   `json:"label"`
+	Tags              []string `json:"tags"`
+	Size              uint64   `json:"size"`
+	Completed         uint64   `json:"completed"`
+	DownloadedSession uint64   `json:"downloadedSession"` // d.down.total
+	Uploaded          uint64   `json:"uploaded"`          // d.up.total
+	Ratio             float64  `json:"ratio"`
+	Wasted            uint64   `json:"wasted"` // d.skip.total
+	PieceSize         uint32   `json:"pieceSize"`
+	Pieces            uint32   `json:"pieces"`
+	PeersConnected    uint32   `json:"peersConnected"`
+	PeersMax          uint32   `json:"peersMax"`
+	Seeds             uint32   `json:"seeds"`
+	Peers             uint32   `json:"peers"`
+	SwarmSeeds        *uint32  `json:"swarmSeeds"`
+	SwarmPeers        *uint32  `json:"swarmPeers"`
+	NextAnnounce      int64    `json:"nextAnnounce"`
+	Directory         string   `json:"directory"`
+	Added             int64    `json:"added"`
+	Started           int64    `json:"started"`
+	Finished          int64    `json:"finished"`
+	Created           int64    `json:"created"`
+	// Metadata says whether the .torrent was readable; without it CreatedBy
+	// and Comment are unknown rather than empty.
+	Metadata  bool   `json:"metadata"`
+	CreatedBy string `json:"createdBy"`
+	Comment   string `json:"comment"`
+	Private   bool   `json:"private"`
+}
+
 type Pieces struct {
 	Count        uint32 `json:"count"`
 	Size         uint32 `json:"size"`

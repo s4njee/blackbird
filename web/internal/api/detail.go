@@ -12,6 +12,7 @@ import (
 	"rstorrent/web/internal/detail"
 	"rstorrent/web/internal/engine"
 	"rstorrent/web/internal/httpx"
+	"rstorrent/web/internal/meta"
 	"rstorrent/web/internal/rpc"
 	"rstorrent/web/protocol"
 )
@@ -63,6 +64,11 @@ func (s *Server) detailHandler(tab detail.Tab) http.HandlerFunc {
 		var payload any
 		var err error
 		switch tab {
+		case detail.GeneralTab:
+			var fields []rpc.Result
+			if fields, err = s.general(r.Context(), torrent.Hash); err == nil {
+				payload = detail.General(torrent, fields, s.nextAnnounce(r.Context(), torrent.Hash), metadataOf(s.meta.Load(r.Context(), torrent.Hash)))
+			}
 		case detail.TransferTab:
 			var fields []rpc.Result
 			if fields, err = s.general(r.Context(), torrent.Hash); err == nil {
@@ -287,4 +293,44 @@ func (s *Server) peerAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, protocol.OK{OK: true})
+}
+
+// nextAnnounce is the earliest positive tracker announce time, or 0.
+func (s *Server) nextAnnounce(ctx context.Context, hash string) int64 {
+	request, err := rpc.TrackerMulticall(hash, rpc.TrackerActivityTimeNext)
+	if err != nil {
+		return 0
+	}
+	rows, err := s.rows(ctx, request)
+	if err != nil {
+		return 0
+	}
+	var next int64
+	for _, row := range rows {
+		if at, _ := row[0].Int(); at > 0 && (next == 0 || at < next) {
+			next = at
+		}
+	}
+	return next
+}
+
+// sessionPath asks rtorrent where it keeps its session files.
+func (s *Server) sessionPath(ctx context.Context) (string, error) {
+	if s.daemon == nil {
+		return "", errNoDaemon
+	}
+	client, err := s.daemon.Client(ctx)
+	if err != nil {
+		return "", s.daemon.check(err)
+	}
+	value, err := client.Call(ctx, "session.path")
+	if err != nil {
+		return "", s.daemon.check(err)
+	}
+	path, _ := value.(string)
+	return path, nil
+}
+
+func metadataOf(info meta.Info) detail.Metadata {
+	return detail.Metadata{Found: info.Found, Comment: info.Comment, CreatedBy: info.CreatedBy, CreationDate: info.CreationDate}
 }

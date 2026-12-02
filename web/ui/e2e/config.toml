@@ -4,6 +4,9 @@ state_file = ".state/state.json"
 # absolute .state path: roots must be absolute, and each run starts empty.
 download_roots = ["@STATE@/downloads"]
 volumes = [{ path = "/", name = "/" }]
+# Where the General tab reads .torrent details (rtorrent's session copies);
+# the mock has none, so specs write them here themselves.
+session_dir = "@STATE@/session"
 
 [daemon]
 url = "scgi://127.0.0.1:15600"

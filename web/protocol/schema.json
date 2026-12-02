@@ -33,6 +33,7 @@
     "DetailTab": {
       "type": "string",
       "enum": [
+        "general",
         "files",
         "peers",
         "trackers",
@@ -1589,6 +1590,30 @@
               "$ref": "#/definitions/Hash"
             },
             "tab": {
+              "const": "general"
+            },
+            "data": {
+              "$ref": "#/definitions/General"
+            }
+          },
+          "required": [
+            "t",
+            "hash",
+            "tab",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "detail"
+            },
+            "hash": {
+              "$ref": "#/definitions/Hash"
+            },
+            "tab": {
               "const": "files"
             },
             "data": {
@@ -2298,6 +2323,170 @@
       },
       "required": [
         "actions"
+      ]
+    },
+    "General": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hash": {
+          "$ref": "#/definitions/Hash"
+        },
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "downloadedSession": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uploaded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ratio": {
+          "type": "number",
+          "minimum": 0
+        },
+        "wasted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pieceSize": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "pieces": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "peersConnected": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "peersMax": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "seeds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "peers": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "swarmSeeds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "swarmPeers": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nextAnnounce": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "directory": {
+          "type": "string"
+        },
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "started": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "finished": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "metadata": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "private": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hash",
+        "name",
+        "label",
+        "tags",
+        "size",
+        "completed",
+        "downloadedSession",
+        "uploaded",
+        "ratio",
+        "wasted",
+        "pieceSize",
+        "pieces",
+        "peersConnected",
+        "peersMax",
+        "seeds",
+        "peers",
+        "swarmSeeds",
+        "swarmPeers",
+        "nextAnnounce",
+        "directory",
+        "added",
+        "started",
+        "finished",
+        "created",
+        "metadata",
+        "createdBy",
+        "comment",
+        "private"
       ]
     }
   }

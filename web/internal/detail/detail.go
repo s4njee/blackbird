@@ -18,6 +18,7 @@ import (
 type Tab string
 
 const (
+	GeneralTab  Tab = "general"
 	FilesTab    Tab = "files"
 	PeersTab    Tab = "peers"
 	TrackersTab Tab = "trackers"
@@ -35,7 +36,7 @@ func EngineTab(tab Tab) (engine.DetailTab, bool) {
 		return engine.PeerDetails, true
 	case TrackersTab:
 		return engine.TrackerDetails, true
-	case TransferTab, PiecesTab:
+	case GeneralTab, TransferTab, PiecesTab:
 		return engine.General, true
 	}
 	return 0, false
@@ -242,6 +243,45 @@ func Transfer(t engine.Torrent, fields []rpc.Result, history []engine.RateSample
 		PeersConnected: connected, PeersMax: clamp32(generalInt(fields, rpc.DownloadPeersMax)),
 		Seeds: t.Seeds, Peers: t.Peers, Added: t.AddedAt, Started: max(0, started),
 		History: points,
+	}
+}
+
+// Metadata is what the session copy of the .torrent adds (internal/meta).
+type Metadata struct {
+	Found        bool
+	Comment      string
+	CreatedBy    string
+	CreationDate int64
+}
+
+func optional(v engine.OptionalUint32) *uint32 {
+	if !v.Valid {
+		return nil
+	}
+	value := v.Value
+	return &value
+}
+
+// General builds the General tab from the row, the General poll's fields
+// (nil when not polled), the earliest tracker announce and the .torrent's
+// metadata.
+func General(t engine.Torrent, fields []rpc.Result, nextAnnounce int64, meta Metadata) protocol.General {
+	transfer := Transfer(t, fields, nil)
+	created := t.CreatedAt
+	if created <= 0 {
+		created = meta.CreationDate
+	}
+	return protocol.General{
+		Hash: t.Hash, Name: t.Name, Label: t.Label, Tags: append([]string{}, engine.ParseTags(t.Tags)...),
+		Size: t.Size, Completed: t.Completed, DownloadedSession: unsigned(generalInt(fields, rpc.DownloadDownTotal)),
+		Uploaded: t.UpTotal, Ratio: transfer.Ratio, Wasted: transfer.Wasted,
+		PieceSize: t.ChunkSize, Pieces: t.SizeChunks,
+		PeersConnected: transfer.PeersConnected, PeersMax: transfer.PeersMax,
+		Seeds: t.Seeds, Peers: t.Peers, SwarmSeeds: optional(t.SwarmSeeds), SwarmPeers: optional(t.SwarmPeers),
+		NextAnnounce: max(0, nextAnnounce), Directory: t.Directory,
+		Added: max(0, t.AddedAt), Started: transfer.Started, Finished: max(0, t.FinishedAt), Created: max(0, created),
+		Metadata: meta.Found, CreatedBy: meta.CreatedBy, Comment: meta.Comment,
+		Private: t.Flags.Has(engine.Private),
 	}
 }
 

@@ -32,6 +32,7 @@ trusted_header = "Remote-User"     # user name from an authenticating proxy; nee
 
 download_roots = ["/mnt/data/downloads"]   # where the server may move or delete torrent data
 trash_dir = "/mnt/data/.trash"     # optional: deleted data goes here instead
+session_dir = "/var/lib/rtorrent/session"  # optional: where this server sees rtorrent's session folder, for .torrent comments in the General tab (default: rtorrent's own session.path)
 state_file = "state.json"          # alt limits, schedule, queue; default ${XDG_STATE_HOME:-~/.local/state}/rstorrent-web/state.json
 
 [[volumes]]                        # filesystems shown on the stats page

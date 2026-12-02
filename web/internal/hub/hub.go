@@ -41,8 +41,11 @@ type Config struct {
 	// Ping is the keep-alive period. Zero means 30 seconds.
 	Ping time.Duration
 	// Roots are the configured download roots, sent in hello.
-	Roots  []string
-	Logger *slog.Logger
+	Roots []string
+	// Metadata returns a torrent's .torrent details for the General tab
+	// without blocking (internal/meta's Peek). Nil means none.
+	Metadata func(hash string) detail.Metadata
+	Logger   *slog.Logger
 }
 
 // Stats are counters for /metrics.
@@ -388,6 +391,12 @@ func (h *Hub) sendDetailLocked(d engine.Detail, only *client) {
 			payload = detail.Peers(d.Rows)
 		case detail.TrackersTab:
 			payload = detail.Trackers(d.Rows, h.global, torrent.Flags.Has(engine.Private))
+		case detail.GeneralTab:
+			var meta detail.Metadata
+			if h.cfg.Metadata != nil {
+				meta = h.cfg.Metadata(torrent.Hash)
+			}
+			payload = detail.General(torrent, d.Fields, d.NextAnnounce, meta)
 		case detail.TransferTab:
 			payload = detail.Transfer(torrent, d.Fields, h.src.RateHistory(torrent.Hash))
 		case detail.PiecesTab:

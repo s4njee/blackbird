@@ -15,7 +15,7 @@ export const live = new Live({ onSignedOut: () => signedOut() });
 export const view = new TorrentView(live.store);
 export const selection = new Selection(view);
 
-const [detailTab, setDetailTab] = createSignal<DetailTab>("files", { ownedWrite: true });
+const [detailTab, setDetailTab] = createSignal<DetailTab>("general", { ownedWrite: true });
 export { detailTab };
 
 export function showDetailTab(tab: DetailTab) {

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
+	"rstorrent/web/internal/config"
 	"strings"
 	"testing"
 	"time"
@@ -70,7 +72,7 @@ func TestDetailEndpoints(t *testing.T) {
 	base := "/api/v1/torrents/" + strings.ToLower(row.Hash)
 	for path, schema := range map[string]string{
 		"/files": "Files", "/peers": "Peers", "/trackers": "Trackers",
-		"/transfer": "Transfer", "/pieces": "Pieces", "/magnet": "Magnet",
+		"/transfer": "Transfer", "/pieces": "Pieces", "/magnet": "Magnet", "/general": "General",
 	} {
 		reply := h.get(base + path)
 		if reply.status != 200 {
@@ -222,5 +224,33 @@ func TestDetailFramesForFocusedTorrent(t *testing.T) {
 			}
 			return
 		}
+	}
+}
+
+func TestGeneralReadsTheSessionCopy(t *testing.T) {
+	sessions := t.TempDir()
+	h := newHarness(t, 2, func(c *config.Config) { c.SessionDir = sessions })
+	row := h.rows()[0]
+	info := "d6:lengthi30e4:name9:probe.bin12:piece lengthi16384e6:pieces20:" + strings.Repeat("\x00", 20) + "e"
+	file := "d8:announce17:http://t.invalid/7:comment14:Official image10:created by9:mktorrent13:creation datei1700000000e4:info" + info + "e"
+	if err := os.WriteFile(filepath.Join(sessions, row.Hash+".torrent"), []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reply := h.get("/api/v1/torrents/" + row.Hash + "/general")
+	if reply.status != 200 {
+		t.Fatalf("general = %d %s", reply.status, reply.body)
+	}
+	conforms(t, "General", reply.body)
+	var general protocol.General
+	reply.decode(t, &general)
+	if !general.Metadata || general.Comment != "Official image" || general.CreatedBy != "mktorrent" || general.Hash != row.Hash ||
+		general.PieceSize == 0 || general.Size != row.Size || general.Directory != row.Directory {
+		t.Fatalf("general %+v", general)
+	}
+	// Without a session copy, the details are unknown, not an error.
+	other := h.rows()[1]
+	h.get("/api/v1/torrents/"+other.Hash+"/general").decode(t, &general)
+	if general.Metadata || general.Comment != "" {
+		t.Fatalf("missing file %+v", general)
 	}
 }

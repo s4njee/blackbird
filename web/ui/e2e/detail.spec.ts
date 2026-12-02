@@ -30,7 +30,7 @@ test("shell: facts, copy, cached tabs, polling and the saved tab (E20.1)", async
   await expect(fact(page, "Private")).toHaveText(/^(Yes|No)$/);
   await expect(fact(page, "Down rate")).toHaveClass(/fact-down/);
   const hash = (await fact(page, "Hash").textContent())!;
-  await detail(page).getByRole("button", { name: "Copy info hash" }).click();
+  await detail(page).locator(".facts").getByRole("button", { name: "Copy info hash" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(hash);
 
   // Only the open tab is polled; a tab seen before shows at once.

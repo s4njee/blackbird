@@ -218,6 +218,12 @@ func (m *model) detail(id int, tab string, seq uint64) any {
 	case "trackers":
 		seeds, peers := uint32(38), uint32(112)
 		return []protocol.Tracker{{URL: "https://tracker.invalid/announce", Enabled: true, Seeds: &seeds, Peers: &peers}}
+	case "general":
+		seeds := uint32(38)
+		return protocol.General{Hash: hash(id), Name: name(id), Label: dictionary.Labels[id%len(dictionary.Labels)], Tags: []string{},
+			Size: size, Completed: done, DownloadedSession: done, Uploaded: done / 2, Ratio: 0.5, PieceSize: 1 << 20, Pieces: 8,
+			PeersConnected: 1, PeersMax: 50, SwarmSeeds: &seeds, Directory: dictionary.Directories[id%len(dictionary.Directories)],
+			Added: m.start.Unix() - int64(id)*600, Started: m.start.Unix(), Metadata: true, CreatedBy: "mktorrent 1.1", Comment: "Synthetic torrent"}
 	case "transfer":
 		return protocol.Transfer{Size: size, Done: done, Downloaded: done, Uploaded: done / 2,
 			Down: down, Up: up, ETA: eta, Ratio: 0.5, Directory: dictionary.Directories[id%len(dictionary.Directories)],

@@ -31,7 +31,7 @@ Each `changed` run is `[id, columnIndex, value, ...]` with one or more column/va
 
 `hello.daemon` is null until the server has talked to rtorrent. `hello.roots` lists the configured download roots; when it is empty the server can't see torrent data, so the console turns off moving data and removing it. A browser that falls behind by more than 8 MiB of queued frames has its pending deltas dropped and gets `resync` and a fresh snapshot once it catches up. The server pings every 30 seconds. It allows 100 connections, 20 per user, by default (`[live]` in the config); more get HTTP 429. Engine events become `event` frames; audit records of commands stay in the server log.
 
-A hidden connection receives nothing. On return the server sends `resync` and a replacement snapshot. The server treats `visible` ids as polling hints and caps their number at 200. `focus` with a null hash clears detail delivery. The `detail` payload maps `files`, `peers`, `trackers`, `transfer`, and `pieces` to the same DTO as the corresponding HTTP GET. Pieces use an MSB-first bitfield and one hex byte per availability entry.
+A hidden connection receives nothing. On return the server sends `resync` and a replacement snapshot. The server treats `visible` ids as polling hints and caps their number at 200. `focus` with a null hash clears detail delivery. The `detail` payload maps `general`, `files`, `peers`, `trackers`, `transfer`, and `pieces` to the same DTO as the corresponding HTTP GET. Pieces use an MSB-first bitfield and one hex byte per availability entry.
 
 ## REST `/api/v1`
 
@@ -49,6 +49,7 @@ Use JSON unless otherwise specified. In production the session cookie identifies
 | POST `/torrents/actions` | `ActionRequest`, e.g. `{"action":"start","selector":{"filter":{"status":"stopped"},"except":[]}}` | `BatchResult` |
 | POST `/torrents/remove` | `RemoveRequest`, e.g. `{"hashes":["0000000000000000000000000000000000000007"],"withData":false}` | `BatchResult` |
 | POST `/torrents/move` | `MoveRequest`, e.g. `{"selector":{"filter":{"label":"iso"},"except":[]},"directory":"/mnt/data/iso"}` | `BatchResult` |
+| GET `/torrents/{hash}/general` | — | `General`: the General tab, e.g. `{"hash":"…","name":"debian.iso","size":100000,"completed":50000,"downloadedSession":50000,"uploaded":25000,"ratio":0.5,"pieceSize":16384,"pieces":7,"swarmSeeds":40,"nextAnnounce":1795000600,"added":1795000000,"metadata":true,"createdBy":"mktorrent 1.1","comment":"Official image",…}`. Times are Unix seconds, 0 when unknown. `metadata` is false when the server couldn't read rtorrent's session copy of the .torrent (`session_dir`), in which case `createdBy` and `comment` are unknown. |
 | GET `/torrents/{hash}/files` | — | `Files`, e.g. `[{"path":"debian.iso","size":100000,"done":50000,"priority":"normal"}]` |
 | GET `/torrents/{hash}/peers` | — | `Peers`, e.g. `[{"id":"a1b2","address":"192.0.2.1","port":51413,"client":"rTorrent","have":0.5,"down":12000,"up":9000,"flags":"E"}]` |
 | GET `/torrents/{hash}/trackers` | — | `Trackers`, e.g. `[{"url":"https://tracker.invalid/announce","enabled":true,"seeds":40,"peers":12,"nextAnnounce":null,"failures":0}]` |

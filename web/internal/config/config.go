@@ -41,11 +41,15 @@ type Config struct {
 	StateFile string `toml:"state_file"`
 	// TrashDir, when set, receives deleted torrent data instead of it being
 	// removed outright.
-	TrashDir string   `toml:"trash_dir"`
-	Volumes  []Volume `toml:"volumes"`
-	Fetch    Fetch    `toml:"fetch"`
-	Polling  Polling  `toml:"polling"`
-	Live     Live     `toml:"live"`
+	TrashDir string `toml:"trash_dir"`
+	// SessionDir is where this server can read rtorrent's session folder
+	// (session.path), for .torrent details such as the comment. Empty means
+	// the path rtorrent reports, which works when both share a filesystem.
+	SessionDir string   `toml:"session_dir"`
+	Volumes    []Volume `toml:"volumes"`
+	Fetch      Fetch    `toml:"fetch"`
+	Polling    Polling  `toml:"polling"`
+	Live       Live     `toml:"live"`
 }
 
 // Live limits WebSocket connections to /api/live. Zero keeps the default.
@@ -154,6 +158,13 @@ func (c *Config) configure(directory string) error {
 			return fmt.Errorf("trash_dir: %q: %w", c.TrashDir, err)
 		}
 		c.TrashDir = dir
+	}
+	if c.SessionDir != "" {
+		dir, err := absoluteDirectory(directory, c.SessionDir, false)
+		if err != nil {
+			return fmt.Errorf("session_dir: %q: %w", c.SessionDir, err)
+		}
+		c.SessionDir = dir
 	}
 	if err := c.configureVolumes(directory); err != nil {
 		return fmt.Errorf("volumes: %w", err)

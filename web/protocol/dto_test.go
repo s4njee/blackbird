@@ -39,6 +39,9 @@ func TestDTOsMatchSchema(t *testing.T) {
 	files := []File{{Path: "file.iso", Size: 4096, Done: 512, Priority: "normal"}}
 	peers := []Peer{{ID: "a1b2", Address: "192.0.2.12", Port: 51413, Have: 0.5, Client: "rTorrent"}}
 	trackers := []Tracker{{URL: "https://tracker.invalid/announce", Enabled: true}}
+	seven := uint32(7)
+	general := General{Hash: hash, Name: "debian.iso", Tags: []string{"iso", "linux"}, Size: 4096, Completed: 512, PieceSize: 16384, Pieces: 1,
+		SwarmSeeds: &seven, Added: 1795000000, Metadata: true, CreatedBy: "mktorrent", Comment: "Official image"}
 	transfer := Transfer{Size: 4096, Done: 512, ETA: &zero, PieceSize: 16384, Pieces: 1, History: []HistoryPoint{{TS: 1, Down: 2, Up: 3}}}
 	pieces := Pieces{Count: 2, Size: 16384, Have: "80", Availability: "0100"}
 	cases := []struct {
@@ -58,6 +61,8 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"Detail", Detail[[]Peer]{T: "detail", Hash: hash, Tab: "peers", Data: peers}},
 		{"Detail", Detail[[]Tracker]{T: "detail", Hash: hash, Tab: "trackers", Data: trackers}},
 		{"Detail", Detail[Transfer]{T: "detail", Hash: hash, Tab: "transfer", Data: transfer}},
+		{"Detail", Detail[General]{T: "detail", Hash: hash, Tab: "general", Data: general}},
+		{"General", general},
 		{"Detail", Detail[Pieces]{T: "detail", Hash: hash, Tab: "pieces", Data: pieces}},
 		{"Sub", Sub{T: "sub", Torrents: true, Global: true, History: true}},
 		{"Focus", Focus{T: "focus", Hash: &hash, Tab: "peers"}},

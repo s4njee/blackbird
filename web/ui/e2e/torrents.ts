@@ -20,11 +20,11 @@ function bencode(value: unknown): Buffer {
 }
 
 /** A single-file .torrent; its info hash is the SHA-1 of the bencoded info. */
-export function torrentFile(name: string, length = 40_000): { data: Buffer; hash: string } {
+export function torrentFile(name: string, length = 40_000, extra: Record<string, unknown> = {}): { data: Buffer; hash: string } {
   const pieceLength = 16_384;
   const pieces = Buffer.alloc(Math.ceil(length / pieceLength) * 20, 7);
   const info = { length, name, "piece length": pieceLength, pieces };
-  const data = bencode({ announce: "https://tracker.e2e.example/announce", info });
+  const data = bencode({ announce: "https://tracker.e2e.example/announce", ...extra, info });
   return { data, hash: createHash("sha1").update(bencode(info)).digest("hex").toUpperCase() };
 }
 

@@ -1376,12 +1376,14 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E30: Detail
 
-**E30.1 — General tab** (backlog B2.1) — in progress (story/E30.1-general-tab)
+**E30.1 — General tab** (backlog B2.1)
 `Depends:` E28.1, E20.1 · `Area:` `web/internal/detail`, `web/protocol`, `web/ui/src/features/detail/general/`
-- [ ] A `general` detail tab (first in the strip) with: time active and seeding time, downloaded and uploaded (session and total), ratio, reannounce in, connections, seeds and peers (connected and in the swarm), wasted, piece size and count, total size, save path, added and completed dates, created by and on, comment, private, hash, and the effective share limits once E31.1 lands
-- [ ] .torrent metadata is read once per torrent from `<session.path><HASH>.torrent` (W-S6) and cached; a `session_dir` setting in `config.toml` maps rtorrent's path when the server sees it elsewhere; an unreadable file leaves comment and creator blank (the creation date still comes from `d.creation_date`) rather than failing the tab
-- [ ] Two columns of labelled values as in qBittorrent, with copy buttons for hash, path and comment
+- [x] A `general` detail tab (first in the strip) with: time active and seeding time, downloaded and uploaded (session and total), ratio, reannounce in, connections, seeds and peers (connected and in the swarm), wasted, piece size and count, total size, save path, added and completed dates, created by and on, comment, private, hash, and the effective share limits once E31.1 lands
+- [x] .torrent metadata is read once per torrent from `<session.path><HASH>.torrent` (W-S6) and cached; a `session_dir` setting in `config.toml` maps rtorrent's path when the server sees it elsewhere; an unreadable file leaves comment and creator blank (the creation date still comes from `d.creation_date`) rather than failing the tab
+- [x] Two columns of labelled values as in qBittorrent, with copy buttons for hash, path and comment
 - Verify: Go tests with recorded fixtures; Playwright `general.spec.ts`
+
+*`internal/meta` reads `<session_dir or session.path><HASH>.torrent` (the parser now keeps comment, creator and creation date, capped and valid UTF-8). The live hub only peeks, so it never waits on disk or RPC; a miss loads in the background and shows on the next poll, and a missing file is retried after a minute. The General payload adds the session download total (`d.down.total`), wasted, connections and max, connected and swarm seeds/peers, and the earliest tracker announce the General poll already had; the poll also fetches `d.free_diskspace` for E30.2. "Time active" counts from `d.timestamp.started` and "Seeding time" from completion, as W-S6 set. General is the first tab and the default for new users; share limits join it with E31.1. The e2e server gets a `session_dir`, and `general.spec.ts` writes a session copy and reads its comment back. A race in `routing.spec.ts` (reading the readout before the snapshot) is fixed. Full e2e twice: 52 passed.*
 
 **E30.2 — Why isn't this downloading? (rules)** (backlog B2.4)
 `Depends:` E28.1, E28.2 · `Area:` `docs/spec/why.md`, `web/internal/diagnose/`

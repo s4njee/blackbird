@@ -12,7 +12,7 @@ export type Status =
   | "Seeding"
   | "Completed"
   | "Fetching metadata";
-export type DetailTab = "files" | "peers" | "trackers" | "transfer" | "pieces";
+export type DetailTab = "general" | "files" | "peers" | "trackers" | "transfer" | "pieces";
 export type ColumnName =
   | "hash"
   | "name"
@@ -43,6 +43,12 @@ export type Files = File[];
 export type Peers = Peer[];
 export type Trackers = Tracker[];
 export type Detail =
+  | {
+      t: "detail";
+      hash: Hash;
+      tab: "general";
+      data: General;
+    }
   | {
       t: "detail";
       hash: Hash;
@@ -510,6 +516,36 @@ export interface Preferences {
 }
 export interface OK {
   ok: boolean;
+}
+export interface General {
+  hash: Hash;
+  name: string;
+  label: string;
+  tags: string[];
+  size: number;
+  completed: number;
+  downloadedSession: number;
+  uploaded: number;
+  ratio: number;
+  wasted: number;
+  pieceSize: number;
+  pieces: number;
+  peersConnected: number;
+  peersMax: number;
+  seeds: number;
+  peers: number;
+  swarmSeeds: number | null;
+  swarmPeers: number | null;
+  nextAnnounce: number;
+  directory: string;
+  added: number;
+  started: number;
+  finished: number;
+  created: number;
+  metadata: boolean;
+  createdBy: string;
+  comment: string;
+  private: boolean;
 }
 export interface AddLinks {
   /**

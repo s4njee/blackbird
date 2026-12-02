@@ -131,3 +131,23 @@ func TestTransferUsesGeneralFieldsAndHistory(t *testing.T) {
 		t.Fatalf("fallback %+v", got)
 	}
 }
+
+func TestGeneralCombinesRowPollAndMetadata(t *testing.T) {
+	torrent := engine.Torrent{}
+	torrent.Hash, torrent.Name, torrent.Label, torrent.Tags = "AB", "debian.iso", "iso", "iso,linux"
+	torrent.Size, torrent.Completed, torrent.UpTotal, torrent.ChunkSize, torrent.SizeChunks = 1000, 500, 250, 16384, 4
+	torrent.AddedAt, torrent.FinishedAt, torrent.CreatedAt = 100, 0, 0
+	torrent.SwarmSeeds = engine.OptionalUint32{Value: 40, Valid: true}
+	// engine.GeneralFields order, ending with d.down.total and d.free_diskspace.
+	fields := []rpc.Result{{Value: "F0"}, {Value: "01"}, {Value: int64(4)}, {Value: int64(2)}, {Value: int64(77)}, {Value: int64(50)}, {Value: int64(9)}, {Value: int64(200)}, {Value: int64(600)}, {Value: int64(1 << 30)}}
+	got := General(torrent, fields, 1234, Metadata{Found: true, Comment: "hi", CreatedBy: "mk", CreationDate: 90})
+	if got.DownloadedSession != 600 || got.Wasted != 77 || got.PeersMax != 50 || got.Started != 200 || got.NextAnnounce != 1234 ||
+		got.Created != 90 || got.Comment != "hi" || !got.Metadata || len(got.Tags) != 2 || got.SwarmSeeds == nil || *got.SwarmSeeds != 40 || got.SwarmPeers != nil {
+		t.Fatalf("general %+v", got)
+	}
+	// d.creation_date wins over the file's when rtorrent knows it.
+	torrent.CreatedAt = 80
+	if got := General(torrent, nil, 0, Metadata{CreationDate: 90}); got.Created != 80 || got.Metadata {
+		t.Fatalf("created %+v", got)
+	}
+}

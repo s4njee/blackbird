@@ -603,6 +603,21 @@ func TestFocusAndDetail(t *testing.T) {
 		t.Fatalf("pieces %s", pieces)
 	}
 
+	// And the General tab, with the earliest announce and its metadata.
+	focused.send(`{"t":"focus","hash":"` + hash + `","tab":"general"}`)
+	general.NextAnnounce = 1796000000
+	// The focus may land after the first update; poll results repeat anyway.
+	var frame []byte
+	for range 50 {
+		h.Handle(engine.Update{Detail: &general})
+		if frame = focused.until("detail"); strings.Contains(string(frame), `"tab":"general"`) {
+			break
+		}
+	}
+	if !strings.Contains(string(frame), `"tab":"general"`) || !strings.Contains(string(frame), `"nextAnnounce":1796000000`) {
+		t.Fatalf("general %s", frame)
+	}
+
 	focused.send(`{"t":"focus","hash":"nope","tab":"files"}`)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()

@@ -20,10 +20,12 @@ import (
 	"rstorrent/web/internal/auth"
 	"rstorrent/web/internal/automation"
 	"rstorrent/web/internal/config"
+	"rstorrent/web/internal/detail"
 	"rstorrent/web/internal/engine"
 	"rstorrent/web/internal/fsops"
 	"rstorrent/web/internal/httpx"
 	"rstorrent/web/internal/hub"
+	"rstorrent/web/internal/meta"
 	"rstorrent/web/internal/rpc"
 	"rstorrent/web/protocol"
 	"rstorrent/web/ui"
@@ -60,6 +62,8 @@ type Server struct {
 	roots    fsops.Roots
 	moveMu   sync.Mutex
 	state    *stateStore
+	// meta reads .torrent details from rtorrent's session folder (E30.1).
+	meta *meta.Reader
 	// automation runs the server's own rules (E28.2); nil without a daemon.
 	automation *automation.Runner
 	prefs      *prefsStore
@@ -110,9 +114,11 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 		}
 		s.automation = runner
 	}
+	s.meta = meta.New(cfg.SessionDir, s.sessionPath, logger)
 	s.hub = hub.New(s.source, hub.Config{
 		ServerVersion: opts.Version, MaxBrowsers: cfg.Live.MaxBrowsers,
 		MaxPerUser: cfg.Live.MaxBrowsersPerUser, Roots: cfg.DownloadRoots, Logger: logger,
+		Metadata: func(hash string) detail.Metadata { return metadataOf(s.meta.Peek(hash)) },
 	})
 
 	mux := http.NewServeMux()

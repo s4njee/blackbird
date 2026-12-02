@@ -4,9 +4,9 @@ import { signIn } from "./auth";
 test("filters live in the URL, and the connection and scroll survive route changes", async ({ page }) => {
   await signIn(page, "/?status=seeding");
   await expect(page.getByRole("button", { name: /Seeding/ })).toHaveAttribute("aria-pressed", "true");
-  const shown = await page.locator(".toolbar-readout").textContent();
-  expect(shown).toMatch(/of 300 shown/);
-  expect(shown).not.toMatch(/300 of 300/);
+  // The readout fills in once the snapshot arrives.
+  await expect(page.locator(".toolbar-readout")).toHaveText(/of 300 shown/);
+  await expect(page.locator(".toolbar-readout")).not.toHaveText(/300 of 300/);
 
   await page.getByRole("button", { name: /^Error / }).click();
   await expect(page).toHaveURL(/status=errored/);

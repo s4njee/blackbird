@@ -585,3 +585,67 @@
 .detail-sort {
   min-height: 0;
 }
+
+/* General tab: two columns of labelled values (E30.1). */
+.general {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-8) var(--space-24);
+  padding: var(--space-10) var(--space-14);
+  align-content: start;
+}
+.general-title {
+  margin: 0 0 var(--space-6);
+  font-size: var(--type-caption);
+  font-weight: var(--weight-regular);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-caption);
+  color: var(--text-ghost);
+}
+.general-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: var(--type-detail);
+}
+.general-row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: var(--space-8);
+  align-items: center;
+  min-width: 0;
+  min-height: var(--space-16);
+}
+.general-row dt {
+  color: var(--text-faint);
+}
+.general-row dd {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-secondary);
+}
+.general-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.general-wrap {
+  align-items: start;
+}
+.general-wrap .general-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: calc(var(--space-16) * 4);
+  overflow: auto;
+}
+.general-row:hover .fact-copy,
+.general-copy:focus-visible {
+  opacity: 1;
+}
