@@ -153,6 +153,7 @@ GitHub itself has no rule against it; many projects ship GPL binaries in release
 #### D1.4 Feature guides · P1 · L
 - One page per area of the web console and the desktop app. Each covers what it is for, how to use it, what rtorrent does underneath when it matters (for example, share limits being enforced by rtorrent or the server), and its limits.
 - Sources: the stories' italic notes in plan.md and the specs, rewritten for users.
+- Illustrated with D1.6's live screenshots, not drawings.
 
 #### D1.5 Generated reference · P1 · M
 - These pages are generated, so they can't drift: a test fails when they're out of date.
@@ -161,8 +162,12 @@ GitHub itself has no rule against it; many projects ship GPL binaries in release
   - CLI: from each command's `--help`.
   - HTTP and live API: from `protocol/schema.json` and `protocol/protocol.md`.
 
-#### D1.6 Screenshots · P2 · M
-- A script drives the console against the mock daemon with Playwright (as the gallery spec does) and writes light and dark screenshots into the site. The desktop app gets the same where its screenshot harness allows. Re-run when the interface changes.
+#### D1.6 Live screenshots · P1 · M
+- Every picture of Blackbird in the site is a live screenshot: taken by a script from the current build, running, never a design mock-up or a hand-made image. Where a live capture isn't possible, the page says so and the image carries the version it shows.
+- Web console: the script starts the mock daemon with a realistic, fixed set of torrents (names, labels, tags, a few errors and stalls) and the server, drives the console with Playwright (as the e2e specs do) into each state a page describes (a filter applied, a dialog open, the Why? tab explaining a stalled torrent), and writes light and dark captures at a fixed size and clock, so reruns differ only where the interface changed.
+- Desktop app: the same scenes through its screenshot harness (`BLACKBIRD_DEMO_COMMAND`), on Linux and macOS.
+- Integrations: Sonarr and Radarr's download-client pages captured from the containers used to verify E32.2.
+- Pages name captures by scene (`<!-- shot: share-limits-dialog -->`), so a missing or stale one fails the site build. CI regenerates them on `main` before publishing; a pull request that changes the interface shows the changed captures as a diff.
 
 #### D1.7 Troubleshooting and FAQ · P2 · M
 - From the README's troubleshooting list, the Why? tab's answers, the port check, and common rtorrent problems (socket permissions, magnets with DHT off, full disks), each with what to check.
@@ -180,5 +185,5 @@ GitHub itself has no rule against it; many projects ship GPL binaries in release
 3. **I1.5, I1.6:** Blackbird runs rtorrent; three-command first run.
 4. **I1.9, I1.8, I1.11:** compliance, release builds, smoke test. The first release can ship here.
 5. **D1.1, D1.2, D1.5:** site skeleton and generated reference, since they don't depend on prose.
-6. **D1.3, D1.4:** getting started and feature guides.
-7. **I1.7, I1.10, D1.6, D1.7, D1.8:** services, upgrades, screenshots, troubleshooting, upkeep.
+6. **D1.6, D1.3, D1.4:** the live screenshot script first, then getting started and the feature guides that use it.
+7. **I1.7, I1.10, D1.7, D1.8:** services, upgrades, troubleshooting, upkeep.
