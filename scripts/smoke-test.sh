@@ -39,7 +39,7 @@ console=$(free_port); leech_port=$(free_port); seed_port=$(free_port); tracker=$
 "$blackbird" version
 
 say "a tracker on $tracker and a seeding rtorrent on $seed_port"
-python3 "$here/smoke/swarm.py" tracker "$tracker" & pids="$pids $!"
+python3 "$here/smoke/swarm.py" tracker "$tracker" 2> "$home/tracker.log" & pids="$pids $!"
 mkdir -p "$home/seed/data" "$home/seed/session"
 head -c 6000000 /dev/urandom > "$home/seed/data/smoke-payload.bin"
 python3 "$here/smoke/swarm.py" torrent "$home/seed/data/smoke-payload.bin" "$home/smoke.torrent" "http://127.0.0.1:$tracker/announce"
@@ -91,7 +91,14 @@ while :; do
   i=$((i + 1))
   if [ $i -ge 120 ]; then
     say "the download didn't finish in 2 minutes"
-    tail -20 "$home/serve.log"; tail -5 "$home/seed/log"
+    hash=$(python3 -c 'import hashlib,sys; d=open(sys.argv[1],"rb").read(); i=d.index(b"4:info")+6; print(hashlib.sha1(d[i:-1]).hexdigest().upper())' "$home/smoke.torrent")
+    for tab in general trackers peers; do
+      say "the torrent's $tab:"; curl -s -b "$jar" "$base/api/v1/torrents/$hash/$tab" | head -c 1500; echo
+    done
+    say "the tracker:"; tail -20 "$home/tracker.log"
+    say "the server:"; tail -20 "$home/serve.log"
+    say "Blackbird's rtorrent:"; tail -20 "$home/.local/state/blackbird/rtorrent/rtorrent.log" 2>/dev/null
+    say "the seeding rtorrent:"; tail -20 "$home/seed/log"
     exit 1
   fi
   sleep 1

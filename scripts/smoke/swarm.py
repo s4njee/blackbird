@@ -52,6 +52,10 @@ def run_tracker(port: int) -> None:
             compact = b"".join(bytes(map(int, ip.split("."))) + p.to_bytes(2, "big")
                                for ip, p in swarm if (ip, p) != peer)
             body = bencode({"interval": 5, "min interval": 2, "peers": compact})
+            # One line per announce, for the smoke test's diagnostics.
+            print(f"announce from {peer[0]}:{peer[1]} event={query.get(b'event', [b''])[0].decode()} "
+                  f"left={query.get(b'left', [b'?'])[0].decode()} -> {len(swarm) - (peer in swarm)} peer(s)",
+                  file=sys.stderr, flush=True)
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.send_header("Content-Length", str(len(body)))
