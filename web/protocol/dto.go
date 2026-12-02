@@ -187,6 +187,25 @@ type ActionRequest struct {
 	QueueMove     *string `json:"queueMove,omitempty"`     // top, up, down or bottom
 	// Tags for add_tags, remove_tags and set_tags (docs/spec/tags.md).
 	Tags []string `json:"tags,omitempty"`
+	// Limits for set_limits (docs/spec/share-limits.md); null or {} clears them.
+	Limits *ShareLimits `json:"limits,omitempty"`
+}
+
+// ShareLimits is one level of share limits (docs/spec/share-limits.md).
+// A missing field is inherited; -1 means no limit at this level.
+type ShareLimits struct {
+	Ratio           *float64 `json:"ratio,omitempty"`
+	SeedingMinutes  *int64   `json:"seedingMinutes,omitempty"`
+	InactiveMinutes *int64   `json:"inactiveMinutes,omitempty"`
+	Action          *string  `json:"action,omitempty"` // stop, remove or remove_data
+}
+
+// ShareLimitSettings is GET/PUT /share-limits: the server's levels. In
+// GET, global.ratio mirrors rtorrent's ratio group; PUT must leave it out.
+type ShareLimitSettings struct {
+	Global                ShareLimits            `json:"global"`
+	Labels                map[string]ShareLimits `json:"labels"`
+	MinimumSeedingMinutes int64                  `json:"minimumSeedingMinutes"`
 }
 
 type MoveRequest struct {

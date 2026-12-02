@@ -36,6 +36,8 @@ type serverState struct {
 	ScheduleActive bool           `json:"scheduleActive"`
 	// Automation is the runner's memory: what each rule already did (E28.2).
 	Automation map[string]*automation.RuleState `json:"automation,omitempty"`
+	// ShareLimits are the label and global share limits (E31.1).
+	ShareLimits automation.LimitSettings `json:"shareLimits"`
 }
 
 type stateStore struct {
@@ -67,6 +69,7 @@ func openState(path string) (*stateStore, error) {
 	}
 	store.data.Normal, store.data.ScheduleActive = saved.Normal, saved.ScheduleActive
 	store.data.Automation = saved.Automation
+	store.data.ShareLimits = saved.ShareLimits
 	return store, nil
 }
 
@@ -279,6 +282,11 @@ func (s *Server) setDaemon(ctx context.Context, setter string, args ...any) erro
 // applySetting writes one validated value.
 func (s *Server) applySetting(ctx context.Context, key settings.Key, value any) error {
 	st := s.state
+	switch key.ID {
+	case settings.RatioEnabled, settings.RatioMin, settings.RatioMax, settings.RatioUpload:
+		// The share limits read the ratio group; let them see the change.
+		defer s.forgetRatioGroup()
+	}
 	switch key.ID {
 	case settings.DownLimit, settings.UpLimit:
 		st.mu.Lock()

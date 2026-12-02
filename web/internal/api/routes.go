@@ -22,6 +22,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/torrents/{hash}/trackers", s.mutation(s.trackerMutation))
 	mux.Handle("POST /api/v1/torrents/{hash}/peers", s.mutation(s.peerAction))
 	mux.Handle("GET /api/v1/settings", s.read(s.getSettings))
+	mux.Handle("GET /api/v1/share-limits", s.read(s.getShareLimits))
+	mux.Handle("PUT /api/v1/share-limits", s.mutation(s.putShareLimits))
 	mux.Handle("PATCH /api/v1/settings", s.mutation(s.patchSettings))
 	mux.Handle("GET /api/v1/settings/rc-snippet", s.read(s.rcSnippet))
 	mux.Handle("GET /api/v1/stats", s.read(s.stats))

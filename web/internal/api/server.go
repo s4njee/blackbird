@@ -66,6 +66,8 @@ type Server struct {
 	meta *meta.Reader
 	// automation runs the server's own rules (E28.2); nil without a daemon.
 	automation *automation.Runner
+	// ratioCache holds rtorrent's ratio group settings for the share limits.
+	ratioCache ratioGroupCache
 	prefs      *prefsStore
 	observer   observer
 	handler    http.Handler
@@ -108,7 +110,8 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	}
 	if s.daemon != nil {
 		s.daemon.engine.SetQueue(state.queueConfig())
-		runner, err := automation.New(s.source, automationExecutor{s}, s.daemon.engine.Record, state, automation.Config{Logger: logger})
+		limitsRule := &automation.ShareLimits{Settings: state.shareLimits, Group: s.ratioGroup, RemoveData: s.removeDataFor}
+		runner, err := automation.New(s.source, automationExecutor{s}, s.daemon.engine.Record, state, automation.Config{Logger: logger}, limitsRule)
 		if err != nil {
 			return nil, err
 		}

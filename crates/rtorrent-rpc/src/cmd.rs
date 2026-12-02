@@ -123,6 +123,8 @@ fields!(
         TrackerScrape = "cat=\"$t.multicall=,t.is_enabled=,cat=:,t.scrape_complete=,cat=:,t.scrape_incomplete=,cat=:,t.failed_counter=,cat=|\"": Str,
         /// Tags, a sorted comma-separated list (docs/spec/tags.md, plan E29.2).
         Tags = "d.custom=rstorrent.tags": Str,
+        /// Share limits, a JSON object (docs/spec/share-limits.md, plan E31.1).
+        Limits = "d.custom=rstorrent.limits": Str,
     }
 );
 

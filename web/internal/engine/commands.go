@@ -27,10 +27,16 @@ const (
 	AddTags       Action = "add-tags"
 	RemoveTags    Action = "remove-tags"
 	SetTags       Action = "set-tags"
+	// SetLimits writes the torrent's share limits (docs/spec/share-limits.md).
+	SetLimits Action = "set-limits"
+	// HoldFromRatioGroup sets d.ignore_commands so rtorrent's seeding ratio
+	// group skips the torrent; the server's share limits enforce it instead.
+	HoldFromRatioGroup Action = "hold-from-ratio-group"
 )
 
 const (
 	queuedKey = "rstorrent.queued"
+	limitsKey = "rstorrent.limits"
 	pausedKey = "rstorrent.paused"
 	forcedKey = "rstorrent.forced"
 )
@@ -47,6 +53,7 @@ type Command struct {
 	Move     string   // QueueMove direction
 	Position uint32   // QueueMove target place, 1-based
 	Tags     []string // AddTags, RemoveTags and SetTags; normalised by QueueCommand
+	Limits   string   // SetLimits: the stored JSON object, or "" to clear
 }
 
 type CommandResult struct {
@@ -78,7 +85,7 @@ func (e *Engine) QueueCommand(command Command) (<-chan CommandReport, error) {
 		return nil, errors.New("a user id is required for torrent commands")
 	}
 	switch command.Action {
-	case Start, Pause, Stop, Recheck, Reannounce, Remove, SetLabel, ForceStart, ReturnToQueue:
+	case Start, Pause, Stop, Recheck, Reannounce, Remove, SetLabel, ForceStart, ReturnToQueue, SetLimits, HoldFromRatioGroup:
 	case SetPriority:
 		if command.Priority > 3 {
 			return nil, errors.New("torrent priority must be between 0 and 3")
@@ -315,7 +322,7 @@ func (s *scheduler) execute(ctx context.Context, request queuedCommand) error {
 	switch request.Action {
 	case Remove:
 		s.refreshFull = true
-	case SetLabel, SetPriority, AddTags, RemoveTags, SetTags:
+	case SetLabel, SetPriority, AddTags, RemoveTags, SetTags, SetLimits:
 		s.refreshStatic = true
 	default:
 		s.markReconcile(request.Hashes)
@@ -391,6 +398,10 @@ func commandCalls(command Command, hash string, paused bool) []rpc.Call {
 		return []rpc.Call{custom(forcedKey, "1"), custom(queuedKey, ""), call(start), custom(pausedKey, "")}
 	case ReturnToQueue:
 		return []rpc.Call{custom(forcedKey, "")}
+	case SetLimits:
+		return []rpc.Call{custom(limitsKey, command.Limits)}
+	case HoldFromRatioGroup:
+		return []rpc.Call{{Method: "d.ignore_commands.set", Params: []any{hash, int64(1)}}}
 	default:
 		return nil
 	}

@@ -107,7 +107,8 @@ export type ActionRequest =
         | "force_start"
         | "add_tags"
         | "remove_tags"
-        | "set_tags";
+        | "set_tags"
+        | "set_limits";
       label?: string;
       priority?: number;
       queuePosition?: number;
@@ -116,6 +117,7 @@ export type ActionRequest =
        * @maxItems 32
        */
       tags?: string[];
+      limits?: ShareLimits | null;
     }
   | {
       selector: Selector;
@@ -131,7 +133,8 @@ export type ActionRequest =
         | "force_start"
         | "add_tags"
         | "remove_tags"
-        | "set_tags";
+        | "set_tags"
+        | "set_limits";
       label?: string;
       priority?: number;
       queuePosition?: number;
@@ -140,6 +143,7 @@ export type ActionRequest =
        * @maxItems 32
        */
       tags?: string[];
+      limits?: ShareLimits | null;
     };
 export type MoveRequest =
   | {
@@ -547,6 +551,33 @@ export interface General {
   comment: string;
   private: boolean;
 }
+/**
+ * One level of share limits (docs/spec/share-limits.md). A missing field is inherited; -1 means no limit.
+ */
+export interface ShareLimits {
+  ratio?: number &
+    (
+      | -1
+      | {
+          [k: string]: unknown;
+        }
+    );
+  seedingMinutes?: number &
+    (
+      | -1
+      | {
+          [k: string]: unknown;
+        }
+    );
+  inactiveMinutes?: number &
+    (
+      | -1
+      | {
+          [k: string]: unknown;
+        }
+    );
+  action?: "stop" | "remove" | "remove_data";
+}
 export interface AddLinks {
   /**
    * @minItems 1
@@ -613,6 +644,13 @@ export interface Why {
    * @minItems 1
    */
   answers: [WhyAnswer, ...WhyAnswer[]];
+}
+export interface ShareLimitSettings {
+  global: ShareLimits;
+  labels: {
+    [k: string]: ShareLimits;
+  };
+  minimumSeedingMinutes: number;
 }
 
 export type LiveFrame = ServerFrame | ClientFrame;

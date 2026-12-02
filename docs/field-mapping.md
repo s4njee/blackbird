@@ -151,6 +151,7 @@ String-valued custom fields may be empty before a client has set them.
 - `cat="$t.multicall=,t.url=,cat=|"` — string, pipe-delimited URLs
 - `cat="$t.multicall=,t.is_enabled=,cat=:,t.scrape_complete=,cat=:,t.scrape_incomplete=,cat=:,t.failed_counter=,cat=|"` — string, pipe-delimited scrape tuples
 - `d.custom=rstorrent.tags` — string, comma-separated tags
+- `d.custom=rstorrent.limits` — string, JSON object
 
 ### Tracker fields
 

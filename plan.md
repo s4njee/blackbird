@@ -1407,13 +1407,15 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E31: Automation
 
-**E31.1 — Share limits: spec and enforcement** (backlog B3.1) — in progress (story/E31.1-share-limits)
+**E31.1 — Share limits: spec and enforcement** (backlog B3.1)
 `Depends:` E28.2, E26.2 · `Area:` `docs/spec/share-limits.md`, `web/internal/automation/limits.go`, `web/internal/api`
-- [ ] `docs/spec/share-limits.md`: limits on ratio, seeding time and inactive seeding time; levels torrent → label → global, where the most specific set value wins; actions Stop, Remove and Remove with data; an optional minimum seeding time that no action may undercut (for private trackers)
-- [ ] E26.2's global ratio group supplies the global ratio default, so a client without the server still stops at that ratio; per-label, per-torrent and time limits are enforced by the server and documented as such
-- [ ] Per-torrent limits stored in `d.custom=rstorrent.limits` (so the desktop can show them later); label and global limits in server settings
-- [ ] Each action is logged with the limit that triggered it and appears in the torrent's log and notifications
+- [x] `docs/spec/share-limits.md`: limits on ratio, seeding time and inactive seeding time; levels torrent → label → global, where the most specific set value wins; actions Stop, Remove and Remove with data; an optional minimum seeding time that no action may undercut (for private trackers)
+- [x] E26.2's global ratio group supplies the global ratio default, so a client without the server still stops at that ratio; per-label, per-torrent and time limits are enforced by the server and documented as such
+- [x] Per-torrent limits stored in `d.custom=rstorrent.limits` (so the desktop can show them later); label and global limits in server settings
+- [x] Each action is logged with the limit that triggered it and appears in the torrent's log and notifications
 - Verify: Go tests with a fake clock: each limit, each level, each action, the minimum-time guard, restart without repeats
+
+*Limits are one object at every level (`ratio`, `seedingMinutes`, `inactiveMinutes`, `action`); a missing field inherits and -1 means "no limit here". `d.custom=rstorrent.limits` joins the shared field catalogue (Rust, Go, docs, re-recorded fixtures) and the static poll; real rtorrent 0.15.7 round-trips the JSON through `d.custom.set` and `d.multicall2`. Label limits, global time limits, the global action and the minimum seeding time live in the state file behind `GET`/`PUT /api/v1/share-limits`; `set_limits` writes a torrent's own. rtorrent's ratio group enforces the global ratio by itself. When a torrent needs more (a torrent or label ratio, a remove action, or the minimum-time guard), the server sets `d.ignore_commands` on it (checked on 0.15.7), remembers it, and enforces its ratio, including the group's rule. Time limits are always the server's. Inactivity is tracked in memory and counts from a server restart, as W-S6 set; persisting it would have rewritten 3 MB of state every 10 s at 50k torrents. Remove + data reuses the console's checks. Each action is keyed by torrent, limit, value and finish time, so it never repeats after a restart, while raising the limit or finishing again arms it again. Each one writes an event-log entry such as "Share limit reached: ratio 2.00 ≥ 2.00 (label "tv"); stopped." and an audit line as `automation`. Fake-clock tests cover each level, -1 overrides, the global group with and without takeover, an unreadable group, seeding and inactive time, each action, the minimum-time guard, restarts and the dry run. API tests against the mock cover the endpoints, `set_limits` round trips and a real stop. One rule pass over 10k seeding torrents takes 2.8 ms and over 50k takes 17 ms, every 10 s, with no state writes in steady state (`BenchmarkShareLimits*`). Full e2e: 54 passed. Not yet: the Why? tab's `share_limit` answer and any console UI (E31.2); the desktop doesn't read the field yet.*
 
 **E31.2 — Share limits in the console** (backlog B3.1)
 `Depends:` E31.1 · `Area:` `web/ui/src/features/settings/`, `features/actions/`, `features/detail/`

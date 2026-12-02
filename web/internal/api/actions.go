@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"rstorrent/web/internal/auth"
+	"rstorrent/web/internal/automation"
 	"rstorrent/web/internal/engine"
 	"rstorrent/web/internal/httpx"
 	"rstorrent/web/protocol"
@@ -74,6 +75,15 @@ func engineAction(request protocol.ActionRequest) (engine.Command, error) {
 			return command, errors.New("set_priority needs priority 0–3 (off, low, normal, high)")
 		}
 		command.Action, command.Priority = engine.SetPriority, *request.Priority
+	case "set_limits":
+		limits := protocol.ShareLimits{}
+		if request.Limits != nil {
+			limits = *request.Limits
+		}
+		if err := automation.ValidLimits(limits); err != nil {
+			return command, err
+		}
+		command.Action, command.Limits = engine.SetLimits, automation.EncodeLimits(limits)
 	case "queue_move":
 		switch {
 		case (request.QueueMove == nil) == (request.QueuePosition == nil):
@@ -91,7 +101,8 @@ func engineAction(request protocol.ActionRequest) (engine.Command, error) {
 	}
 	if request.Action != "set_label" && request.Label != nil ||
 		request.Action != "set_priority" && request.Priority != nil ||
-		request.Action != "queue_move" && (request.QueueMove != nil || request.QueuePosition != nil) {
+		request.Action != "queue_move" && (request.QueueMove != nil || request.QueuePosition != nil) ||
+		request.Action != "set_limits" && request.Limits != nil {
 		return command, errors.New("the request has options that don't belong to " + request.Action)
 	}
 	return command, nil

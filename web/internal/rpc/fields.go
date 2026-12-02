@@ -29,6 +29,7 @@ const (
 	UnitURLList       Unit = "pipe-delimited URLs"
 	UnitScrapeList    Unit = "pipe-delimited scrape tuples"
 	UnitTagList       Unit = "comma-separated tags"
+	UnitJSON          Unit = "JSON object"
 	UnitURL           Unit = "URL"
 	UnitID            Unit = "identifier"
 	UnitAddress       Unit = "IP address"
@@ -114,6 +115,7 @@ const (
 	DownloadTrackerURLs
 	DownloadTrackerScrape
 	DownloadTags
+	DownloadLimits
 )
 
 var downloadFields = [...]Field{
@@ -169,6 +171,7 @@ var downloadFields = [...]Field{
 	DownloadTrackerURLs:         {Method: "cat=\"$t.multicall=,t.url=,cat=|\"", Kind: FieldString, Unit: UnitURLList},
 	DownloadTrackerScrape:       {Method: "cat=\"$t.multicall=,t.is_enabled=,cat=:,t.scrape_complete=,cat=:,t.scrape_incomplete=,cat=:,t.failed_counter=,cat=|\"", Kind: FieldString, Unit: UnitScrapeList},
 	DownloadTags:                {Method: "d.custom=rstorrent.tags", Kind: FieldString, Unit: UnitTagList},
+	DownloadLimits:              {Method: "d.custom=rstorrent.limits", Kind: FieldString, Unit: UnitJSON},
 }
 
 func (f DownloadField) Field() Field { return fieldAt(downloadFields[:], uint8(f)) }

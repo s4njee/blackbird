@@ -35,6 +35,12 @@ func (m *Memory) Get(key string, v any) bool {
 	return json.Unmarshal(raw, v) == nil
 }
 
+// Has reports whether key holds a value, without decoding it.
+func (m *Memory) Has(key string) bool {
+	_, ok := m.state.Data[key]
+	return ok
+}
+
 // Set stores v under key; it is saved after the evaluation.
 func (m *Memory) Set(key string, v any) error {
 	raw, err := json.Marshal(v)

@@ -38,6 +38,7 @@ rtorrent_rpc::rows! {
         paused_by_rstorrent: String = PausedByRstorrent, forced: String = Forced, tracker_urls: String = TrackerUrls,
         tracker_scrape: String = TrackerScrape,
         tags: String = Tags,
+        limits: String = Limits,
     }
 }
 

@@ -22,7 +22,7 @@ var staticFields = []rpc.DownloadField{
 	rpc.DownloadCreationDate, rpc.DownloadAddTime, rpc.DownloadIsMultiFile, rpc.DownloadSizeFiles,
 	rpc.DownloadIsPrivate, rpc.DownloadTimestampStarted, rpc.DownloadTimestampFinished,
 	rpc.DownloadPriority, rpc.DownloadQueuePosition, rpc.DownloadThrottleName, rpc.DownloadTrackerURLs,
-	rpc.DownloadTags,
+	rpc.DownloadTags, rpc.DownloadLimits,
 }
 
 var generalFields = []rpc.DownloadField{
@@ -85,7 +85,7 @@ func staticFromCells(row []rpc.Cell) StaticRow {
 		Files: clampCount(intAt(row, 11)), StartedAt: intAt(row, 13), FinishedAt: intAt(row, 14),
 		Priority: uint8(min(3, max(0, intAt(row, 15)))), QueuePosition: OptionalUint32{Value: uint32(position), Valid: err == nil},
 		Throttle: textAt(row, 17), TrackerURLs: urls, TrackerHost: host,
-		Tags: canonicalTags(textAt(row, 19)),
+		Tags: canonicalTags(textAt(row, 19)), Limits: textAt(row, 20),
 	}
 }
 

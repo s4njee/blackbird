@@ -40,6 +40,7 @@ func TestDTOsMatchSchema(t *testing.T) {
 	peers := []Peer{{ID: "a1b2", Address: "192.0.2.12", Port: 51413, Have: 0.5, Client: "rTorrent"}}
 	trackers := []Tracker{{URL: "https://tracker.invalid/announce", Enabled: true}}
 	seven := uint32(7)
+	ratio, none, sixty, removeData := 2.5, int64(-1), int64(60), "remove_data"
 	general := General{Hash: hash, Name: "debian.iso", Tags: []string{"iso", "linux"}, Size: 4096, Completed: 512, PieceSize: 16384, Pieces: 1,
 		SwarmSeeds: &seven, Added: 1795000000, Metadata: true, CreatedBy: "mktorrent", Comment: "Official image"}
 	transfer := Transfer{Size: 4096, Done: 512, ETA: &zero, PieceSize: 16384, Pieces: 1, History: []HistoryPoint{{TS: 1, Down: 2, Up: 3}}}
@@ -83,6 +84,9 @@ func TestDTOsMatchSchema(t *testing.T) {
 		{"ActionRequest", ActionRequest{Targets: selector, Action: "set_priority", Priority: &high}},
 		{"ActionRequest", ActionRequest{Targets: hashes, Action: "queue_move", QueuePosition: &one}},
 		{"ActionRequest", ActionRequest{Targets: selector, Action: "queue_move", QueueMove: &top}},
+		{"ActionRequest", ActionRequest{Targets: hashes, Action: "set_limits", Limits: &ShareLimits{Ratio: &ratio, SeedingMinutes: &none, Action: &removeData}}},
+		{"ActionRequest", ActionRequest{Targets: hashes, Action: "set_limits"}},
+		{"ShareLimitSettings", ShareLimitSettings{Global: ShareLimits{InactiveMinutes: &sixty}, Labels: map[string]ShareLimits{"tv": {Ratio: &ratio}}, MinimumSeedingMinutes: 4320}},
 		{"RemoveRequest", RemoveRequest{Targets: hashes, WithData: true}},
 		{"MoveRequest", MoveRequest{Targets: selector, Directory: "/mnt/data"}},
 		{"BatchResult", BatchResult{OK: []string{}, Failed: []Failure{{Hash: hash, Fault: "missing"}}}},
