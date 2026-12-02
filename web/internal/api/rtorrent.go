@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"time"
 
 	"blackbird/web/internal/config"
@@ -30,6 +31,7 @@ func (s *Server) manageRtorrent() error {
 	s.rtorrentCfg = managed.Config{
 		Binary: binary, Dir: s.cfg.Rtorrent.Dir, Downloads: s.cfg.Rtorrent.Downloads,
 		Port: s.cfg.Rtorrent.Port, DHT: config.On(s.cfg.Rtorrent.DHT), PEX: config.On(s.cfg.Rtorrent.PEX),
+		IPv4Only: runtime.GOOS == "darwin",
 	}
 	if err := s.rtorrentCfg.Prepare(); err != nil {
 		return fmt.Errorf("rtorrent: %w", err)

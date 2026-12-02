@@ -37,6 +37,13 @@ func TestRCHasWhatTheSpecsExpect(t *testing.T) {
 			t.Errorf("rc lacks %q:\n%s", want, rc)
 		}
 	}
+	if strings.Contains(rc, "bind_address") {
+		t.Error("only IPv4Only binds an address")
+	}
+	c.IPv4Only = true
+	if !strings.Contains(c.RC(), "\nnetwork.bind_address.set = 0.0.0.0\n") {
+		t.Errorf("IPv4Only doesn't bind 0.0.0.0:\n%s", c.RC())
+	}
 	if strings.Index(rc, "try_import = /state/blackbird/rtorrent/settings.rc") > strings.Index(rc, "try_import = /state/blackbird/rtorrent/custom.rc") {
 		t.Error("custom.rc must be imported last, so the user's settings win")
 	}

@@ -40,6 +40,7 @@ fn desktop_starts_and_connects_to_the_managed_rtorrent() {
         port,
         dht: false,
         pex: false,
+        ipv4_only: cfg!(target_os = "macos"),
     };
     let pid = managed
         .start(Duration::from_secs(15))

@@ -28,6 +28,9 @@ type Config struct {
 	Port      int
 	DHT       bool
 	PEX       bool
+	// IPv4Only listens on IPv4 (0.0.0.0) rather than rtorrent's default [::]. On macOS a
+	// socket on [::] accepts only IPv6, so IPv4 peers couldn't connect in; set there.
+	IPv4Only bool
 }
 
 // Files under Dir.
@@ -135,15 +138,21 @@ func (c Config) RC() string {
 		"network.xmlrpc.size_limit.set = 64M",
 		fmt.Sprintf("network.port_range.set = %d-%d", c.Port, c.Port),
 		"network.port_random.set = no",
-		"dht.mode.set = " + onOff(c.DHT, "auto", "disable"),
+	}
+	if c.IPv4Only {
+		lines = append(lines, "# macOS: a socket on [::] takes only IPv6; listen on IPv4 so IPv4 peers can connect.",
+			"network.bind_address.set = 0.0.0.0")
+	}
+	lines = append(lines,
+		"dht.mode.set = "+onOff(c.DHT, "auto", "disable"),
 		fmt.Sprintf("dht.port.set = %d", c.Port),
-		"protocol.pex.set = " + onOff(c.PEX, "yes", "no"),
+		"protocol.pex.set = "+onOff(c.PEX, "yes", "no"),
 		"trackers.use_udp.set = yes",
 		"encoding.add = utf8",
 		"# Settings changed in Blackbird, saved for the next start.",
-		"try_import = " + quote(c.SettingsFile()),
-		"try_import = " + quote(filepath.Join(c.Dir, customFile)),
-	}
+		"try_import = "+quote(c.SettingsFile()),
+		"try_import = "+quote(filepath.Join(c.Dir, customFile)),
+	)
 	return strings.Join(lines, "\n") + "\n"
 }
 
