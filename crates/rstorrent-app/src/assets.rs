@@ -1,4 +1,4 @@
-//! Bundled assets: Geist fonts (OFL, see `assets/fonts/LICENSE.txt`) and the design's icons.
+//! Bundled assets: Geist fonts (OFL, see `assets/fonts/LICENSE.txt`) and the design's icons (Lucide, ISC, see `assets/icons/LICENSE.txt`).
 
 use std::borrow::Cow;
 

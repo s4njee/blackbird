@@ -1,5 +1,6 @@
 {
   "name": "rstorrent-ui",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.21.0",

@@ -50,7 +50,7 @@ Then connect to `unix:///home/you/.local/share/rtorrent/session/rpc.socket` (or 
 
 ## License
 
-None has been chosen yet; the PKGBUILDs carry a placeholder until one is.
+Blackbird is released under the [MIT License](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the licences of the libraries and fonts built into it; `scripts/third_party_notices.py` regenerates it. rtorrent, which Blackbird talks to (and will bundle as a separate program, plan M23), is GPL-2.0-or-later.
 
 ## Workspace
 
