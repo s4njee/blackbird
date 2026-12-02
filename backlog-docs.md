@@ -52,7 +52,7 @@ GitHub itself has no rule against it; many projects ship GPL binaries in release
 
 ## Decisions needed first
 
-**Decided on 2026-12-02:** MIT for Blackbird; everything renamed to Blackbird; Blackbird starts its bundled rtorrent; Linux and macOS first. Phase 1 is now plan.md's **M23** (E33–E36, with E27.1).
+**Decided on 2026-12-02:** MIT for Blackbird; everything renamed to Blackbird; Blackbird starts its bundled rtorrent; Linux and macOS first; the wiki is published on GitHub Pages. Phase 1 is now plan.md's **M23** (E33–E36, with E27.1) and phase 2 its **M24** (E37–E39).
 
 | Decision | Options | Recommendation |
 |---|---|---|
@@ -132,7 +132,8 @@ GitHub itself has no rule against it; many projects ship GPL binaries in release
 #### D1.1 Site skeleton · P1 · S
 - VitePress (version pinned), built with pnpm, in `docs-site/`, separate from `docs/`, which stays the developer specs and ADRs.
 - Local search, Blackbird's logo and colours (light and dark, from `design/tokens.json`), and "edit this page" links.
-- Built and link-checked in CI; published to GitHub Pages from `main`.
+- Built and link-checked in CI.
+- **Published to GitHub Pages (required).** A workflow (`.github/workflows/docs.yml`) builds the site on every push to `main` that touches it, and deploys it with GitHub's Pages actions (`actions/upload-pages-artifact`, `actions/deploy-pages`); the repository's Pages source is "GitHub Actions". The site works under the project path (`https://<owner>.github.io/<repo>/`, VitePress `base` set from the repository name), and the README links to it. Pull requests build the site but don't deploy.
 
 #### D1.2 Structure · P1 · S
 

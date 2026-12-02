@@ -325,6 +325,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M21 Shared behaviour & 2.0 release** | all | Daemon-side automation, interop, release | E26, E27 | Desktop and web on one daemon for 24 h without fighting; 2.0 tagged | not started |
 | **M22 Wave 1: daily-driver parity** | W | Close the gaps that send ruTorrent and qBittorrent users back ([backlog.md](backlog.md) Wave 1); ships as 2.1 | E28–E32 | Sonarr adds a torrent through the qBittorrent API into the incomplete folder; it moves on finish, seeds to its share limit and stops; tags and views find it, the General and Why? tabs explain it, its files download from the browser, and the status bar shows the port open | done (2026-12-02) |
 | **M23 Installation** | all | One name, one build, rtorrent bundled and started by Blackbird, release builds for Linux and macOS ([backlog-docs.md](backlog-docs.md) phase 1) | E33–E36, E27.1 | On a clean Linux and a clean Mac: `git clone`, `make`, `blackbird init`, `blackbird serve`, add a torrent and watch it download; the same from a release archive | in progress |
+| **M24 Documentation** | all | A VitePress wiki for users, published on GitHub Pages, written against M23's installation ([backlog-docs.md](backlog-docs.md) phase 2) | E37–E39 | The site builds in CI and deploys to GitHub Pages from `main`; a new user installs, runs and uses Blackbird from it alone; every screenshot is live and every reference page generated | not started |
 
 ### 6.2 Lanes and dependencies
 
@@ -342,6 +343,7 @@ M10 ──┬──▶ M11 ──▶ M12 ──▶ M13 ────────�
 - **D** depends only on E12.4 (tokens) and can start as soon as that story is done.
 - E26 (shared automation) needs M12 and M20; E27 needs everything else.
 - **M23** (installation) comes before the docs wiki in [backlog-docs.md](backlog-docs.md), which is written against it. It pulls E27.1 (licence) forward.
+- **M24** (documentation) follows M23: E37 can start once E33 has fixed the names, the guides once E35 has fixed the first run.
 - **M22** (backlog Wave 1, release 2.1) runs on both web lanes once M17 is done and doesn't block 2.0. E31.1 builds on E26.2 and E31.3 on E26.1, so those two E26 stories may be pulled forward on the W-back lane.
 
 ---
@@ -1693,6 +1695,59 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 `Depends:` E33, E35.1 · `Area:` `docs/`, `Makefile`
 - [ ] A newer release keeps config, sessions and rtorrent's session; `make uninstall` and package removal leave downloads alone
 - Verify: an upgrade test from the previous release
+
+---
+
+### M24 — Documentation
+
+Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who use Blackbird, in `docs-site/`, separate from `docs/` (developer specs and ADRs). Decided on 2026-12-02: it is **published on GitHub Pages**, and every picture of Blackbird in it is a **live screenshot** of the current build.
+
+#### Epic E37: The site
+
+**E37.1 — Skeleton and GitHub Pages**
+`Depends:` E33 · `Area:` `docs-site/`, `.github/workflows/docs.yml`
+- [ ] VitePress (pinned) built with pnpm in `docs-site/`: local search, Blackbird's logo and colours (light and dark, from `design/tokens.json`), "edit this page" links, a link check that fails the build
+- [ ] `.github/workflows/docs.yml` builds the site on pull requests and on pushes to `main`, and deploys `main` to GitHub Pages with `actions/upload-pages-artifact` and `actions/deploy-pages` (Pages source: GitHub Actions); `base` is the repository's project path, and the README links to the site
+- Verify: `pnpm -C docs-site build` and a preview of the built site under the project path; the workflow's build job
+
+**E37.2 — Structure**
+`Depends:` E37.1 · `Area:` `docs-site/`
+- [ ] The sections and pages of backlog-docs.md D1.2 exist with navigation and a sidebar; pages not yet written say what they will cover
+- Verify: site build; link check
+
+**E37.3 — Generated reference**
+`Depends:` E37.2 · `Area:` `docs-site/reference/`, `scripts/`, `web/`
+- [ ] `config.toml` from the Go config structs and comments; settings from the settings catalogue; the CLIs from their `--help`; the HTTP and live API from `protocol/schema.json` and `protocol.md`; a check fails when a generated page is out of date
+- Verify: the generator's check mode in CI
+
+#### Epic E38: Pictures and guides
+
+**E38.1 — Live screenshots**
+`Depends:` E37.2 · `Area:` `docs-site/`, `web/ui/e2e/`, `scripts/`
+- [ ] A script captures each scene a page names from the running build, as backlog-docs.md D1.6 describes: the console against the mock daemon with a fixed torrent set, light and dark, fixed size and clock; the desktop app through its screenshot harness; a page naming a missing capture fails the build; CI retakes them before deploying
+- Verify: two runs produce identical images; the site build fails when a scene is removed
+
+**E38.2 — Getting started**
+`Depends:` E35, E37.2, E38.1 · `Area:` `docs-site/guide/`
+- [ ] What Blackbird is; installing from a release, a container, the AUR and source; first run; using an existing rtorrent; upgrading, each followed step by step on a clean machine
+- Verify: the steps, by hand, as E36.3 runs them
+
+**E38.3 — Feature guides**
+`Depends:` E37.2, E38.1 · `Area:` `docs-site/`
+- [ ] One page per area of the web console and the desktop app, automation and integrations (D1.2), each with what it's for, how to use it, what rtorrent does underneath when it matters, and its limits, illustrated with live screenshots
+- Verify: site build; read-through against the running app
+
+#### Epic E39: Upkeep
+
+**E39.1 — Troubleshooting and FAQ**
+`Depends:` E38.2 · `Area:` `docs-site/`
+- [ ] From the README's troubleshooting list, the Why? tab's answers, the port check and common rtorrent problems, each with what to check
+- Verify: site build
+
+**E39.2 — Keeping the docs current**
+`Depends:` E37.1 · `Area:` `plan.md`, `docs-site/`
+- [ ] §8's Definition of Done asks for user docs on behaviour changes; a changelog page per release
+- Verify: review
 
 ---
 
