@@ -325,7 +325,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M21 Shared behaviour & 2.0 release** | all | Daemon-side automation, interop, release | E26, E27 | Desktop and web on one daemon for 24 h without fighting; 2.0 tagged | not started |
 | **M22 Wave 1: daily-driver parity** | W | Close the gaps that send ruTorrent and qBittorrent users back ([backlog.md](backlog.md) Wave 1); ships as 2.1 | E28–E32 | Sonarr adds a torrent through the qBittorrent API into the incomplete folder; it moves on finish, seeds to its share limit and stops; tags and views find it, the General and Why? tabs explain it, its files download from the browser, and the status bar shows the port open | done (2026-12-02) |
 | **M23 Installation** | all | One name, one build, rtorrent bundled and started by Blackbird, release builds for Linux and macOS ([backlog-docs.md](backlog-docs.md) phase 1) | E33–E36, E27.1 | On a clean Linux and a clean Mac: `git clone`, `make`, `blackbird init`, `blackbird serve`, add a torrent and watch it download; the same from a release archive | in progress |
-| **M24 Documentation** | all | A VitePress wiki for users, published on GitHub Pages, written against M23's installation ([backlog-docs.md](backlog-docs.md) phase 2) | E37–E39 | The site builds in CI and deploys to GitHub Pages from `main`; a new user installs, runs and uses Blackbird from it alone; every screenshot is live and every reference page generated | not started |
+| **M24 Documentation** | all | A VitePress wiki for users, published on GitHub Pages, written against M23's installation ([backlog-docs.md](backlog-docs.md) phase 2) | E37–E39 | The site builds in CI and deploys to GitHub Pages from `main`; a new user installs, runs and uses Blackbird from it alone; every screenshot is live and every reference page generated | in progress |
 
 ### 6.2 Lanes and dependencies
 
@@ -1726,18 +1726,20 @@ Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who
 
 #### Epic E37: The site
 
-**E37.1 — Skeleton and GitHub Pages**
+E37.1–E37.3 share a branch: the site's navigation links to the generated reference pages, so none of the three builds alone.
+
+**E37.1 — Skeleton and GitHub Pages** — in progress (story/E37.1-docs-site, with E37.2 and E37.3)
 `Depends:` E33 · `Area:` `docs-site/`, `.github/workflows/docs.yml`
 - [ ] VitePress (pinned) built with pnpm in `docs-site/`: local search, Blackbird's logo and colours (light and dark, from `design/tokens.json`), "edit this page" links, a link check that fails the build
 - [ ] `.github/workflows/docs.yml` builds the site on pull requests and on pushes to `main`, and deploys `main` to GitHub Pages with `actions/upload-pages-artifact` and `actions/deploy-pages` (Pages source: GitHub Actions); `base` is the repository's project path, and the README links to the site
 - Verify: `pnpm -C docs-site build` and a preview of the built site under the project path; the workflow's build job
 
-**E37.2 — Structure**
+**E37.2 — Structure** — in progress (story/E37.1-docs-site)
 `Depends:` E37.1 · `Area:` `docs-site/`
 - [ ] The sections and pages of backlog-docs.md D1.2 exist with navigation and a sidebar; pages not yet written say what they will cover
 - Verify: site build; link check
 
-**E37.3 — Generated reference**
+**E37.3 — Generated reference** — in progress (story/E37.1-docs-site)
 `Depends:` E37.2 · `Area:` `docs-site/reference/`, `scripts/`, `web/`
 - [ ] `config.toml` from the Go config structs and comments; settings from the settings catalogue; the CLIs from their `--help`; the HTTP and live API from `protocol/schema.json` and `protocol.md`; a check fails when a generated page is out of date
 - Verify: the generator's check mode in CI
