@@ -91,6 +91,7 @@ const D_GETTERS: &[&str] = &[
     "d.peers_connected",
     "d.peers_max",
     "d.peers_not_connected",
+    "d.ignore_commands",
     "d.priority",
     "d.ratio",
     "d.size_bytes",
@@ -117,6 +118,7 @@ const D_ACTIONS: &[&str] = &[
     "d.directory.set",
     "d.directory_base.set",
     "d.erase",
+    "d.ignore_commands.set",
     "d.open",
     "d.pause",
     "d.priority.set",
@@ -232,6 +234,17 @@ const GLOBALS: &[&str] = &[
     "throttle.global_up.total",
     "execute.nothrow",
     "execute.throw",
+    "group.seeding.ratio.command",
+    "group.seeding.ratio.disable",
+    "group.seeding.ratio.enable",
+    "group2.seeding.ratio.max",
+    "group2.seeding.ratio.max.set",
+    "group2.seeding.ratio.min",
+    "group2.seeding.ratio.min.set",
+    "group2.seeding.ratio.upload",
+    "group2.seeding.ratio.upload.set",
+    "group2.seeding.view",
+    "method.insert",
     "view.add",
     "view.filter",
     "view.filter_all",
@@ -346,6 +359,57 @@ impl Sim {
                 Ok(Value::Int(0))
             }
             "network.listen.port" => Ok(Value::Int(self.globals.listen_port)),
+            "group.seeding.ratio.enable" | "group.seeding.ratio.disable" => {
+                self.globals.ratio_enabled = method.ends_with("enable");
+                Ok(Value::Int(0))
+            }
+            "group.seeding.ratio.command" => Err(Fault::params("Target of wrong type to command.")),
+            "group2.seeding.view" => Ok("seeding".into()),
+            "method.insert" => {
+                // (target, name, type, [initial value]); only plain variables are modelled.
+                let name = params
+                    .get(1)
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                let kind = params.get(2).and_then(Value::as_str).unwrap_or_default();
+                let known = GLOBALS.contains(&name.as_str())
+                    || D_GETTERS.contains(&name.as_str())
+                    || D_ACTIONS.contains(&name.as_str());
+                if name.is_empty() || known || self.globals.variables.contains_key(&name) {
+                    return Err(Fault::Params("Invalid key.".into()));
+                }
+                let initial = match kind {
+                    "value" => Value::Int(params.get(3).and_then(Value::as_i64).unwrap_or(0)),
+                    "string" => params
+                        .get(3)
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .into(),
+                    _ => return Err(Fault::params("unsupported method type in the mock")),
+                };
+                self.globals.variables.insert(name, initial);
+                Ok(Value::Int(0))
+            }
+            m if self.globals.variables.contains_key(m) => Ok(self.globals.variables[m].clone()),
+            m if m.ends_with(".set") && self.globals.variables.contains_key(&m[..m.len() - 4]) => {
+                let v = params
+                    .get(1)
+                    .cloned()
+                    .ok_or_else(|| Fault::params("missing value"))?;
+                let v = match (&self.globals.variables[&m[..m.len() - 4]], v) {
+                    (Value::Int(_), Value::String(text)) => Value::Int(
+                        text.trim()
+                            .parse()
+                            .map_err(|_| Fault::params("Not a value."))?,
+                    ),
+                    (_, v) => v,
+                };
+                self.globals
+                    .variables
+                    .insert(m[..m.len() - 4].to_owned(), v.clone());
+                Ok(v)
+            }
             m if self.globals.settings.contains_key(m) => Ok(self.globals.settings[m].clone()),
             m if m.ends_with(".set") && self.globals.settings.contains_key(&m[..m.len() - 4]) => {
                 let key = *self
@@ -701,6 +765,7 @@ impl Sim {
             }
             "d.directory.set" | "d.directory_base.set" => t.directory = arg(0),
             "d.priority.set" => t.priority = arg(0).parse().unwrap_or(2),
+            "d.ignore_commands.set" => t.ignore_commands = arg(0).trim() != "0",
             "d.throttle_name.set" if t.is_active => {
                 return Err(Fault::params("Cannot set throttle on active download."));
             }
@@ -790,6 +855,7 @@ fn d_get(t: &SimTorrent, m: &str, args: &[String]) -> R {
         "d.load_date" => Value::Int(t.load_date),
         "d.creation_date" => Value::Int(t.creation_date),
         "d.priority" => Value::Int(t.priority),
+        "d.ignore_commands" => b(t.ignore_commands),
         "d.throttle_name" => t.throttle_name.clone().into(),
         "d.timestamp.started" => Value::Int(t.timestamp_started),
         "d.timestamp.finished" => Value::Int(t.timestamp_finished),

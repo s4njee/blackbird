@@ -464,6 +464,34 @@ fn limits_and_daemon_settings() {
         |e| matches!(e, Event::CommandDone { id: i, .. } if *i == id),
     );
     assert!(matches!(e, Event::CommandDone { error: Some(_), .. }));
+
+    // The seeding ratio group (E26.2): off until a client turns it on, then
+    // on in the daemon and readable by any client; turning it on twice is fine.
+    let id = h.send(Action::ReadDaemon, vec![]);
+    let Event::Daemon(d) = wait_for(&ev, 5, |e| matches!(e, Event::Daemon(_))) else {
+        unreachable!()
+    };
+    assert_eq!(
+        (d.ratio_enabled, d.ratio_min, d.ratio_max, d.ratio_upload),
+        (false, 200, 300, 20 << 20)
+    );
+    wait_for(&ev, 5, done(id));
+    for on in [true, true, false, true] {
+        let id = h.send(Action::SetSeedingRatio(on), vec![]);
+        let e = wait_for(
+            &ev,
+            5,
+            |e| matches!(e, Event::CommandDone { id: i, .. } if *i == id),
+        );
+        assert!(matches!(e, Event::CommandDone { error: None, .. }), "{e:?}");
+        assert_eq!(mock.sim().globals.ratio_enabled, on);
+    }
+    let id = h.send(Action::ReadDaemon, vec![]);
+    let Event::Daemon(d) = wait_for(&ev, 5, |e| matches!(e, Event::Daemon(_))) else {
+        unreachable!()
+    };
+    assert!(d.ratio_enabled);
+    wait_for(&ev, 5, done(id));
 }
 
 #[test]

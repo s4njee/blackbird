@@ -379,3 +379,108 @@ fn serves_fifty_thousand_torrents() {
         }
     });
 }
+
+#[test]
+fn seeding_ratio_group_closes_torrents_once() {
+    let mock = MockServer::start(MockConfig::default().with_torrents(200)).unwrap();
+    let c = Client::new(mock.endpoint());
+    smol::block_on(async {
+        // Variables: insert once, then get and set; a second insert faults like rtorrent.
+        c.call(
+            "method.insert",
+            vec![
+                s(""),
+                s("rstorrent.ratio.enabled"),
+                s("value"),
+                Value::Int(0),
+            ],
+        )
+        .await
+        .unwrap();
+        assert!(
+            c.call(
+                "method.insert",
+                vec![
+                    s(""),
+                    s("rstorrent.ratio.enabled"),
+                    s("value"),
+                    Value::Int(0)
+                ]
+            )
+            .await
+            .is_err()
+        );
+        c.call("rstorrent.ratio.enabled.set", vec![s(""), Value::Int(1)])
+            .await
+            .unwrap();
+        assert_eq!(
+            c.call("rstorrent.ratio.enabled", vec![s("")])
+                .await
+                .unwrap()
+                .as_i64(),
+            Some(1)
+        );
+
+        // Ratio 1.5 with no upload threshold and no maximum.
+        for (key, value) in [("min", 150), ("max", 0), ("upload", 0)] {
+            c.call(
+                &format!("group2.seeding.ratio.{key}.set"),
+                vec![s(""), Value::Int(value)],
+            )
+            .await
+            .unwrap();
+        }
+        let fields = || {
+            vec![
+                s(""),
+                s("main"),
+                s("d.hash="),
+                s("d.state="),
+                s("d.complete="),
+                s("d.ratio="),
+                s("d.ignore_commands="),
+                s("d.is_active="),
+            ]
+        };
+        let before = rows(c.call("d.multicall2", fields()).await.unwrap());
+        let over: Vec<String> = before
+            .iter()
+            .filter(|r| {
+                r[1].as_i64() == Some(1)
+                    && r[2].as_i64() == Some(1)
+                    && r[5].as_i64() == Some(1)
+                    && r[3].as_i64().unwrap() >= 1500
+            })
+            .map(|r| r[0].as_str().unwrap().to_owned())
+            .collect();
+        assert!(
+            !over.is_empty(),
+            "the generated swarm has seeding torrents over ratio 1.5"
+        );
+        c.call("group.seeding.ratio.enable", vec![s("")])
+            .await
+            .unwrap();
+        smol::Timer::after(Duration::from_millis(1300)).await;
+        let after = rows(c.call("d.multicall2", fields()).await.unwrap());
+        for row in &after {
+            let hash = row[0].as_str().unwrap();
+            if over.iter().any(|h| h == hash) {
+                assert_eq!(
+                    (row[1].as_i64(), row[4].as_i64()),
+                    (Some(0), Some(1)),
+                    "{hash} closed and marked"
+                );
+            }
+        }
+        // Started again, a marked torrent stays started.
+        c.call("d.start", vec![s(&over[0])]).await.unwrap();
+        smol::Timer::after(Duration::from_millis(1300)).await;
+        assert_eq!(
+            c.call("d.state", vec![s(&over[0])]).await.unwrap().as_i64(),
+            Some(1)
+        );
+        c.call("group.seeding.ratio.disable", vec![s("")])
+            .await
+            .unwrap();
+    });
+}

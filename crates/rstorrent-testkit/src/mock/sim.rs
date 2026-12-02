@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rtorrent_rpc::Value;
 
@@ -30,6 +30,8 @@ pub struct SimTorrent {
     pub peers_complete: i64,
     pub peers_accounted: i64,
     pub message: String,
+    /// `d.ignore_commands`: set by the ratio group's command so it won't act twice.
+    pub ignore_commands: bool,
     pub custom1: String,
     pub custom: HashMap<String, String>,
     pub load_date: i64,
@@ -121,6 +123,7 @@ impl SimTorrent {
             peers_complete: 0,
             peers_accounted: 0,
             message: String::new(),
+            ignore_commands: false,
             custom1: String::new(),
             custom: HashMap::new(),
             load_date: now,
@@ -150,6 +153,11 @@ pub struct Globals {
     pub throttles: std::collections::BTreeMap<String, (i64, i64)>,
     pub dht_mode: String,
     pub encryption: Vec<String>,
+    /// Variables created with `method.insert` (value or string), by name.
+    pub variables: std::collections::BTreeMap<String, Value>,
+    /// Whether the seeding ratio group's schedule is installed
+    /// (`group.seeding.ratio.enable`); rtorrent can't report it.
+    pub ratio_enabled: bool,
 }
 
 /// Settings the mock exposes like rtorrent 0.15.7 does, with its defaults.
@@ -164,6 +172,10 @@ pub fn default_settings() -> std::collections::BTreeMap<&'static str, Value> {
         ("throttle.max_downloads.global", Value::Int(0)),
         ("directory.default", Value::from("/downloads")),
         ("protocol.pex", Value::Int(1)),
+        // The seeding ratio group, with rtorrent's defaults (percent and bytes).
+        ("group2.seeding.ratio.min", Value::Int(200)),
+        ("group2.seeding.ratio.max", Value::Int(300)),
+        ("group2.seeding.ratio.upload", Value::Int(20 << 20)),
     ]
     .into_iter()
     .collect()
@@ -184,6 +196,10 @@ pub struct Sim {
     pub globals: Globals,
     rng: fastrand::Rng,
     last_tick: Instant,
+    /// How often the ratio group runs while enabled. rtorrent runs it every
+    /// 60 s; the mock defaults to every second so tests don't wait.
+    pub ratio_every: Duration,
+    ratio_checked: Instant,
     epoch: i64,
     started: Instant,
 }
@@ -208,7 +224,11 @@ impl Sim {
                 throttles: Default::default(),
                 dht_mode: "auto".into(),
                 encryption: Vec::new(),
+                variables: Default::default(),
+                ratio_enabled: false,
             },
+            ratio_every: Duration::from_secs(1),
+            ratio_checked: Instant::now(),
             rng: fastrand::Rng::with_seed(seed),
             last_tick: Instant::now(),
             epoch: unix_now(),
@@ -468,6 +488,44 @@ impl Sim {
         }
         self.globals.down_total += (sum_down as f64 * dt) as i64;
         self.globals.up_total += (sum_up as f64 * dt) as i64;
+        if self.globals.ratio_enabled && self.ratio_checked.elapsed() >= self.ratio_every {
+            self.ratio_checked = Instant::now();
+            self.on_ratio();
+        }
+    }
+
+    /// rtorrent's `on_ratio=seeding` (src/command_events.cc, 0.15.7): every
+    /// seeding download not ignoring commands that uploaded at least the
+    /// threshold and reached the minimum ratio, or passed a nonzero maximum,
+    /// gets the group's command, `d.try_close= ;d.ignore_commands.set=1`.
+    pub fn on_ratio(&mut self) {
+        let value = |name: &str| {
+            self.globals
+                .settings
+                .get(name)
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+        };
+        let (min, max, upload) = (
+            value("group2.seeding.ratio.min"),
+            value("group2.seeding.ratio.max"),
+            value("group2.seeding.ratio.upload"),
+        );
+        for t in &mut self.torrents {
+            if !(t.state == 1 && t.is_active && t.complete()) || t.ignore_commands {
+                continue;
+            }
+            let (done, up) = (t.completed_bytes, t.up_total);
+            let reached = up >= upload && up * 100 >= done * min;
+            if !reached && !(max > 0 && up * 100 > done * max) {
+                continue;
+            }
+            t.state = 0;
+            t.is_open = false;
+            t.is_active = false;
+            t.up_rate = 0;
+            t.ignore_commands = true;
+        }
     }
 
     pub fn global_rates(&self) -> (i64, i64) {

@@ -133,7 +133,26 @@ const DAEMON_FIELDS: &[(&str, &str, &str)] = &[
         "throttle.max_downloads.global.set",
     ),
     ("default_dir", "Default save path", "directory.default.set"),
+    // rtorrent's seeding ratio group, shown under Queue (docs/spec/automation.md).
+    (
+        "ratio_min",
+        "…once the ratio reaches (%)",
+        "group2.seeding.ratio.min.set",
+    ),
+    (
+        "ratio_upload",
+        "…and it has uploaded (MiB)",
+        "group2.seeding.ratio.upload.set",
+    ),
+    (
+        "ratio_max",
+        "Or once the ratio passes (%, 0: none)",
+        "group2.seeding.ratio.max.set",
+    ),
 ];
+
+/// Daemon fields shown in the Queue section rather than Daemon.
+const RATIO_FIELDS: [&str; 3] = ["ratio_min", "ratio_upload", "ratio_max"];
 
 const POLL_FIELDS: &[(&str, &str)] = &[
     ("active_secs", "Active torrents (0: auto)"),
@@ -158,6 +177,12 @@ pub fn daemon_value(key: &str, text: &str) -> Result<Value, String> {
         }
         "default_dir" if t.starts_with('/') => Ok(Value::from(t)),
         "default_dir" => Err("Use an absolute path".into()),
+        "ratio_upload" => t
+            .parse::<i64>()
+            .ok()
+            .filter(|v| (0..=1 << 30).contains(v))
+            .map(|mib| Value::Int(mib << 20))
+            .ok_or_else(|| "A whole number of MiB".into()),
         "max_peers_seed" => t
             .parse::<i64>()
             .ok()
@@ -197,6 +222,16 @@ pub fn rc_snippet(d: &DaemonSettings, caps: (u64, u64), encryption: Option<&[&st
     }
     if !d.default_dir.is_empty() {
         out.push(format!("directory.default.set = {}", d.default_dir));
+    }
+    out.push(format!("group2.seeding.ratio.min.set = {}", d.ratio_min));
+    out.push(format!(
+        "group2.seeding.ratio.upload.set = {}",
+        d.ratio_upload
+    ));
+    out.push(format!("group2.seeding.ratio.max.set = {}", d.ratio_max));
+    if d.ratio_enabled {
+        out.push("method.insert = rstorrent.ratio.enabled, value, 1".into());
+        out.push("group.seeding.ratio.enable =".into());
     }
     match encryption {
         Some(opts) => out.push(format!("protocol.encryption.set = {}", opts.join(","))),
@@ -364,6 +399,9 @@ impl SettingsWindow {
             ("max_uploads_global", d.max_uploads_global.to_string()),
             ("max_downloads_global", d.max_downloads_global.to_string()),
             ("default_dir", d.default_dir.clone()),
+            ("ratio_min", d.ratio_min.to_string()),
+            ("ratio_upload", (d.ratio_upload >> 20).to_string()),
+            ("ratio_max", d.ratio_max.to_string()),
         ];
         for (key, v) in values {
             if let Some(f) = self.fields.get(key) {
@@ -833,7 +871,10 @@ impl SettingsWindow {
                 .child(hint("Reading the daemon's settings…", p))
                 .into_any_element();
         };
-        for (key, label, _) in DAEMON_FIELDS.iter().filter(|(k, _, _)| *k != "default_dir") {
+        for (key, label, _) in DAEMON_FIELDS
+            .iter()
+            .filter(|(k, _, _)| *k != "default_dir" && !RATIO_FIELDS.contains(k))
+        {
             col = col.child(self.row(label, key, p, cx));
         }
         let random = d.port_random;
@@ -956,7 +997,48 @@ impl SettingsWindow {
             .child(self.row("Slow below (KiB/s, 0: off)", "q_slow_kib", p, cx))
             .child(self.row("…for at least (minutes)", "q_slow_minutes", p, cx))
             .child(hint("Slow torrents keep running but don't take a slot. Force start (in the context menu) bypasses the queue.", p))
+            .child(self.seeding_ratio(p, cx))
             .into_any_element()
+    }
+
+    /// rtorrent's seeding ratio group (E26.2): the daemon applies it, with or without rstorrent.
+    fn seeding_ratio(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let col = div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .pt(px(8.))
+            .child(section_title("Stop seeding at ratio"));
+        let Some(d) = self.daemon.as_ref().filter(|_| self.connected) else {
+            return col
+                .child(hint("Connect to a daemon to change this.", p))
+                .into_any_element();
+        };
+        let on = d.ratio_enabled;
+        col.child(
+            self.ring(div().id("set-ratio"), "set-ratio", p, cx)
+                .flex()
+                .gap(px(8.))
+                .items_center()
+                .cursor_pointer()
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(SettingsEvent::Daemon {
+                        field: "ratio",
+                        action: Action::SetSeedingRatio(!on),
+                    });
+                    cx.emit(SettingsEvent::Daemon {
+                        field: "read",
+                        action: Action::ReadDaemon,
+                    });
+                }))
+                .child(checkbox(("set-ratio-box", 0usize), on, p))
+                .child("Stop seeding torrents that reached the ratio"),
+        )
+        .child(self.row("…once the ratio reaches (%)", "ratio_min", p, cx))
+        .child(self.row("…and it has uploaded (MiB)", "ratio_upload", p, cx))
+        .child(self.row("Or once the ratio passes (%, 0: none)", "ratio_max", p, cx))
+        .child(hint("rtorrent checks every minute, even when rstorrent isn't running, and stops and closes each seeding torrent past the limit. 200% is a ratio of 2.0. A torrent it stopped keeps seeding if you start it again. The web console edits the same settings.", p))
+        .into_any_element()
     }
 
     fn polling(&self, p: &Palette, cx: &mut App) -> AnyElement {
@@ -1237,6 +1319,9 @@ mod tests {
         assert!(daemon_value("max_peers", "-1").is_err());
         assert_eq!(daemon_value("max_peers_seed", "-1"), Ok(Value::Int(-1)));
         assert!(daemon_value("default_dir", "relative").is_err());
+        assert_eq!(daemon_value("ratio_upload", "20"), Ok(Value::Int(20 << 20)));
+        assert!(daemon_value("ratio_upload", "-1").is_err());
+        assert_eq!(daemon_value("ratio_min", "150"), Ok(Value::Int(150)));
     }
 
     #[test]
@@ -1247,6 +1332,8 @@ mod tests {
             max_peers_seed: -1,
             dht: "disable".into(),
             default_dir: "/downloads".into(),
+            ratio_min: 200,
+            ratio_upload: 20 << 20,
             ..Default::default()
         };
         let s = rc_snippet(&d, (1024 * 1024, 0), Some(ENCRYPTION[1].1));
@@ -1255,5 +1342,14 @@ mod tests {
         assert!(s.contains("dht.mode.set = disable\n"));
         assert!(s.contains("protocol.encryption.set = allow_incoming,try_outgoing,enable_retry\n"));
         assert!(rc_snippet(&d, (0, 0), None).contains("# protocol.encryption.set"));
+        assert!(s.contains("group2.seeding.ratio.upload.set = 20971520\n"));
+        assert!(!s.contains("group.seeding.ratio.enable"));
+        let on = DaemonSettings {
+            ratio_enabled: true,
+            ..d
+        };
+        assert!(rc_snippet(&on, (0, 0), None).contains(
+            "method.insert = rstorrent.ratio.enabled, value, 1\ngroup.seeding.ratio.enable =\n"
+        ));
     }
 }

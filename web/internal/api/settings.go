@@ -161,6 +161,10 @@ func (s *Server) readSettings(ctx context.Context) (map[string]any, error) {
 			}
 		}
 	}
+	if _, known := values[settings.RatioEnabled]; !known {
+		// The variable exists only once a client turned the rule on or off.
+		values[settings.RatioEnabled] = false
+	}
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
 	for _, key := range settings.Catalogue {
@@ -293,6 +297,8 @@ func (s *Server) applySetting(ctx context.Context, key settings.Key, value any) 
 		st.mu.Unlock()
 	case settings.AltEnabled:
 		return s.setAlt(ctx, value.(bool))
+	case settings.RatioEnabled:
+		return s.setRatioGroup(ctx, value.(bool))
 	}
 	if key.Server {
 		st.mu.Lock()
@@ -463,4 +469,32 @@ func (s *Server) rcSnippet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, protocol.RCSnippet{Text: settings.Snippet(values)})
+}
+
+// setRatioGroup turns rtorrent's seeding ratio group on or off and records
+// it where both clients can read it (docs/spec/automation.md).
+func (s *Server) setRatioGroup(ctx context.Context, on bool) error {
+	toggle, flag := "group.seeding.ratio.disable", int64(0)
+	if on {
+		toggle, flag = "group.seeding.ratio.enable", 1
+	}
+	client, err := s.daemon.Client(ctx)
+	if err != nil {
+		return s.daemon.check(err)
+	}
+	results, err := client.Batch(ctx, []rpc.Call{
+		{Method: "method.insert", Params: []any{"", settings.RatioEnabled, "value", int64(0)}},
+		{Method: toggle, Params: []any{""}},
+		{Method: settings.RatioEnabled + ".set", Params: []any{"", flag}},
+	}, nil)
+	if err != nil {
+		return s.daemon.check(err)
+	}
+	// The insert faults when the variable already exists.
+	for _, result := range results[1:] {
+		if result.Fault != nil {
+			return errors.New("rtorrent refused: " + result.Fault.Message)
+		}
+	}
+	return nil
 }

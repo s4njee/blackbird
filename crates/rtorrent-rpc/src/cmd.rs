@@ -655,6 +655,44 @@ pub mod system {
         Call::new("system.library_version", vec![])
     }
 
+    /// The daemon variable recording whether rtorrent's seeding ratio group
+    /// is on (docs/spec/automation.md); a fault means off.
+    pub const RATIO_ENABLED: &str = "rstorrent.ratio.enabled";
+
+    /// The ratio group's values: minimum and maximum ratio in percent, upload threshold in bytes.
+    pub const RATIO_MIN: &str = "group2.seeding.ratio.min";
+    pub const RATIO_UPLOAD: &str = "group2.seeding.ratio.upload";
+    pub const RATIO_MAX: &str = "group2.seeding.ratio.max";
+
+    /// Turn the seeding ratio group on or off and record it, as one multicall.
+    /// The first call faults when the variable exists already; only the
+    /// other two count.
+    pub fn seeding_ratio_switch(on: bool) -> Vec<Call> {
+        vec![
+            Call::new(
+                "method.insert",
+                vec![
+                    Value::from(""),
+                    Value::from(RATIO_ENABLED),
+                    Value::from("value"),
+                    Value::Int(0),
+                ],
+            ),
+            Call::new(
+                if on {
+                    "group.seeding.ratio.enable"
+                } else {
+                    "group.seeding.ratio.disable"
+                },
+                vec![Value::from("")],
+            ),
+            Call::new(
+                format!("{RATIO_ENABLED}.set"),
+                vec![Value::from(""), Value::Int(on as i64)],
+            ),
+        ]
+    }
+
     pub fn dht_statistics() -> Call {
         Call::new("dht.statistics", vec![])
     }

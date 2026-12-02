@@ -188,6 +188,8 @@ pub enum Action {
     SetDaemon(String, Vec<Value>),
     /// Read [`DaemonSettings`]; answered with [`Event::Daemon`].
     ReadDaemon,
+    /// Turn rtorrent's seeding ratio group on or off (E26.2).
+    SetSeedingRatio(bool),
 }
 
 /// How `Action::Move` treats existing data.
@@ -344,6 +346,12 @@ pub struct DaemonSettings {
     pub dht: String,
     pub pex: bool,
     pub default_dir: String,
+    /// rtorrent's seeding ratio group (docs/spec/automation.md): on or off,
+    /// minimum and maximum ratio in percent, upload threshold in bytes.
+    pub ratio_enabled: bool,
+    pub ratio_min: i64,
+    pub ratio_max: i64,
+    pub ratio_upload: i64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1252,6 +1260,7 @@ impl Engine {
                 return r.and(self.soft("global", g));
             }
             Action::ReadDaemon => return self.read_daemon(client, id).await,
+            Action::SetSeedingRatio(on) => return self.set_seeding_ratio(client, id, on).await,
             Action::FilePriorities(_)
             | Action::BanPeers(_)
             | Action::DisconnectPeers(_)
@@ -1387,6 +1396,7 @@ impl Engine {
                 | Action::SetTorrentLimits { .. }
                 | Action::SetDaemon(..)
                 | Action::ReadDaemon
+                | Action::SetSeedingRatio(_)
                 | Action::FilePriorities(_)
                 | Action::BanPeers(_)
                 | Action::DisconnectPeers(_)
@@ -1691,6 +1701,35 @@ impl Engine {
         self.soft("throttle names", back.map(|_| ()))
     }
 
+    async fn set_seeding_ratio(
+        &mut self,
+        client: &Client,
+        id: u64,
+        on: bool,
+    ) -> Result<(), RpcError> {
+        let calls = rtorrent_rpc::cmd::system::seeding_ratio_switch(on);
+        let error = match self.timed(client.multicall(&calls)).await {
+            Ok(r) => r
+                .iter()
+                .skip(1)
+                .find_map(|r| r.as_ref().err())
+                .map(|e| format!("Stop seeding at ratio failed: {e}")),
+            Err(e) if is_transport(&e) => {
+                self.emit(Event::CommandDone {
+                    id,
+                    error: Some(e.to_string()),
+                });
+                return Err(e);
+            }
+            Err(e) => Some(format!("Stop seeding at ratio failed: {e}")),
+        };
+        if let Some(e) = &error {
+            self.note(None, Level::Error, e.clone());
+        }
+        self.emit(Event::CommandDone { id, error });
+        Ok(())
+    }
+
     async fn read_daemon(&mut self, client: &Client, id: u64) -> Result<(), RpcError> {
         use rtorrent_rpc::cmd::system;
         let names = [
@@ -1706,6 +1745,14 @@ impl Engine {
         let mut calls: Vec<Call> = names.iter().map(|n| Call::new(*n, vec![])).collect();
         calls.push(system::dht_statistics());
         calls.push(system::pex());
+        for name in [
+            system::RATIO_ENABLED,
+            system::RATIO_MIN,
+            system::RATIO_MAX,
+            system::RATIO_UPLOAD,
+        ] {
+            calls.push(Call::new(name, vec![Value::from("")]));
+        }
         let r = match self.timed(client.multicall(&calls)).await {
             Ok(r) => r,
             Err(e) if is_transport(&e) => {
@@ -1748,6 +1795,11 @@ impl Engine {
                 .unwrap_or_default()
                 .to_owned(),
             pex: n(9) != 0,
+            // A missing variable (fault) reads as off.
+            ratio_enabled: n(10) != 0,
+            ratio_min: n(11),
+            ratio_max: n(12),
+            ratio_upload: n(13),
         };
         self.emit(Event::Daemon(settings));
         self.emit(Event::CommandDone { id, error: None });

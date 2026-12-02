@@ -1277,10 +1277,12 @@ Behaviour that must not depend on which client is running lives on the daemon, c
 - [ ] Spec in `docs/spec/automation.md` with the exact commands
 - Verify: integration test on Docker: a completing torrent ends up in the label folder
 
-**E26.2 — Stop seeding at ratio** — in progress (story/E26.2-seeding-ratio; pulled forward for E31.1)
+**E26.2 — Stop seeding at ratio** (pulled forward for E31.1)
 `Depends:` W-S5 · `Area:` both clients' settings
-- [ ] Global ratio rule via rtorrent's seeding ratio group (min/max ratio, upload threshold), editable in desktop Preferences › Transfers and web Settings › Queue; same keys, same semantics
+- [x] Global ratio rule via rtorrent's seeding ratio group (min/max ratio, upload threshold), editable in desktop Preferences › Transfers and web Settings › Queue; same keys, same semantics
 - Verify: integration test with the mock's simulated upload
+
+*`docs/spec/automation.md` is the contract: `group2.seeding.ratio.min`/`.max` in percent and `.upload` in bytes, plus a daemon variable `rstorrent.ratio.enabled`, because rtorrent can't report whether the group's schedule is on. Switching is one multicall (insert the variable, enable or disable, set the variable). The rule, read from rtorrent 0.15.7's source, is checked every 60 s; it stops and closes a seeding torrent and sets `d.ignore_commands`, so a torrent you start again keeps seeding. The web console shows it in Settings › Queue (ratios in %, upload in MiB). The desktop shows it in Settings › Queue, which moves to Preferences › Transfers when E25.4 builds that window. Both rc snippets include it. The mock models the group (every second instead of every 60 s), `method.insert` variables and `d.ignore_commands`. Tests: a mock test; a core engine test that switches it on, twice, off and on and reads it back; a Go test where the mock's simulated upload stops every torrent seeding past 1.5 and the snippet follows on and off; and a `settings.spec.ts` case. The desktop's new controls were not checked by eye. Full e2e: 54 passed.*
 
 **E26.3 — Queue ownership lease → ADR-0012**
 `Depends:` W-S5, E14.8 · `Area:` `rstorrent-core/src/queue.rs`, `web/internal/engine/queue.go`

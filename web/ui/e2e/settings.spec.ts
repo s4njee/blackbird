@@ -88,6 +88,35 @@ test("queue limits persist and the lease state is visible", async ({ page }) => 
   await expect(page.getByRole("textbox", { name: "Max active seeds" })).toHaveValue("4");
 });
 
+test("stop seeding at ratio is saved in rtorrent and read back (E26.2)", async ({ page }) => {
+  await signIn(page, "/settings/queue");
+  const on = page.getByRole("checkbox", { name: "Stop seeding at ratio" });
+  const min = page.getByRole("textbox", { name: "…once the ratio reaches" });
+  const max = page.getByRole("textbox", { name: "Or once the ratio passes" });
+  const upload = page.getByRole("textbox", { name: "…and it has uploaded" });
+  await expect(on).not.toBeChecked();
+  await expect(min).toHaveValue("200");
+  await expect(upload).toHaveValue("20");
+  // Limits no mock torrent reaches, so other specs keep their seeding torrents.
+  await min.fill("99999");
+  await max.fill("0");
+  await upload.fill("1048576");
+  await on.check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Save results" }).getByRole("listitem")).toHaveCount(4);
+  await page.reload();
+  await expect(on).toBeChecked();
+  await expect(min).toHaveValue("99999");
+  await expect(upload).toHaveValue("1048576");
+  const snippet = await (await page.request.get("/api/v1/settings/rc-snippet")).json();
+  expect(snippet.text).toContain("group.seeding.ratio.enable =");
+  await on.uncheck();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Save results" }).getByRole("listitem")).toHaveCount(1);
+  await page.reload();
+  await expect(on).not.toBeChecked();
+});
+
 test("directory rules and label preferences persist, and rename relabels torrents", async ({ page }) => {
   await signIn(page, "/settings/directories");
   await expect(page.getByRole("heading", { name: "Download roots" })).toBeVisible();
