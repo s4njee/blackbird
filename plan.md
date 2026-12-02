@@ -1655,7 +1655,7 @@ Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a cl
 
 *Done 2026-12-02. `make` runs `make check` (scripts/check-deps.sh: tools, pkg-config modules, Go and Node versions, then the apt, dnf, pacman or brew command), then rtorrent (rebuilt only when `third_party/rtorrent` changes), the server (`pnpm build`, then `go build -trimpath -tags ui_dist` with the version from `git describe`), the desktop app and CLI (`packaging/linux/install.sh` lays out the desktop entry and icons on Linux), and the licences. Parts run in order (`.NOTPARALLEL`); each builds in parallel inside. `dist/` is laid out like a prefix, so `make install PREFIX=` copies it and `make uninstall` removes exactly those files. A clean clone on this Arch machine built in 1 min 44 s (24 threads, warm cargo registry, cold target) into 25 files; `blackbird version`, `blackbird-cli` and the bundled `rtorrent -h` ran, and install/uninstall into a temporary prefix left 25 files, then none. CI's new `build` job runs `make check`, `make`, the binaries and `make install` on ubuntu-24.04 and macos-14; it hasn't run yet (no remote), so the macOS build, and E34.1's Homebrew paths with it, are unverified until it does. The README's install section is now `make check`, `make && make install`.*
 
-**E34.3 — Container build**
+**E34.3 — Container build** — in progress (story/E34.3-container-build)
 `Depends:` E34.2 · `Area:` `docker/build/`
 - [ ] `make dist-docker` builds the Linux artifacts in a pinned builder image (static rtorrent with musl); CI's release builds use it
 - Verify: two builds of one commit produce the same files
