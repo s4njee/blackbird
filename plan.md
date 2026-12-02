@@ -323,7 +323,8 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M19 Desktop v2 look** | D | Restyle to frames 2a | E24 | Desktop matches 2a side by side; desktop NFRs unchanged | not started |
 | **M20 Desktop v2 features** | D | Servers, SSH, Connect sheet, Preferences, tray, notifications | E25 | Two servers connected at once, one over SSH | not started |
 | **M21 Shared behaviour & 2.0 release** | all | Daemon-side automation, interop, release | E26, E27 | Desktop and web on one daemon for 24 h without fighting; 2.0 tagged | not started |
-| **M22 Wave 1: daily-driver parity** | W | Close the gaps that send ruTorrent and qBittorrent users back ([backlog.md](backlog.md) Wave 1); ships as 2.1 | E28–E32 | Sonarr adds a torrent through the qBittorrent API into the incomplete folder; it moves on finish, seeds to its share limit and stops; tags and views find it, the General and Why? tabs explain it, its files download from the browser, and the status bar shows the port open | not started |
+| **M22 Wave 1: daily-driver parity** | W | Close the gaps that send ruTorrent and qBittorrent users back ([backlog.md](backlog.md) Wave 1); ships as 2.1 | E28–E32 | Sonarr adds a torrent through the qBittorrent API into the incomplete folder; it moves on finish, seeds to its share limit and stops; tags and views find it, the General and Why? tabs explain it, its files download from the browser, and the status bar shows the port open | done (2026-12-02) |
+| **M23 Installation** | all | One name, one build, rtorrent bundled and started by Blackbird, release builds for Linux and macOS ([backlog-docs.md](backlog-docs.md) phase 1) | E33–E36, E27.1 | On a clean Linux and a clean Mac: `git clone`, `make`, `blackbird init`, `blackbird serve`, add a torrent and watch it download; the same from a release archive | not started |
 
 ### 6.2 Lanes and dependencies
 
@@ -340,6 +341,7 @@ M10 ──┬──▶ M11 ──▶ M12 ──▶ M13 ────────�
 - **W-back** (Go) and **W-front** (SolidJS) run in parallel after M10. W-front develops against `fakelive` (E12.6), a tiny server that speaks the protocol with synthetic data; it switches to the real server once E15.3 lands. M15's actions need E15.4–E15.6, M16 needs E15.7, M17 needs E15.8.
 - **D** depends only on E12.4 (tokens) and can start as soon as that story is done.
 - E26 (shared automation) needs M12 and M20; E27 needs everything else.
+- **M23** (installation) comes before the docs wiki in [backlog-docs.md](backlog-docs.md), which is written against it. It pulls E27.1 (licence) forward.
 - **M22** (backlog Wave 1, release 2.1) runs on both web lanes once M17 is done and doesn't block 2.0. E31.1 builds on E26.2 and E31.3 on E26.1, so those two E26 stories may be pulled forward on the W-back lane.
 
 ---
@@ -1313,7 +1315,7 @@ Behaviour that must not depend on which client is running lives on the daemon, c
 
 #### Epic E27: 2.0 release
 
-**E27.1 — Licence** — `Depends:` Q6
+**E27.1 — Licence** — `Depends:` Q6 (pulled forward for M23; decided 2026-12-02: MIT)
 - [ ] A licence chosen and added; PKGBUILD placeholders replaced; third-party notices for fonts and dependencies (`cargo deny`, `go-licenses`, `pnpm licenses`)
 
 **E27.2 — v1 leftovers**
@@ -1594,6 +1596,97 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 *Full e2e: 60 passed.*
 
+
+---
+
+### M23 — Installation
+
+Phase 1 of [`backlog-docs.md`](backlog-docs.md): installing Blackbird takes a clone and one build, or a release archive, and Blackbird runs its own rtorrent. Decided on 2026-12-02:
+- **Licence:** MIT for Blackbird. The bundled rtorrent stays GPL-2.0-or-later as a separate executable (see backlog-docs.md for the conditions).
+- **Name:** everything a person sees or types is **Blackbird**. The `rstorrent.*` keys stored inside rtorrent (tags, limits, queue positions, the move rule) are a wire format and keep their names.
+- **rtorrent:** Blackbird starts and supervises a bundled rtorrent unless pointed at an existing one.
+- **Platforms:** Linux (x86_64, aarch64) and macOS (arm64, x86_64).
+
+#### Epic E33: One name
+
+**E33.1 — Rust: crates, binaries and the desktop app**
+`Depends:` — · `Area:` `crates/`, `Cargo.toml`, `packaging/`
+- [ ] Crates `blackbird-app`, `blackbird-core`, `blackbird-cli`, `blackbird-testkit` (`rtorrent-rpc` keeps its name: it is rtorrent's client); binaries `blackbird-desktop` and `blackbird-cli`
+- [ ] Config, state and crash folders, the keyring service and the desktop app's IDs move to `blackbird`; on first start the old folders and keyring entries are copied over, with a log line
+- Verify: workspace tests; a test that an old config folder migrates
+
+**E33.2 — Web: module, binary, environment and folders**
+`Depends:` — · `Area:` `web/`
+- [ ] Go module `blackbird/web`; binary `blackbird`; `RSTORRENT_WEB_*` → `BLACKBIRD_*` (old names still read, with a warning); default config, data and state folders move to `blackbird`, migrated on first start
+- [ ] Cookies, log fields, the UI's title and storage keys say Blackbird; existing sessions survive the upgrade
+- Verify: Go and UI tests; full e2e; a test that an old state folder migrates
+
+**E33.3 — Packaging and docs**
+`Depends:` E33.1, E33.2 · `Area:` `packaging/`, `README.md`, `web/README.md`
+- [ ] AUR packages `blackbird` and `blackbird-git`, the desktop entry, icons and AppImage named Blackbird; READMEs describe Blackbird
+- Verify: `makepkg` and the AppImage script build from a clean checkout
+
+#### Epic E34: One build
+
+**E34.1 — rtorrent from pinned source**
+`Depends:` — · `Area:` `third_party/rtorrent/`, `docker/`
+- [ ] `third_party/rtorrent/build.sh` fetches the tagged libtorrent and rtorrent releases, checks recorded SHA-256 sums, and builds them into `dist/libexec/blackbird/rtorrent` on Linux and macOS (Homebrew or MacPorts libraries on macOS)
+- [ ] The Docker harness builds from the same script
+- Verify: the script on Debian, Fedora, Arch and macOS; the harness's integration tests
+
+**E34.2 — One `make`**
+`Depends:` E34.1, E33 · `Area:` `Makefile`
+- [ ] Top-level `make` builds rtorrent, the web UI, the server and the desktop app into `dist/`; `make check` lists missing toolchains and libraries with each platform's install command; `make install PREFIX=`
+- Verify: a clean clone builds on Linux and macOS in CI
+
+**E34.3 — Container build**
+`Depends:` E34.2 · `Area:` `docker/build/`
+- [ ] `make dist-docker` builds the Linux artifacts in a pinned builder image (static rtorrent with musl); CI's release builds use it
+- Verify: two builds of one commit produce the same files
+
+#### Epic E35: Blackbird runs rtorrent
+
+**E35.1 — Managed rtorrent → ADR-0014**
+`Depends:` E34.1 · `Area:` `web/internal/daemon/`
+- [ ] Without `[daemon] url`, `blackbird serve` writes an rtorrent config (RPC socket private to the user, session and download folders, port, DHT and PeX), starts the bundled rtorrent, restarts it with backoff and stops it cleanly; an existing rtorrent still works with `url`
+- Verify: Go tests against the built rtorrent: start, crash and restart, clean stop with the session kept
+
+**E35.2 — First run**
+`Depends:` E35.1 · `Area:` `web/cmd/`
+- [ ] `blackbird init` asks for (or takes flags for) the downloads folder, port and first user, writes `config.toml` and prints the console's address
+- Verify: an end-to-end test from an empty home folder to a signed-in console
+
+**E35.3 — Running as a service**
+`Depends:` E35.1 · `Area:` `web/cmd/`, `packaging/`
+- [ ] `blackbird service install` writes a systemd user unit on Linux and a launchd agent on macOS
+- Verify: both on CI runners
+
+**E35.4 — The desktop app and the managed rtorrent**
+`Depends:` E35.1, E33.1 · `Area:` `crates/blackbird-app`
+- [ ] The desktop app finds and connects to the managed rtorrent, and offers to start one when no server is installed
+- Verify: a desktop engine test against a managed rtorrent
+
+#### Epic E36: Releases
+
+**E36.1 — Third-party notices**
+`Depends:` E27.1 · `Area:` `scripts/`, `THIRD_PARTY_NOTICES.md`
+- [ ] Notices for every Rust, Go and JavaScript dependency built into the binaries, the bundled fonts, and the rtorrent stack, generated by a script; CI fails when they're out of date or a licence isn't allowed
+- Verify: the script's check mode in CI
+
+**E36.2 — Release builds**
+`Depends:` E34, E35.1, E36.1 · `Area:` `.github/workflows/`
+- [ ] On a tag: archives for Linux x86_64 and aarch64 and macOS arm64 and x86_64 with `blackbird`, `blackbird-cli`, the bundled rtorrent and the licences; the AppImage; a container image; `SHA256SUMS`; the rtorrent and libtorrent source tarballs and build script attached
+- Verify: a tag on a fork produces the release
+
+**E36.3 — Install smoke test**
+`Depends:` E36.2, E35.2 · `Area:` `.github/workflows/`
+- [ ] From source and from the release archive, on clean Debian, Fedora, Arch and macOS: `init`, `serve`, sign in, add a torrent seeded by a second rtorrent and watch it finish
+- Verify: the workflow
+
+**E36.4 — Upgrades and uninstalling**
+`Depends:` E33, E35.1 · `Area:` `docs/`, `Makefile`
+- [ ] A newer release keeps config, sessions and rtorrent's session; `make uninstall` and package removal leave downloads alone
+- Verify: an upgrade test from the previous release
 
 ---
 

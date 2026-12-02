@@ -52,6 +52,8 @@ GitHub itself has no rule against it; many projects ship GPL binaries in release
 
 ## Decisions needed first
 
+**Decided on 2026-12-02:** MIT for Blackbird; everything renamed to Blackbird; Blackbird starts its bundled rtorrent; Linux and macOS first. Phase 1 is now plan.md's **M23** (E33–E36, with E27.1).
+
 | Decision | Options | Recommendation |
 |---|---|---|
 | **Blackbird's licence** (E27.1) | GPL-3.0, AGPL-3.0, MIT/Apache-2.0, … | Pick before the first release; anything works with bundled rtorrent as an aggregate. |
