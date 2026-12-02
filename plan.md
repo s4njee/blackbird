@@ -325,7 +325,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M21 Shared behaviour & 2.0 release** | all | Daemon-side automation, interop, release | E26, E27 | Desktop and web on one daemon for 24 h without fighting; 2.0 tagged | not started |
 | **M22 Wave 1: daily-driver parity** | W | Close the gaps that send ruTorrent and qBittorrent users back ([backlog.md](backlog.md) Wave 1); ships as 2.1 | E28–E32 | Sonarr adds a torrent through the qBittorrent API into the incomplete folder; it moves on finish, seeds to its share limit and stops; tags and views find it, the General and Why? tabs explain it, its files download from the browser, and the status bar shows the port open | done (2026-12-02) |
 | **M23 Installation** | all | One name, one build, rtorrent bundled and started by Blackbird, release builds for Linux and macOS ([backlog-docs.md](backlog-docs.md) phase 1) | E33–E36, E27.1 | On a clean Linux and a clean Mac: `git clone`, `make`, `blackbird init`, `blackbird serve`, add a torrent and watch it download; the same from a release archive | done (2026-12-02); macOS and the GitHub workflows unverified until the repository is on GitHub |
-| **M24 Documentation** | all | A VitePress wiki for users, published on GitHub Pages, written against M23's installation ([backlog-docs.md](backlog-docs.md) phase 2) | E37–E39 | The site builds in CI and deploys to GitHub Pages from `main`; a new user installs, runs and uses Blackbird from it alone; every screenshot is live and every reference page generated | in progress |
+| **M24 Documentation** | all | A VitePress wiki for users, published on GitHub Pages, written against M23's installation ([backlog-docs.md](backlog-docs.md) phase 2) | E37–E39 | The site builds in CI and deploys to GitHub Pages from `main`; a new user installs, runs and uses Blackbird from it alone; every screenshot is live and every reference page generated | done (2026-12-02); the site deploys to GitHub Pages on the first push to `main` with Pages set to "GitHub Actions" |
 
 ### 6.2 Lanes and dependencies
 
@@ -1787,15 +1787,21 @@ Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who
 
 #### Epic E39: Upkeep
 
-**E39.1 — Troubleshooting and FAQ** — in progress (story/E39-upkeep, with E39.2)
+**Status: done (2026-12-02).**
+
+**E39.1 — Troubleshooting and FAQ**
 `Depends:` E38.2 · `Area:` `docs-site/`
-- [ ] From the README's troubleshooting list, the Why? tab's answers, the port check and common rtorrent problems, each with what to check
+- [x] From the README's troubleshooting list, the Why? tab's answers, the port check and common rtorrent problems, each with what to check
 - Verify: site build
 
-**E39.2 — Keeping the docs current** — in progress (story/E39-upkeep)
+*Done 2026-12-02. `running/troubleshooting.md`: where each log is (server, managed rtorrent, per torrent, desktop crashes); eleven common problems with what to check (the README's list, a port in use, magnets with DHT off, no download roots, a full disk, a move that didn't happen); the Why? tab's answers from docs/spec/why.md with their fixes; and a short FAQ (remote rtorrent, what keeps running, both clients at once, exposing the console). The port check is its own page (Port forwarding).*
+
+**E39.2 — Keeping the docs current**
 `Depends:` E37.1 · `Area:` `plan.md`, `docs-site/`
-- [ ] §8's Definition of Done asks for user docs on behaviour changes; a changelog page per release
+- [x] §8's Definition of Done asks for user docs on behaviour changes; a changelog page per release
 - Verify: review
+
+*Done 2026-12-02. §8 now asks for the guide's page, a changelog line under "Unreleased" and retaken screenshots in the same branch as a change users see, with the generated reference refreshed by the tests. `docs-site/changelog.md` (in the top navigation) has the Unreleased section for the first release: installing, the rename, the web console's Wave 1 features and the licence. Versioned docs wait for releases worth keeping, as backlog-docs.md D1.8 says.*
 
 ---
 
@@ -1809,6 +1815,7 @@ Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who
 - Keyboard-reachable with a visible focus state; text contrast ≥ 4.5:1
 - Protocol changes: schema, `protocol.md`, generated TS types and Go DTOs updated together (CI enforces)
 - User-facing changes: README or docs updated; the story's italic note records measured numbers and anything that differs from the criteria
+- Behaviour a user sees: the user guide (`docs-site/`) updated in the same branch: its page, a changelog line under "Unreleased", and `pnpm -C web/ui shots` when the console's look changed; generated reference pages are refreshed by running the tests with `BLACKBIRD_UPDATE_DOCS=1` (E39.2)
 
 ---
 

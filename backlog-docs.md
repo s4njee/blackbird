@@ -6,6 +6,8 @@ Installation comes first on purpose: documentation written for today's install s
 
 It is a backlog, not a plan: items graduate into `plan.md` as epics when they are picked up, as in [backlog.md](backlog.md#graduating-an-item).
 
+**Status (2026-12-02):** both phases are done, as plan.md's M23 (installation: E33–E36 and E27.1) and M24 (the wiki: E37–E39). What's left needs the repository on GitHub: the first runs of the release, build and docs workflows (including the macOS builds and the GitHub Pages deployment).
+
 **Contents**
 1. [Can a Blackbird release include rtorrent?](#can-a-blackbird-release-include-rtorrent)
 2. [Where we start from](#where-we-start-from)

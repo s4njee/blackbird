@@ -73,6 +73,7 @@ export default defineConfig({
       },
       { text: "Reference", link: "/reference/" },
       { text: "Developing", link: "/developing/" },
+      { text: "Changelog", link: "/changelog" },
     ],
     sidebar,
     search: { provider: "local" },
