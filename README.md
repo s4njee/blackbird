@@ -6,6 +6,8 @@ Blackbird is a client for [rtorrent](https://github.com/rakshasa/rtorrent) 0.15,
 - **The desktop app** (`blackbird-desktop`): a native app written in Rust with [GPUI](https://www.gpui.rs) and the mkit component kit. It connects to rtorrent directly (first-run dialog, profiles, keyring) and has the same live table, filters, detail pane, limits, queue and notifications.
 - **The CLI** (`blackbird-cli`): a headless client for scripts and debugging.
 
+**User guide:** [s4njee.github.io/blackbird](https://s4njee.github.io/blackbird/), built from [docs-site/](docs-site/) and published to GitHub Pages from `main`.
+
 **Status:** the web console and desktop app are in daily use; [plan.md](plan.md) tracks the work. Milestone M23 is making installation one build with rtorrent included, and M24 a user guide published on GitHub Pages. The finished desktop v1 plan is in [docs/plans/desktop-v1.md](docs/plans/desktop-v1.md).
 
 ## Install

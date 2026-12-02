@@ -13,15 +13,25 @@ const minPoll = 250 * time.Millisecond
 // Polling overrides the engine's tier intervals (ADR-0003). Unset keys keep
 // the defaults, several of which scale with the number of torrents.
 type Polling struct {
-	Visible    Duration `toml:"visible"`
-	Active     Duration `toml:"active"`
-	Full       Duration `toml:"full"`
-	Static     Duration `toml:"static"`
-	Swarm      Duration `toml:"swarm"`
-	Global     Duration `toml:"global"`
-	Detail     Duration `toml:"detail"`
+	// Visible: torrents on screen in a browser. Default 1s.
+	Visible Duration `toml:"visible"`
+	// Active: torrents moving data. Default 1s, 2s above 5,000 torrents.
+	Active Duration `toml:"active"`
+	// Full: every torrent. Default 5s, then a second per 1,000 torrents from 5,000 (minimum 10s).
+	Full Duration `toml:"full"`
+	// Static: fields that rarely change (names, sizes). Default 10m.
+	Static Duration `toml:"static"`
+	// Swarm: seed and peer counts. Default 1m, longer while rtorrent is slow.
+	Swarm Duration `toml:"swarm"`
+	// Global: totals and rates for the status bar. Default 1s.
+	Global Duration `toml:"global"`
+	// Detail: the open detail tab. Default 1s.
+	Detail Duration `toml:"detail"`
+	// IdleActive: Active while no browser is open. Default 5s.
 	IdleActive Duration `toml:"idle_active"`
-	IdleFull   Duration `toml:"idle_full"`
+	// IdleFull: Full while no browser is open. Default 30s.
+	IdleFull Duration `toml:"idle_full"`
+	// IdleGlobal: Global while no browser is open. Default 5s.
 	IdleGlobal Duration `toml:"idle_global"`
 }
 

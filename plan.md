@@ -1726,23 +1726,29 @@ Phase 2 of [`backlog-docs.md`](backlog-docs.md): a VitePress wiki for people who
 
 #### Epic E37: The site
 
-E37.1–E37.3 share a branch: the site's navigation links to the generated reference pages, so none of the three builds alone.
+**Status: done (2026-12-02).** The site builds, deploys from `main` once the repository is on GitHub, and its reference pages fail the tests when they drift. E37.1–E37.3 shared a branch: the site's navigation links to the generated reference pages, so none of the three builds alone.
 
-**E37.1 — Skeleton and GitHub Pages** — in progress (story/E37.1-docs-site, with E37.2 and E37.3)
+**E37.1 — Skeleton and GitHub Pages**
 `Depends:` E33 · `Area:` `docs-site/`, `.github/workflows/docs.yml`
-- [ ] VitePress (pinned) built with pnpm in `docs-site/`: local search, Blackbird's logo and colours (light and dark, from `design/tokens.json`), "edit this page" links, a link check that fails the build
-- [ ] `.github/workflows/docs.yml` builds the site on pull requests and on pushes to `main`, and deploys `main` to GitHub Pages with `actions/upload-pages-artifact` and `actions/deploy-pages` (Pages source: GitHub Actions); `base` is the repository's project path, and the README links to the site
+- [x] VitePress (pinned) built with pnpm in `docs-site/`: local search, Blackbird's logo and colours (light and dark, from `design/tokens.json`), "edit this page" links, a link check that fails the build
+- [x] `.github/workflows/docs.yml` builds the site on pull requests and on pushes to `main`, and deploys `main` to GitHub Pages with `actions/upload-pages-artifact` and `actions/deploy-pages` (Pages source: GitHub Actions); `base` is the repository's project path, and the README links to the site
 - Verify: `pnpm -C docs-site build` and a preview of the built site under the project path; the workflow's build job
 
-**E37.2 — Structure** — in progress (story/E37.1-docs-site)
+*Done 2026-12-02. VitePress 1.6.4 (the current stable; 2.0 is in alpha) and Vue 3.5.46, pinned, with their own lockfile and `allowBuilds` for esbuild. The dark palette is read from `design/tokens.json` at build time; light mode uses darker ambers (#b45309 on white, AA) because the token accent is 2.1:1 there. Dead internal links fail the build (checked with a deliberately broken link); `localhost` examples are exempt. The workflow builds with `DOCS_BASE=/<repo>/` and the repository from the event, uploads the artifact on `main` only and deploys it in a `github-pages` environment; it hasn't run yet: this repository has no remote, and Pages' source has to be set to "GitHub Actions" once it does. Built with `DOCS_BASE=/blackbird/`, every link carried the prefix and `vitepress preview` served the pages, assets and icon under `/blackbird/` (404 elsewhere). The README links to https://s4njee.github.io/blackbird/, the expected address.*
+
+**E37.2 — Structure**
 `Depends:` E37.1 · `Area:` `docs-site/`
-- [ ] The sections and pages of backlog-docs.md D1.2 exist with navigation and a sidebar; pages not yet written say what they will cover
+- [x] The sections and pages of backlog-docs.md D1.2 exist with navigation and a sidebar; pages not yet written say what they will cover
 - Verify: site build; link check
 
-**E37.3 — Generated reference** — in progress (story/E37.1-docs-site)
+*Done 2026-12-02. Eight sections and 45 pages (`.vitepress/sidebar.json` drives both the sidebar and the "Using it" menu). Pages not yet written list what they will cover in an info box. The Getting started pages already have their text (written against E35's `init`/`serve`); their screenshots and the step-by-step check on a clean machine are E38.2.*
+
+**E37.3 — Generated reference**
 `Depends:` E37.2 · `Area:` `docs-site/reference/`, `scripts/`, `web/`
-- [ ] `config.toml` from the Go config structs and comments; settings from the settings catalogue; the CLIs from their `--help`; the HTTP and live API from `protocol/schema.json` and `protocol.md`; a check fails when a generated page is out of date
+- [x] `config.toml` from the Go config structs and comments; settings from the settings catalogue; the CLIs from their `--help`; the HTTP and live API from `protocol/schema.json` and `protocol.md`; a check fails when a generated page is out of date
 - Verify: the generator's check mode in CI
+
+*Done 2026-12-02. Each page is rendered by a test in the package that owns its facts, so CI's existing Go and Rust test jobs are the check: `config.md` (the config package's structs and doc comments, read with go/parser; config fields without comments got them), `settings.md` (the catalogue), `cli.md` (each `blackbird` command's own `-h`), `desktop-cli.md` (a Rust test running `blackbird-cli --help` for each command, with the environment cleared so clap's `[env: …]` values don't leak), `api.md` (protocol.md plus a table per schema type) and `qbittorrent.md` (docs/spec, links pointed at GitHub), and `rtorrent.md` (the managed rc, the move rule's rc lines and the queue rc). `internal/docsref.Check` fails a test when its page differs; `BLACKBIRD_UPDATE_DOCS=1` rewrites. It caught a real case while writing this: a comment edited after generating left `config.md` stale. No separate generator to run: `scripts/` wasn't needed.*
 
 #### Epic E38: Pictures and guides
 

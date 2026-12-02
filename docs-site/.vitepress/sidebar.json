@@ -1,0 +1,226 @@
+{
+  "guide": {
+    "text": "Getting started",
+    "items": [
+      {
+        "text": "What Blackbird is",
+        "link": "/guide/"
+      },
+      {
+        "text": "Installing",
+        "link": "/guide/install"
+      },
+      {
+        "text": "First run",
+        "link": "/guide/first-run"
+      },
+      {
+        "text": "Using your own rtorrent",
+        "link": "/guide/existing-rtorrent"
+      },
+      {
+        "text": "Upgrading",
+        "link": "/guide/upgrading"
+      }
+    ]
+  },
+  "console": {
+    "text": "Web console",
+    "items": [
+      {
+        "text": "The torrent list",
+        "link": "/console/"
+      },
+      {
+        "text": "Filters, labels, tags and views",
+        "link": "/console/filters"
+      },
+      {
+        "text": "Adding torrents",
+        "link": "/console/adding"
+      },
+      {
+        "text": "The detail panel",
+        "link": "/console/detail"
+      },
+      {
+        "text": "Moving and downloading data",
+        "link": "/console/data"
+      },
+      {
+        "text": "Statistics",
+        "link": "/console/statistics"
+      },
+      {
+        "text": "Keyboard shortcuts",
+        "link": "/console/shortcuts"
+      },
+      {
+        "text": "Settings",
+        "link": "/console/settings"
+      }
+    ]
+  },
+  "desktop": {
+    "text": "Desktop app",
+    "items": [
+      {
+        "text": "Connecting",
+        "link": "/desktop/"
+      },
+      {
+        "text": "The main window",
+        "link": "/desktop/window"
+      },
+      {
+        "text": "Settings",
+        "link": "/desktop/settings"
+      },
+      {
+        "text": "Notifications and the tray",
+        "link": "/desktop/notifications"
+      }
+    ]
+  },
+  "automation": {
+    "text": "Automation",
+    "items": [
+      {
+        "text": "Share limits",
+        "link": "/automation/share-limits"
+      },
+      {
+        "text": "Seeding ratio",
+        "link": "/automation/seeding-ratio"
+      },
+      {
+        "text": "Move on complete",
+        "link": "/automation/move-on-complete"
+      },
+      {
+        "text": "The incomplete folder",
+        "link": "/automation/incomplete-folder"
+      },
+      {
+        "text": "Watched folders",
+        "link": "/automation/watched-folders"
+      },
+      {
+        "text": "The download queue",
+        "link": "/automation/queue"
+      }
+    ]
+  },
+  "integrations": {
+    "text": "Integrations",
+    "items": [
+      {
+        "text": "Sonarr, Radarr and others",
+        "link": "/integrations/arr"
+      },
+      {
+        "text": "Reverse proxies and base paths",
+        "link": "/integrations/reverse-proxy"
+      },
+      {
+        "text": "TLS",
+        "link": "/integrations/tls"
+      },
+      {
+        "text": "Signing in through a proxy",
+        "link": "/integrations/proxy-sign-in"
+      }
+    ]
+  },
+  "running": {
+    "text": "Running it",
+    "items": [
+      {
+        "text": "Users and sessions",
+        "link": "/running/users"
+      },
+      {
+        "text": "Port forwarding",
+        "link": "/running/port-forwarding"
+      },
+      {
+        "text": "Security model",
+        "link": "/running/security"
+      },
+      {
+        "text": "Backups",
+        "link": "/running/backups"
+      },
+      {
+        "text": "Logs and troubleshooting",
+        "link": "/running/troubleshooting"
+      }
+    ]
+  },
+  "reference": {
+    "text": "Reference",
+    "items": [
+      {
+        "text": "Overview",
+        "link": "/reference/"
+      },
+      {
+        "text": "config.toml",
+        "link": "/reference/config"
+      },
+      {
+        "text": "Settings",
+        "link": "/reference/settings"
+      },
+      {
+        "text": "The blackbird command",
+        "link": "/reference/cli"
+      },
+      {
+        "text": "The blackbird-cli command",
+        "link": "/reference/desktop-cli"
+      },
+      {
+        "text": "HTTP and live API",
+        "link": "/reference/api"
+      },
+      {
+        "text": "qBittorrent API",
+        "link": "/reference/qbittorrent"
+      },
+      {
+        "text": "rtorrent configuration",
+        "link": "/reference/rtorrent"
+      },
+      {
+        "text": "Glossary",
+        "link": "/reference/glossary"
+      }
+    ]
+  },
+  "developing": {
+    "text": "Developing",
+    "items": [
+      {
+        "text": "Building",
+        "link": "/developing/"
+      },
+      {
+        "text": "Testing",
+        "link": "/developing/testing"
+      },
+      {
+        "text": "The Docker harness",
+        "link": "/developing/docker"
+      },
+      {
+        "text": "The mock daemon",
+        "link": "/developing/mock"
+      },
+      {
+        "text": "Specs and design decisions",
+        "link": "/developing/specs"
+      }
+    ]
+  }
+}

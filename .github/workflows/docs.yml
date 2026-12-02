@@ -1,0 +1,60 @@
+# The user guide (docs-site/, plan E37.1): built on every pull request that touches it, and
+# published to GitHub Pages from main. In the repository's settings, Pages' source must be
+# "GitHub Actions".
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs-site/**", "design/tokens.json", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["docs-site/**", "design/tokens.json", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push waits rather than cancelling one half done.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # "last updated" dates come from git history
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: docs-site/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: docs-site/pnpm-lock.yaml
+      - run: pnpm -C docs-site install --frozen-lockfile
+      # Dead internal links fail the build.
+      - run: pnpm -C docs-site build
+        env:
+          DOCS_BASE: /${{ github.event.repository.name }}/
+          DOCS_REPOSITORY: ${{ github.repository }}
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs-site/.vitepress/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
