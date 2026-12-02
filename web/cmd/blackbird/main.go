@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -15,6 +16,7 @@ import (
 
 	"blackbird/web/internal/api"
 	"blackbird/web/internal/config"
+	managed "blackbird/web/internal/daemon"
 )
 
 // Release builds can set version with -ldflags '-X main.version=...'.
@@ -58,7 +60,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		if len(args) != 1 {
 			return errors.New("version takes no arguments")
 		}
-		_, err := fmt.Fprintf(stdout, "blackbird %s\n", version)
+		if _, err := fmt.Fprintf(stdout, "blackbird %s\n", version); err != nil {
+			return err
+		}
+		// The bundled rtorrent is GPL software: say which one and where its source is (E36.1).
+		if binary, err := managed.FindBinary(""); err == nil {
+			fmt.Fprintf(stdout, "rtorrent %s at %s\n", cmp.Or(managed.Version(binary), "(unknown version)"), binary)
+			_, err = fmt.Fprintln(stdout, "rtorrent is GPL-2.0-or-later; the source of the bundled build is published with each Blackbird release (rtorrent-source-*.tar.gz)")
+			return err
+		}
+		_, err := fmt.Fprintln(stdout, "rtorrent: none found (Blackbird uses [daemon] url, or install the bundled one)")
 		return err
 	case "config":
 		if len(args) < 2 || args[1] != "check" {

@@ -6,16 +6,17 @@
 # Every image is pinned to an exact tag; bump them together with rust-toolchain.toml,
 # web/go.mod's toolchain and the Node version CI uses.
 
-# rtorrent, fully static against musl, so it runs on any Linux.
+# rtorrent, fully static against musl, so it runs on any Linux. build.sh --static builds the
+# libraries it links (zlib, OpenSSL, libcurl, ncurses) from pinned sources, and --sources
+# collects every source tarball for the release (E36.1); only a toolchain comes from Alpine.
 FROM alpine:3.22.2 AS rtorrent
-RUN apk add --no-cache build-base pkgconf curl linux-headers \
-        curl-dev curl-static openssl-dev openssl-libs-static zlib-dev zlib-static \
-        ncurses-dev ncurses-static nghttp2-static nghttp3-static brotli-static zstd-static \
-        libpsl-static libidn2-static libunistring-static c-ares-dev
+RUN apk add --no-cache build-base perl linux-headers pkgconf curl
+# OpenSSL records its build date unless given one (reproducible builds, E34.3).
+ENV SOURCE_DATE_EPOCH=0
 COPY third_party/rtorrent/ /src/third_party/rtorrent/
 RUN BLACKBIRD_RTORRENT_CACHE=/src/third_party/rtorrent/.cache \
     BLACKBIRD_RTORRENT_WORK=/build/rtorrent \
-    /src/third_party/rtorrent/build.sh --static --dist /dist
+    /src/third_party/rtorrent/build.sh --static --dist /dist --sources /source
 
 FROM golang:1.27.4-trixie AS go
 FROM node:26.13.1-trixie-slim AS node
@@ -44,5 +45,8 @@ ARG VERSION=dev
 RUN make server desktop licences DIST=/dist VERSION=${VERSION}
 COPY --from=rtorrent /dist/ /dist/
 
+# dist-docker/: the programs as dist/ lays them out, and source/ with rtorrent's complete
+# source, which a release attaches separately.
 FROM scratch AS dist
 COPY --from=build /dist/ /
+COPY --from=rtorrent /source/ /source/
