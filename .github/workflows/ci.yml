@@ -184,10 +184,12 @@ jobs:
       - run: cargo test -p blackbird-testkit --features integration --test integration --locked
 
   bench:
-    name: performance gate (> 15% slower than benches/baseline.json fails)
+    name: performance gate (> 15% slower than the previous commit fails)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: System libraries for GPUI
         run: |
           sudo apt-get update
@@ -196,9 +198,29 @@ jobs:
             libx11-xcb-dev libxcb1-dev libfontconfig-dev libfreetype-dev libssl-dev pkg-config
       - uses: dtolnay/rust-toolchain@1.98.0
       - uses: Swatinem/rust-cache@v2
+      # GitHub's runners differ by up to 2x between runs, so a stored baseline means nothing
+      # here: benchmark the commit this one is compared with (a pull request's base, else the
+      # previous commit) on the same machine first.
+      - name: Benchmark the previous commit
+        id: before
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          [ -n "$base" ] || base=$(git rev-parse HEAD^ 2>/dev/null || true)
+          if [ -z "$base" ] || ! git worktree add ../before "$base" 2>/dev/null; then
+            echo "No previous commit to compare with; reporting only."; exit 0
+          fi
+          cd ../before
+          if CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo bench --locked -p blackbird-core -p blackbird-app \
+              --bench scale --bench table -- --warm-up-time 1 --measurement-time 3 --save-baseline before; then
+            echo "compare=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "The previous commit's benchmarks didn't build; reporting only."
+          fi
       - run: cargo bench --locked -p blackbird-core -p blackbird-app --bench scale --bench table -- --warm-up-time 1 --measurement-time 3
-      - run: python3 scripts/bench_check.py
-      # The raw results, to record a new baseline on this runner class (bench_check.py --update).
+      - if: steps.before.outputs.compare == 'yes'
+        run: python3 scripts/bench_check.py --against before
+      - if: steps.before.outputs.compare != 'yes'
+        run: python3 scripts/bench_check.py || true
       - if: always()
         uses: actions/upload-artifact@v5
         with:
