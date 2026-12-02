@@ -1343,7 +1343,7 @@ Every story keeps the web NFRs (§5): anything that adds work per torrent per se
 
 #### Epic E29: Organise
 
-**E29.1 — More status views** (backlog B1.1)
+**E29.1 — More status views** (backlog B1.1) — in progress (story/E29.1-status-views)
 `Depends:` E18.4 · `Area:` `web/internal/api/targets.go`, `web/ui/src/lib/table/`, `features/sidebar/`
 - [ ] Sidebar status groups gain Completed, Active (transferring now), Inactive, Queued and Stalled, beside the existing ones; definitions in `docs/spec/status.md`
 - [ ] Groups may overlap, so faceted counting counts each group's predicate rather than one group per torrent; the property test against a brute-force filter still passes
