@@ -15,9 +15,9 @@ use blackbird_core::{
     Action, Config, EngineHandle, Event, InfoHash, Profile, SecretStore, Store, engine,
 };
 use gpui::{
-    AnyElement, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, Hsla, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render, SharedString,
-    Styled, Subscription, Task, Window, div, prelude::*, px,
+    AnyElement, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, FontWeight, Hsla,
+    IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render,
+    SharedString, Styled, Subscription, Task, Window, div, prelude::*, px,
 };
 use mkit::context_menu::{ContextMenu, ItemSelected, MenuItem};
 use mkit::text_field::{InputChanged, TextField};
@@ -37,12 +37,15 @@ use crate::table::filter::{Filter, StatusFilter, TrackerFilter};
 use crate::table::view::{
     COMPACT_ROW_HEIGHT, Phase, ROW_HEIGHT, TableEvent, TorrentDrag, TorrentTable,
 };
-use crate::theme::{self, AppTheme, Palette, ThemeChoice, palette};
+use crate::theme::{self, Palette, ThemeChoice, palette};
 use crate::ui::{dot, icon, icon_button, numerals, tab_stop};
 use blackbird_core::queue::QueueMove;
 
 #[path = "source_list.rs"]
 mod source_list;
+
+/// A boxed click handler, for buttons built in a loop or closure.
+type ClickHandler = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
 
 enum Splitter {
     Sidebar { start_x: Pixels, start_width: f32 },
@@ -1338,24 +1341,32 @@ impl Shell {
                         .focus_visible(move |s| s.border_2().border_color(ring))
                 },
             )
-            .h(px(26.))
-            .px(px(6.))
+            .h(px(30.))
+            .flex_none()
+            .px(px(10.))
             .flex()
             .items_center()
-            .gap(px(4.))
-            .rounded(px(4.))
+            .gap(px(6.))
+            .rounded(px(7.))
+            .border_1()
+            .border_color(if on { p.accent_bright } else { p.border })
+            .text_size(px(12.))
             .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
-            .when(!on, move |d| d.hover(move |s| s.bg(hover)))
+            .when(!on, move |d| {
+                d.text_color(p.text_muted).hover(move |s| s.bg(hover))
+            })
             .when(connected, |d| {
                 d.cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| this.set_alt(!on, cx)))
             })
             .when(!connected, |d| d.opacity(0.4))
             .tooltip(move |_, cx| cx.new(|_| crate::ui::TooltipView(tip.clone())).into())
-            .child(icon("gauge", 16., if on { p.accent_text } else { p.text }))
-            .when(on, |d| {
-                d.child(div().text_size(px(11.)).child("Alt limits on"))
-            })
+            .child(icon(
+                "turtle",
+                14.,
+                if on { p.accent_bright } else { p.text_muted },
+            ))
+            .child(if on { "Limits on" } else { "Limits off" })
             .into_any_element()
     }
 
@@ -1365,7 +1376,19 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let has_sel = !self.table.read(cx).model.selection.is_empty();
+        let connected = matches!(self.connection, Some(ConnectionState::Connected(_)));
+        // v1's other toolbar actions live here now, with their shortcuts (E24.3).
         let items = vec![
+            MenuItem::new("magnet", "Add magnet link…")
+                .shortcut(keys("secondary-u"))
+                .disabled(!connected),
+            MenuItem::new("queue-up", "Move up in queue")
+                .shortcut(keys("secondary-up"))
+                .disabled(!(has_sel && connected)),
+            MenuItem::new("queue-down", "Move down in queue")
+                .shortcut(keys("secondary-down"))
+                .disabled(!(has_sel && connected)),
             MenuItem::new("settings", "Settings…").shortcut(keys("secondary-,")),
             MenuItem::new("connection", "Connection…"),
             MenuItem::new("alt", "Alternative speed limits")
@@ -1378,6 +1401,9 @@ impl Shell {
         let sub = cx.subscribe_in(&menu, window, |this, _, ev: &ItemSelected, window, cx| {
             this.menu = None;
             match ev.0.as_str() {
+                "magnet" => this.open_add(Mode::Links, Vec::new(), Vec::new(), window, cx),
+                "queue-up" => this.send(Action::QueueMove(QueueMove::Up), cx),
+                "queue-down" => this.send(Action::QueueMove(QueueMove::Down), cx),
                 "settings" => this.open_settings(window, cx),
                 "connection" => this.show_connection_dialog(window, cx),
                 "alt" => {
@@ -1622,11 +1648,6 @@ impl Shell {
             }
         }
         cx.notify();
-    }
-
-    /// Free space where new torrents land (local profiles only, E9.2).
-    fn free_space(&self) -> Option<u64> {
-        self.disk_space().map(|(avail, _)| avail)
     }
 
     /// Available and total bytes on the disk where new torrents land (local profiles only).
@@ -2044,31 +2065,6 @@ impl Shell {
         cx.notify();
     }
 
-    fn open_theme_menu(
-        &mut self,
-        ev: &MouseDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let current = self.state.theme;
-        let items = ThemeChoice::ALL
-            .iter()
-            .map(|c| MenuItem::new(format!("{c:?}"), c.label()).checked(*c == current))
-            .collect();
-        let menu = cx.new(|_| ContextMenu::controlled(items, true).anchor_at(ev.position));
-        let sub = cx.subscribe_in(&menu, window, |this, _, ev: &ItemSelected, window, cx| {
-            if let Some(choice) = ThemeChoice::ALL.iter().find(|c| format!("{c:?}") == ev.0) {
-                this.state.theme = *choice;
-                theme::apply(*choice, window.appearance(), cx);
-                this.save_state();
-            }
-            this.menu = None;
-            cx.notify();
-        });
-        self.menu = Some((menu, sub));
-        cx.notify();
-    }
-
     fn mouse_move(&mut self, ev: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
         let Some(s) = &self.splitter else { return };
         if ev.pressed_button != Some(MouseButton::Left) {
@@ -2097,129 +2093,224 @@ impl Shell {
 
     // ------------------------------------------------------------------ toolbar
 
+    /// The 52 px toolbar (E24.3, frame 2a): the current view's title, the torrent actions,
+    /// alternative limits, the rates, search, the menu and the inspector toggle.
     fn toolbar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let has_sel = !self.table.read(cx).model.selection.is_empty();
-        let sep = || div().w(px(1.)).h(px(16.)).mx(px(4.)).bg(p.border);
         let connected = matches!(self.connection, Some(ConnectionState::Connected(_)));
+        let can_act = has_sel && connected;
+        let filter = &self.state.filter;
+        let title: SharedString = match (&filter.status, &filter.category, &filter.tracker) {
+            (Some(sf), _, _) => sf.label().into(),
+            (None, Some(c), _) if c.is_empty() => "Unlabeled".into(),
+            (None, Some(c), _) => c.clone().into(),
+            (None, None, Some(TrackerFilter::Failing)) => "All trackers failing".into(),
+            (None, None, Some(TrackerFilter::Group(g))) => g.clone().into(),
+            (None, None, None) => "All torrents".into(),
+        };
+        let server = self
+            .profile
+            .as_ref()
+            .map(|pr| pr.name.as_str())
+            .unwrap_or("Not connected");
+        let total = self.store.read().unwrap().len();
+        let subtitle = format!(
+            "{server} · {total} {}",
+            if total == 1 { "torrent" } else { "torrents" }
+        );
+        let border = p.border;
+        let pill = move || {
+            div()
+                .h(px(30.))
+                .flex()
+                .flex_none()
+                .items_center()
+                .rounded(px(7.))
+                .border_1()
+                .border_color(border)
+        };
+        let seg = |id: &'static str,
+                   icon_name: &'static str,
+                   label: &'static str,
+                   tip: String,
+                   color: Hsla,
+                   enabled: bool,
+                   on_click: ClickHandler| {
+            tab_stop(
+                icon_button(id, icon_name, label, tip, color, p, enabled, on_click)
+                    .w(px(34.))
+                    .h(px(28.))
+                    .rounded(px(6.)),
+                self.stops.get(id).filter(|_| enabled),
+                p,
+            )
+        };
+        let actions = pill()
+            .p(px(1.))
+            .gap(px(1.))
+            .child(seg(
+                "tb-add",
+                "plus",
+                "Add torrent file",
+                format!("Add torrent file  {}", keys("secondary-o")),
+                p.text,
+                connected,
+                Box::new(cx.listener(|this, _, window, cx| this.pick_torrent_files(window, cx))),
+            ))
+            .child(seg(
+                "tb-resume",
+                "play",
+                "Resume selected",
+                format!("Resume  {}", keys("secondary-r")),
+                p.text,
+                can_act,
+                Box::new(cx.listener(|this, _, _, cx| this.send(Action::Start, cx))),
+            ))
+            .child(seg(
+                "tb-pause",
+                "pause",
+                "Pause selected",
+                format!("Pause  {}", keys("secondary-p")),
+                p.text,
+                can_act,
+                Box::new(cx.listener(|this, _, _, cx| this.send(Action::Pause, cx))),
+            ))
+            .child(seg(
+                "tb-remove",
+                "delete",
+                "Remove selected",
+                format!(
+                    "Remove  {}   ·   with data  {}",
+                    keys("delete"),
+                    keys("shift-delete")
+                ),
+                p.text,
+                can_act,
+                Box::new(cx.listener(|this, _, window, cx| this.request_remove(false, window, cx))),
+            ));
+        let rate_color = |c: Hsla| if connected { c } else { p.text_dim };
+        let rates = numerals(pill())
+            .id("tb-rates")
+            .debug_selector(|| "tb-rates".into())
+            .when_some(
+                self.stops.get("tb-rates").filter(|_| connected).cloned(),
+                |d, h| {
+                    let ring = p.focus;
+                    d.track_focus(&h)
+                        .focus_visible(move |s| s.border_2().border_color(ring))
+                },
+            )
+            .px(px(10.))
+            .gap(px(12.))
+            .text_size(px(12.))
+            .cursor_pointer()
+            .hover({
+                let hover = p.control_hover;
+                move |s| s.bg(hover)
+            })
+            .tooltip({
+                let cap = |v: u64| {
+                    if v == 0 {
+                        "no cap".to_owned()
+                    } else {
+                        format::rate(v)
+                    }
+                };
+                let tip: SharedString = format!(
+                    "Speed limits: ↓ {} ↑ {}  ·  Session: ↓ {} ↑ {}",
+                    cap(self.global.down_limit),
+                    cap(self.global.up_limit),
+                    format::bytes(self.global.down_total),
+                    format::bytes(self.global.up_total)
+                )
+                .into();
+                move |_, cx| cx.new(|_| crate::ui::TooltipView(tip.clone())).into()
+            })
+            .on_click(cx.listener(|this, _, window, cx| this.global_limits(window, cx)))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(icon("triangle-down", 10., rate_color(p.accent_bright)))
+                    .child(format::rate(self.global.down_rate)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(icon("triangle-up", 10., rate_color(p.rate_up)))
+                    .child(format::rate(self.global.up_rate)),
+            );
+        let inspector_on = self.state.detail_visible;
+        let inspector = tab_stop(
+            icon_button(
+                "tb-inspector",
+                "info",
+                "Inspector",
+                format!("Inspector  {}", keys("secondary-i")),
+                if inspector_on {
+                    p.accent_text
+                } else {
+                    p.text_muted
+                },
+                p,
+                true,
+                cx.listener(|this, _, _, cx| {
+                    this.state.detail_visible = !this.state.detail_visible;
+                    this.save_state();
+                    cx.notify();
+                }),
+            )
+            .size(px(30.))
+            .rounded(px(7.))
+            .border_1()
+            .border_color(p.border)
+            .when(inspector_on, |d| d.bg(p.accent)),
+            self.stops.get("tb-inspector"),
+            p,
+        );
         div()
             .flex()
-            .flex_wrap()
             .flex_none()
             .items_center()
-            .gap(px(4.))
-            .px(px(8.))
-            .py(px(6.))
-            .min_h(px(28.))
+            .gap(px(8.))
+            .h(px(52.))
+            .pl(px(16.))
+            .pr(px(10.))
             .border_b_1()
             .border_color(p.border)
-            .bg(p.background)
-            .child(tab_stop(
-                icon_button(
-                    "tb-add",
-                    "plus",
-                    "Add torrent file",
-                    format!("Add torrent file  {}", keys("secondary-o")),
-                    p.text,
-                    p,
-                    connected,
-                    cx.listener(|this, _, window, cx| this.pick_torrent_files(window, cx)),
-                ),
-                self.stops.get("tb-add").filter(|_| connected),
-                p,
-            ))
-            .child(tab_stop(
-                icon_button(
-                    "tb-magnet",
-                    "link",
-                    "Add magnet link",
-                    format!("Add magnet link  {}", keys("secondary-u")),
-                    p.text,
-                    p,
-                    connected,
-                    cx.listener(|this, _, window, cx| {
-                        this.open_add(Mode::Links, Vec::new(), Vec::new(), window, cx)
-                    }),
-                ),
-                self.stops.get("tb-magnet").filter(|_| connected),
-                p,
-            ))
-            .child(sep())
-            .child(tab_stop(
-                icon_button(
-                    "tb-resume",
-                    "play",
-                    "Resume selected",
-                    format!("Resume  {}", keys("secondary-r")),
-                    p.text,
-                    p,
-                    has_sel && connected,
-                    cx.listener(|this, _, _, cx| this.send(Action::Start, cx)),
-                ),
-                self.stops.get("tb-resume").filter(|_| has_sel && connected),
-                p,
-            ))
-            .child(tab_stop(
-                icon_button(
-                    "tb-pause",
-                    "pause",
-                    "Pause selected",
-                    format!("Pause  {}", keys("secondary-p")),
-                    p.text,
-                    p,
-                    has_sel && connected,
-                    cx.listener(|this, _, _, cx| this.send(Action::Pause, cx)),
-                ),
-                self.stops.get("tb-pause").filter(|_| has_sel && connected),
-                p,
-            ))
-            .child(tab_stop(
-                icon_button(
-                    "tb-remove",
-                    "trash",
-                    "Remove selected",
-                    format!(
-                        "Remove  {}   ·   with data  {}",
-                        keys("delete"),
-                        keys("shift-delete")
+            .bg(p.toolbar)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(80.))
+                    .overflow_hidden()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .id("tb-title")
+                            .debug_selector(|| "tb-title".into())
+                            .text_size(px(13.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(title),
+                    )
+                    .child(
+                        numerals(div())
+                            .text_size(px(11.))
+                            .text_color(p.text_muted)
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(subtitle),
                     ),
-                    p.danger,
-                    p,
-                    has_sel && connected,
-                    cx.listener(|this, _, window, cx| this.request_remove(false, window, cx)),
-                ),
-                self.stops.get("tb-remove").filter(|_| has_sel && connected),
-                p,
-            ))
-            .child(sep())
-            .child(tab_stop(
-                icon_button(
-                    "tb-up",
-                    "arrow-up",
-                    "Move up in queue",
-                    format!("Move up in queue  {}", keys("secondary-up")),
-                    p.text,
-                    p,
-                    has_sel && connected,
-                    cx.listener(|this, _, _, cx| this.send(Action::QueueMove(QueueMove::Up), cx)),
-                ),
-                self.stops.get("tb-up").filter(|_| has_sel && connected),
-                p,
-            ))
-            .child(tab_stop(
-                icon_button(
-                    "tb-down",
-                    "arrow-down",
-                    "Move down in queue",
-                    format!("Move down in queue  {}", keys("secondary-down")),
-                    p.text,
-                    p,
-                    has_sel && connected,
-                    cx.listener(|this, _, _, cx| this.send(Action::QueueMove(QueueMove::Down), cx)),
-                ),
-                self.stops.get("tb-down").filter(|_| has_sel && connected),
-                p,
-            ))
-            .child(div().flex_1().min_w(px(24.)))
+            )
+            .child(actions)
+            .child(self.alt_button(p, connected, cx))
+            .child(rates)
             .child(
                 div()
                     .id("search-box")
@@ -2230,7 +2321,8 @@ impl Shell {
                         this.clear_filter(window, cx)
                     }))
                     .relative()
-                    .w(px(240.))
+                    .flex_none()
+                    .w(px(220.))
                     .child(self.search.clone())
                     .child(div().absolute().left(px(8.)).top(px(7.)).child(icon(
                         "search",
@@ -2238,50 +2330,15 @@ impl Shell {
                         p.text_muted,
                     ))),
             )
-            .child(
-                numerals(div())
-                    .id("tb-rates")
-                    .debug_selector(|| "tb-rates".into())
-                    .when_some(
-                        self.stops.get("tb-rates").filter(|_| connected).cloned(),
-                        |d, h| {
-                            let ring = p.focus;
-                            d.track_focus(&h)
-                                .focus_visible(move |s| s.border_2().border_color(ring))
-                        },
-                    )
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, window, cx| this.global_limits(window, cx)))
-                    .flex()
-                    .items_center()
-                    .gap(px(12.))
-                    .ml(px(8.))
-                    .text_size(px(12.))
-                    .text_color(p.text)
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.))
-                            .child(icon("arrow-down", 14., p.success))
-                            .child(format::rate(self.global.down_rate)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.))
-                            .child(icon("arrow-up", 14., p.text_muted))
-                            .child(format::rate(self.global.up_rate)),
-                    ),
-            )
-            .child(self.alt_button(p, connected, cx))
             .child(tab_stop(
                 icon_button(
                     "tb-settings",
-                    "settings",
+                    "more",
                     "Menu",
-                    format!("Settings  {}", keys("secondary-,")),
+                    format!(
+                        "Menu: magnet links, queue, settings  {}",
+                        keys("secondary-,")
+                    ),
                     p.text_muted,
                     p,
                     true,
@@ -2289,10 +2346,13 @@ impl Shell {
                     cx.listener(|this, ev: &gpui::ClickEvent, window, cx| {
                         this.open_gear_menu(ev.position(), window, cx)
                     }),
-                ),
+                )
+                .size(px(30.))
+                .rounded(px(7.)),
                 self.stops.get("tb-settings"),
                 p,
             ))
+            .child(inspector)
     }
 
     // ------------------------------------------------------------------ sidebar
@@ -2309,16 +2369,14 @@ impl Shell {
     fn ensure_stops(&mut self, cx: &mut Context<Self>) {
         for id in [
             "tb-add",
-            "tb-magnet",
             "tb-resume",
             "tb-pause",
             "tb-remove",
-            "tb-up",
-            "tb-down",
-            "search",
-            "tb-rates",
             "tb-alt",
+            "tb-rates",
+            "search",
             "tb-settings",
+            "tb-inspector",
             "st-all",
         ] {
             self.ensure_stop(id, cx);
@@ -2393,12 +2451,21 @@ impl Shell {
 
     // ------------------------------------------------------------------ status bar
 
+    /// The status bar (E24.3, frame 2a): connection, transport and latency, and how many
+    /// torrents are shown, then DHT, the port and the session's ratio.
     fn status_bar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let (conn_color, conn_text): (Hsla, SharedString) = match &self.connection {
-            Some(ConnectionState::Connected(r)) => (
-                p.success,
-                format!("Connected · rtorrent {}", r.client_version).into(),
-            ),
+        let (conn_color, conn_text): (Hsla, String) = match &self.connection {
+            Some(ConnectionState::Connected(_)) => {
+                let mut t = "Connected".to_owned();
+                if let Some(transport) = self.profile.as_ref().map(|pr| transport(&pr.url)) {
+                    t.push_str(" · ");
+                    t.push_str(transport);
+                }
+                if let Some(l) = self.stats.and_then(|s| s.latency) {
+                    t.push_str(&format!(" · {} ms", l.as_millis().max(1)));
+                }
+                (p.success, t)
+            }
             Some(ConnectionState::Connecting) => (p.warning, "Connecting…".into()),
             Some(ConnectionState::Reconnecting {
                 attempt, retry_in, ..
@@ -2407,81 +2474,62 @@ impl Shell {
                 format!(
                     "Reconnecting… (attempt {attempt}, next in {}s)",
                     retry_in.as_secs()
-                )
-                .into(),
+                ),
             ),
             None => (p.danger, "Not connected".into()),
         };
+        let version = match &self.connection {
+            Some(ConnectionState::Connected(r)) => format!("rtorrent {}", r.client_version),
+            _ => String::new(),
+        };
         let total = self.store.read().unwrap().len();
         let shown = self.table.read(cx).model.len();
-        let cap = |v: u64| {
-            if v == 0 {
-                "no cap".to_owned()
-            } else {
-                format!("cap {}", format::rate(v))
-            }
+        let ratio = if self.global.down_total == 0 {
+            "—".to_owned()
+        } else {
+            format!(
+                "{:.2}",
+                self.global.up_total as f64 / self.global.down_total as f64
+            )
         };
-        let stale = !matches!(self.connection, Some(ConnectionState::Connected(_)));
-        let rate_color = if stale { p.text_dim } else { p.text };
-        let theme_name = cx.global::<AppTheme>().name;
         numerals(div())
             .flex_none()
             .flex()
-            .flex_wrap()
             .items_center()
-            .gap(px(16.))
-            .h(px(24.))
-            .px(px(10.))
+            .gap(px(18.))
+            .h(px(28.))
+            .px(px(14.))
             .border_t_1()
             .border_color(p.border)
-            .bg(p.background)
+            .bg(p.toolbar)
             .text_color(p.text_muted)
             .text_size(px(11.))
             .overflow_hidden()
+            .whitespace_nowrap()
             .child(
                 div()
                     .id("status-connection")
+                    .debug_selector(|| "status-connection".into())
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .text_color(conn_color)
                     .cursor_pointer()
+                    .tooltip(move |_, cx| {
+                        cx.new(|_| crate::ui::TooltipView(version.clone().into()))
+                            .into()
+                    })
                     .on_click(
                         cx.listener(|this, _, window, cx| this.show_connection_dialog(window, cx)),
                     )
                     .child(dot(conn_color))
                     .child(conn_text),
             )
-            .child(match self.global.dht_nodes {
-                Some(n) => format!("DHT {n} nodes"),
-                None => "DHT off".into(),
-            })
-            .child(if self.global.listen_port > 0 {
-                let open = self
-                    .incoming_seen
-                    .is_some_and(|t| t.elapsed() < Duration::from_secs(30 * 60));
-                format!(
-                    "Port {} {}",
-                    self.global.listen_port,
-                    if open {
-                        "open"
-                    } else {
-                        "(reachability unknown)"
-                    }
-                )
-            } else {
-                "Port —".into()
-            })
-            .children(
-                self.free_space()
-                    .map(|b| format!("Free {}", format::bytes(b))),
-            )
             .child(
                 match (self.table.read(cx).phase, self.stats.map(|s| s.torrents)) {
                     // E4.6: the count arrives before the rows do.
                     (Phase::Loading, Some(n)) if n > 0 => format!("Loading {n} torrents…"),
                     (Phase::Loading, _) => "Loading torrents…".to_owned(),
-                    _ => format!("{shown} of {total} torrents"),
+                    _ => format!("{shown} of {total} shown"),
                 },
             )
             .children(
@@ -2496,49 +2544,48 @@ impl Shell {
                     .map(|d| format!("frame p95 {:.1} ms", d.as_secs_f64() * 1e3)),
             )
             .child(div().flex_1())
-            .child(
-                div()
-                    .id("status-theme")
-                    .cursor_pointer()
-                    .on_mouse_down(MouseButton::Left, cx.listener(Self::open_theme_menu))
-                    .child(format!("Theme: {theme_name}")),
-            )
-            .child(
-                div()
-                    .id("status-down")
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, window, cx| this.global_limits(window, cx)))
-                    .flex()
-                    .gap(px(4.))
-                    .text_color(rate_color)
-                    .child(format!("↓ {}", format::rate(self.global.down_rate)))
-                    .child(
-                        div()
-                            .text_color(p.text_muted)
-                            .child(format!("({})", cap(self.global.down_limit))),
-                    ),
-            )
-            .child(
-                div()
-                    .id("status-up")
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, window, cx| this.global_limits(window, cx)))
-                    .flex()
-                    .gap(px(4.))
-                    .text_color(rate_color)
-                    .child(format!("↑ {}", format::rate(self.global.up_rate)))
-                    .child(
-                        div()
-                            .text_color(p.text_muted)
-                            .child(format!("({})", cap(self.global.up_limit))),
-                    ),
-            )
-            .child(format!(
-                "Session ↓ {} · ↑ {}",
-                format::bytes(self.global.down_total),
-                format::bytes(self.global.up_total)
-            ))
+            .child(match self.global.dht_nodes {
+                Some(n) => format!("DHT {} nodes", thousands(n)),
+                None => "DHT off".into(),
+            })
+            .child(if self.global.listen_port > 0 {
+                let open = self
+                    .incoming_seen
+                    .is_some_and(|t| t.elapsed() < Duration::from_secs(30 * 60));
+                format!(
+                    "Port {}{}",
+                    self.global.listen_port,
+                    if open { " open" } else { "" }
+                )
+            } else {
+                "Port —".into()
+            })
+            .child(format!("Ratio {ratio}"))
     }
+}
+
+/// How a profile reaches rtorrent, for the status bar.
+fn transport(url: &str) -> &'static str {
+    match url.split_once("://").map(|(scheme, _)| scheme) {
+        Some("scgi") => "SCGI/TCP",
+        Some("unix") => "Unix socket",
+        Some("http" | "https") => "HTTP XML-RPC",
+        Some("ssh") => "SCGI over SSH",
+        _ => "rtorrent",
+    }
+}
+
+/// 1204 → "1,204".
+fn thousands(n: i64) -> String {
+    let digits = n.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    if n < 0 { format!("-{out}") } else { out }
 }
 
 /// A magnet URI for copying.
@@ -2934,6 +2981,16 @@ fn disk_space(path: &std::path::Path) -> Option<(u64, u64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn status_bar_words() {
+        assert_eq!(transport("scgi://127.0.0.1:5000"), "SCGI/TCP");
+        assert_eq!(transport("unix:///run/rtorrent.sock"), "Unix socket");
+        assert_eq!(transport("https://seedbox/RPC2"), "HTTP XML-RPC");
+        assert_eq!(thousands(1204), "1,204");
+        assert_eq!(thousands(412), "412");
+        assert_eq!(thousands(1_234_567), "1,234,567");
+    }
 
     #[test]
     fn magnet_links() {

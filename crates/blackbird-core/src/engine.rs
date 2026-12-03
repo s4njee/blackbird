@@ -377,6 +377,8 @@ pub struct PollStats {
     pub full_interval: Duration,
     /// 0 = normal; each level doubles the Full and Swarm intervals.
     pub backoff_level: u32,
+    /// The fastest RPC in the last 10 s (the small global poll), close to the round trip.
+    pub latency: Option<Duration>,
 }
 
 #[derive(Debug, Clone)]
@@ -821,6 +823,7 @@ impl Engine {
                     active_interval: active_every,
                     full_interval: self.backoff(self.config.full_interval_for(n)),
                     backoff_level: self.backoff_level,
+                    latency: self.rpc_times.iter().map(|(_, d)| *d).min(),
                 };
                 self.emit(Event::Stats(stats));
                 due_tick = now + Duration::from_secs(1);

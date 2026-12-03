@@ -1201,10 +1201,12 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 **E24.3 — Unified toolbar and status bar**
 `Depends:` E24.1 · `Area:` `src/shell.rs`, `src/ui.rs`
-- [ ] 52px toolbar: title (current filter) + subtitle (`server · N torrents`), 34×30 radius-7 buttons Add, Resume, Pause, Remove, alt-limits toggle ("Limits off"/"Limits on" with a turtle icon, pressed state), ▼/▲ rates, search, inspector toggle (⌘I)
-- [ ] Status bar: `Connected · <transport> · <latency>` · `N of M shown` · DHT · Port · Ratio
-- [ ] Queue up/down and other v1 toolbar actions move to the menu/context menu and keep their shortcuts
+- [x] 52px toolbar: title (current filter) + subtitle (`server · N torrents`), 34×30 radius-7 buttons Add, Resume, Pause, Remove, alt-limits toggle ("Limits off"/"Limits on" with a turtle icon, pressed state), ▼/▲ rates, search, inspector toggle (⌘I)
+- [x] Status bar: `Connected · <transport> · <latency>` · `N of M shown` · DHT · Port · Ratio
+- [x] Queue up/down and other v1 toolbar actions move to the menu/context menu and keep their shortcuts
 - Verify: `cargo test -p blackbird-app`
+
+*Done 2026-12-03. The toolbar is 52 px on the design's toolbar ground: the title is the active Library group, label or tracker ("All torrents" otherwise) over `server · N torrents`; Add, Resume, Pause and Remove sit in one bordered group of 34×30 buttons (Remove uses a new ⌫-style `delete` icon); "Limits off/on" has a new `turtle` icon and an accent pressed state; the rates pill shows ▼ in the accent and ▲ in `rate/up`, opens the global limits on click and carries the caps and session totals in its tooltip (they were in v1's status bar). The gear became a ⋯ menu holding Add magnet link (⌘U), Move up/down in queue (⌘↑/⌘↓), Settings, Connection, Alternative limits, Pause all and Resume all; every shortcut is unchanged. The inspector button toggles the detail pane with a pressed state; ⌘I is bound (⌘J still works) and listed in Settings with ⌘B for the source list. The status bar reads `Connected · SCGI/TCP · 1 ms` (transport from the profile URL; latency is the engine's fastest RPC in the last 10 s, new in `PollStats`), `N of M shown`, then DHT nodes with thousands separators, the port ("open" once an incoming peer was seen) and the session ratio (uploaded ÷ downloaded). v1's status-bar theme menu is gone (themes stay in Settings), and its free-space figure moved to the source list's disk footer. The loading count, "polling slowed" and the perf-run frame time still appear when they apply. `cargo test -p blackbird-app`: all pass, plus a unit test for the transport names and number grouping.*
 
 **E24.4 — Table**
 `Depends:` E24.1 · `Area:` `src/table/`

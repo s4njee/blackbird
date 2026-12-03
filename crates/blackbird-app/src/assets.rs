@@ -37,6 +37,9 @@ const FILES: &[(&str, &[u8])] = embed!(
     "icons/triangle-up.svg",
     "icons/alert.svg",
     "icons/info.svg",
+    "icons/turtle.svg",
+    "icons/delete.svg",
+    "icons/more.svg",
 );
 
 const FONTS: &[&[u8]] = &[

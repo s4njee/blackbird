@@ -116,6 +116,14 @@ pub const SHORTCUTS: &[Shortcut] = &[
         label: "Alternative speed limits",
     },
     Shortcut {
+        keys: "secondary-i",
+        label: "Show or hide the inspector",
+    },
+    Shortcut {
+        keys: "secondary-b",
+        label: "Show or hide the source list",
+    },
+    Shortcut {
         keys: "secondary-,",
         label: "Settings",
     },
@@ -142,6 +150,7 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("secondary-up", QueueUp, Some(WINDOW)),
         KeyBinding::new("secondary-down", QueueDown, Some(WINDOW)),
         KeyBinding::new("secondary-b", ToggleSidebar, Some(WINDOW)),
+        KeyBinding::new("secondary-i", ToggleDetails, Some(WINDOW)),
         KeyBinding::new("secondary-j", ToggleDetails, Some(WINDOW)),
         KeyBinding::new("secondary-q", Quit, None),
         KeyBinding::new("delete", Remove, Some(TABLE)),
