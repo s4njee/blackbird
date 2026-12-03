@@ -21,6 +21,9 @@ pub(super) struct Server {
     pub connection: Option<ConnectionState>,
     pub global: GlobalStats,
     pub stats: Option<PollStats>,
+    /// Its notifications' state and move-on-complete folder (E25.6).
+    pub watch: crate::notify::Watch,
+    pub move_template: String,
 }
 
 impl Server {
@@ -96,6 +99,8 @@ impl Shell {
             connection: Some(ConnectionState::Connecting),
             global: GlobalStats::default(),
             stats: None,
+            watch: Default::default(),
+            move_template: String::new(),
         });
         cx.notify();
     }
@@ -111,6 +116,8 @@ impl Shell {
             connection: self.connection.take(),
             global: std::mem::take(&mut self.global),
             stats: self.stats.take(),
+            watch: std::mem::take(&mut self.watch),
+            move_template: std::mem::take(&mut self.move_template),
         })
     }
 
@@ -156,7 +163,8 @@ impl Shell {
         self.stats = server.stats;
         self.incoming_seen = None;
         self.alt_reconcile = true;
-        self.notify_after = Some(std::time::Instant::now() + std::time::Duration::from_secs(10));
+        self.watch = server.watch;
+        self.move_template = server.move_template;
         cx.notify();
     }
 
@@ -167,15 +175,53 @@ impl Shell {
             self.on_engine_event(ev, cx);
             return;
         }
+        let prefs = self.notify_prefs();
         let Some(s) = self.others.iter_mut().find(|s| s.profile.name == name) else {
             return;
         };
+        // Background servers notify too (E25.6), in the server's name.
+        let mut notes = Vec::new();
         match ev {
-            Event::Connection(c) => s.connection = Some(c),
+            Event::Connection(c) => {
+                match &c {
+                    ConnectionState::Connected(_) => {
+                        s.watch.connected();
+                        s.engine.send(blackbird_core::Action::ReadDaemon, vec![]);
+                    }
+                    ConnectionState::Reconnecting { error, .. } => {
+                        notes.extend(s.watch.lost(&s.profile.name, error, &prefs));
+                    }
+                    _ => {}
+                }
+                s.connection = Some(c);
+            }
             Event::Global(g) => s.global = g,
             Event::Stats(st) => s.stats = Some(st),
+            Event::Daemon(d) => s.move_template = d.move_completed,
+            Event::Delta(d) => {
+                let store = s.store.read().unwrap();
+                let (template, paths) = (s.move_template.clone(), s.profile.local_paths());
+                let place = |dir: &str, label: &str, _: &str| {
+                    let daemon = crate::notify::final_dir(dir, label, &template);
+                    crate::notify::Location {
+                        local: paths.to_local(&daemon),
+                        daemon,
+                    }
+                };
+                let server = s.profile.name.clone();
+                notes.extend(
+                    s.watch
+                        .delta(&store, &d, &prefs, &place)
+                        .into_iter()
+                        .map(|mut n| {
+                            n.title = format!("{} · {server}", n.title);
+                            n
+                        }),
+                );
+            }
             _ => return,
         }
+        self.deliver(notes);
         cx.notify();
     }
 

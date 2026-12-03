@@ -11,6 +11,7 @@ pub mod detail;
 pub mod geoip;
 pub mod instance;
 pub mod limits_dialog;
+pub mod notify;
 pub mod prompt;
 pub mod remove_dialog;
 pub mod settings;

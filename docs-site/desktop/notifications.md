@@ -1,6 +1,14 @@
 # Notifications and the tray
 
-The desktop app notifies you when a torrent finishes or fails, through the system's notifications.
+The desktop app notifies you through the system's notifications. Choose which in Preferences › Notifications:
+
+- **A download finishes**: its name, size and where it ended up (after [move on complete](../automation/move-on-complete)), with **Show in folder** and **Copy path** buttons where your desktop's notifications have buttons (KDE and GNOME do). Several at once make one notification.
+- **A torrent errors**, with rtorrent's message.
+- **All of a torrent's trackers stop working**.
+- **The downloads disk passes 90%** (when rtorrent runs on this computer, or its folders are [mapped](./#connecting) here).
+- **The connection to a server drops**.
+
+Each can be turned off, and a sound added. [Servers in the background](./#several-servers) notify too, with the server's name. Nothing is announced for the first seconds after connecting, so a restart doesn't repeat what was already true.
 
 On Linux it also shows a tray icon (StatusNotifierItem) with the current rates in its tooltip (Preferences › General can leave them out).
 

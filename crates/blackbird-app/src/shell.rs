@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use blackbird_core::Status;
 use blackbird_core::engine::{ConnectionState, GlobalStats, MoveData, PollStats};
 use blackbird_core::format;
 use blackbird_core::profile::KeyringStore;
@@ -167,8 +166,12 @@ pub struct Shell {
     watch_checked: Option<Instant>,
     /// When a peer last connected to us (seen in the Peers tab), for "port open" (E9.2).
     incoming_seen: Option<Instant>,
-    /// Notifications wait until the first sync has settled.
-    notify_after: Option<Instant>,
+    /// What the front server's notifications have said (E25.6).
+    watch: crate::notify::Watch,
+    /// The front server's move-on-complete folder, for "finished" notifications.
+    move_template: String,
+    /// Notification buttons (Show in folder, Copy path) arrive here.
+    notify_tx: async_channel::Sender<crate::notify::Command>,
     /// Remove commands whose data is deleted once rtorrent confirms the removal.
     pending_deletes: std::collections::HashMap<u64, Vec<String>>,
     /// Open the Add dialog for `pending_add` on the next render (needs a window).
@@ -245,6 +248,23 @@ impl Shell {
             f.set_value(query, cx);
             f
         });
+        // Notification buttons (E25.6).
+        let (notify_tx, notify_rx) = async_channel::unbounded::<crate::notify::Command>();
+        cx.spawn_in(window, async move |this, cx| {
+            while let Ok(c) = notify_rx.recv().await {
+                let done = this.update(cx, |this, cx| match c {
+                    crate::notify::Command::Reveal(p) => cx.reveal_path(&p),
+                    crate::notify::Command::Copy(text) => {
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                        this.toast("Path copied", false);
+                    }
+                });
+                if done.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
         // Tray menu clicks arrive here (E9.3); the icon itself starts with the engine.
         let (tray_tx, tray_rx) = async_channel::unbounded::<crate::tray::TrayCommand>();
         cx.spawn_in(window, async move |this, cx| {
@@ -313,7 +333,9 @@ impl Shell {
             schedule_checked: None,
             incoming_seen: None,
             watch_checked: None,
-            notify_after: None,
+            watch: Default::default(),
+            move_template: String::new(),
+            notify_tx,
             pending_deletes: std::collections::HashMap::new(),
             wants_add: false,
             wants_pick: false,
@@ -431,9 +453,22 @@ impl Shell {
     fn on_engine_event(&mut self, ev: Event, cx: &mut Context<Self>) {
         match ev {
             Event::Connection(c) => {
+                if let ConnectionState::Reconnecting { error, .. } = &c {
+                    let server = self
+                        .profile
+                        .as_ref()
+                        .map(|p| p.name.clone())
+                        .unwrap_or_default();
+                    let note = self.watch.lost(&server, error, &self.notify_prefs());
+                    self.deliver(note.into_iter().collect());
+                }
                 if let ConnectionState::Connected(_) = &c {
                     self.alt_reconcile = true;
-                    self.notify_after = Some(Instant::now() + Duration::from_secs(10));
+                    self.watch.connected();
+                    // The move-on-complete folder, for "finished" notifications.
+                    if let Some(e) = &self.engine {
+                        e.send(Action::ReadDaemon, vec![]);
+                    }
                     self.table.update(cx, |t, _| {
                         if t.phase == Phase::Disconnected {
                             t.phase = Phase::Loading;
@@ -450,7 +485,16 @@ impl Shell {
                     t.apply(&d, cx);
                     t.phase = Phase::Ready;
                 });
-                self.notify(&d);
+                let notes = {
+                    let store = self.store.clone();
+                    let store = store.read().unwrap();
+                    let (template, paths) = (self.move_template.clone(), self.local_paths());
+                    let place =
+                        |dir: &str, label: &str, _: &str| place(dir, label, &template, &paths);
+                    let prefs = self.notify_prefs();
+                    self.watch.delta(&store, &d, &prefs, &place)
+                };
+                self.deliver(notes);
                 // The detail pane (and its speed chart) redraws at most once a second (E7.2).
                 if self
                     .detail_painted
@@ -486,6 +530,12 @@ impl Shell {
             }
             Event::Stats(s) => {
                 self.check_schedule();
+                if let Some((avail, total)) = self.disk_space().filter(|(_, t)| *t > 0) {
+                    let used = 1. - avail as f32 / total as f32;
+                    let dir = self.global.default_dir.clone();
+                    let note = self.watch.disk(&dir, used, &self.notify_prefs());
+                    self.deliver(note.into_iter().collect());
+                }
                 self.scan_watch_folder(cx);
                 self.stats = Some(s);
                 self.table.update(cx, |t, _| {
@@ -518,6 +568,7 @@ impl Shell {
                 self.detail.update(cx, |p, cx| p.apply(d, cx))
             }
             Event::Daemon(d) => {
+                self.move_template = d.move_completed.clone();
                 if let Some((s, _)) = &self.settings {
                     s.update(cx, |s, cx| s.set_daemon(d, cx));
                 }
@@ -1946,58 +1997,21 @@ impl Shell {
     }
 
     /// Desktop notifications for finished and failed torrents (E9.3).
-    fn notify(&mut self, d: &blackbird_core::StoreDelta) {
-        if self.notify_after.is_none_or(|t| Instant::now() < t) || d.transitions.is_empty() {
-            return;
+    /// The notification preferences (Preferences › Notifications).
+    pub(super) fn notify_prefs(&self) -> crate::notify::Prefs {
+        let s = &self.state;
+        crate::notify::Prefs {
+            complete: s.notify_complete,
+            errors: s.notify_errors,
+            trackers: s.notify_trackers,
+            disk: s.notify_disk,
+            connection: s.notify_connection,
+            sound: s.notify_sound,
         }
-        let (mut done, mut failed) = (Vec::new(), Vec::new());
-        {
-            let store = self.store.read().unwrap();
-            for (id, before, after) in &d.transitions {
-                let name = || store.cold(*id).name.to_string();
-                let finished = matches!(after, Status::Seeding | Status::Completed)
-                    && matches!(before, Status::Downloading | Status::Stalled);
-                if finished && self.state.notify_complete {
-                    done.push(name());
-                } else if *after == Status::Errored
-                    && *before != Status::Errored
-                    && self.state.notify_errors
-                {
-                    failed.push(name());
-                }
-            }
-        }
-        let summary = |items: &[String], one: &str, many: &str| match items {
-            [] => None,
-            [n] => Some((one.to_owned(), n.clone())),
-            _ => Some((
-                format!("{} {many}", items.len()),
-                items.iter().take(3).cloned().collect::<Vec<_>>().join("\n"),
-            )),
-        };
-        let notes: Vec<(String, String)> = [
-            summary(&done, "Download finished", "downloads finished"),
-            summary(&failed, "Torrent error", "torrents have errors"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        if notes.is_empty() {
-            return;
-        }
-        // D-Bus calls block; keep them off the UI thread.
-        std::thread::spawn(move || {
-            for (title, body) in notes {
-                if let Err(e) = notify_rust::Notification::new()
-                    .appname("Blackbird")
-                    .summary(&title)
-                    .body(&body)
-                    .show()
-                {
-                    tracing::debug!("notification: {e}");
-                }
-            }
-        });
+    }
+
+    pub(super) fn deliver(&self, notes: Vec<crate::notify::Note>) {
+        crate::notify::deliver(notes, self.notify_prefs(), self.notify_tx.clone());
     }
 
     /// Every torrent currently labelled `category`.
@@ -2877,6 +2891,21 @@ fn thousands(n: i64) -> String {
         out.push(c);
     }
     if n < 0 { format!("-{out}") } else { out }
+}
+
+/// A finished download's location for its notification: move-on-complete's folder when
+/// set, and the local spelling when this machine can reach it.
+fn place(
+    dir: &str,
+    label: &str,
+    template: &str,
+    paths: &blackbird_core::profile::LocalPaths,
+) -> crate::notify::Location {
+    let daemon = crate::notify::final_dir(dir, label, template);
+    crate::notify::Location {
+        local: paths.to_local(&daemon),
+        daemon,
+    }
 }
 
 /// How often the watch folder is read.

@@ -778,6 +778,10 @@ impl SettingsWindow {
             "set-trash" => |s| s.trash_on_delete = !s.trash_on_delete,
             "set-notify-done" => |s| s.notify_complete = !s.notify_complete,
             "set-notify-err" => |s| s.notify_errors = !s.notify_errors,
+            "set-notify-trackers" => |s| s.notify_trackers = !s.notify_trackers,
+            "set-notify-disk" => |s| s.notify_disk = !s.notify_disk,
+            "set-notify-connection" => |s| s.notify_connection = !s.notify_connection,
+            "set-notify-sound" => |s| s.notify_sound = !s.notify_sound,
             "set-schedule" => |s| s.alt.schedule = !s.alt.schedule,
             "set-queue" => |s| s.queue.enabled = !s.queue.enabled,
             "set-faceted" => |s| s.faceted_counts = !s.faceted_counts,
@@ -1318,7 +1322,7 @@ impl SettingsWindow {
             .into_any_element()
     }
 
-    /// Notifications (E9.3; more in E25.6).
+    /// Notifications (E9.3, E25.6).
     fn notifications(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let s = &self.state;
         div()
@@ -1340,6 +1344,35 @@ impl SettingsWindow {
                 p,
                 cx,
             ))
+            .child(self.check(
+                "set-notify-trackers",
+                "When all of a torrent's trackers stop working",
+                s.notify_trackers,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-notify-disk",
+                "When the downloads disk passes 90% (rtorrent on this computer, or mapped)",
+                s.notify_disk,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-notify-connection",
+                "When the connection to a server drops",
+                s.notify_connection,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-notify-sound",
+                "Play a sound",
+                s.notify_sound,
+                p,
+                cx,
+            ))
+            .child(hint("Finished downloads say where they ended up (after move on complete), with Show in folder and Copy path where your desktop's notifications have buttons. Servers in the background notify too.", p))
             .into_any_element()
     }
 

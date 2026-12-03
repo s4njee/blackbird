@@ -321,7 +321,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | done (2026-11-28) |
 | **M18 Web hardening & release** | W | Perf, load, security, a11y, packaging | E23 | `rstorrent-web` 2.0.0-rc: static binary, Docker image, AUR | not started |
 | **M19 Desktop v2 look** | D | Restyle to frames 2a | E24 | Desktop matches 2a side by side; desktop NFRs unchanged | done (2026-12-03); NFR-2's 144 Hz figure still to be measured on a high-refresh display |
-| **M20 Desktop v2 features** | D | Servers, SSH, Connect sheet, Preferences, tray, notifications | E25 | Two servers connected at once, one over SSH | not started |
+| **M20 Desktop v2 features** | D | Servers, SSH, Connect sheet, Preferences, tray, notifications | E25 | Two servers connected at once, one over SSH | done (2026-12-03); the popover, close-to-tray and notification buttons not yet checked on a real desktop |
 | **M21 Shared behaviour & 2.0 release** | all | Daemon-side automation, interop, release | E26, E27 | Desktop and web on one daemon for 24 h without fighting; 2.0 tagged | not started |
 | **M22 Wave 1: daily-driver parity** | W | Close the gaps that send ruTorrent and qBittorrent users back ([backlog.md](backlog.md) Wave 1); ships as 2.1 | E28–E32 | Sonarr adds a torrent through the qBittorrent API into the incomplete folder; it moves on finish, seeds to its share limit and stops; tags and views find it, the General and Why? tabs explain it, its files download from the browser, and the status bar shows the port open | done (2026-12-02) |
 | **M23 Installation** | all | One name, one build, rtorrent bundled and started by Blackbird, release builds for Linux and macOS ([backlog-docs.md](backlog-docs.md) phase 1) | E33–E36, E27.1 | On a clean Linux and a clean Mac: `git clone`, `make`, `blackbird init`, `blackbird serve`, add a torrent and watch it download; the same from a release archive | done (2026-12-02); macOS and the GitHub workflows unverified until the repository is on GitHub |
@@ -1238,7 +1238,9 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 ### M20 — Desktop v2 features
 
-#### Epic E25: Servers, connectivity and desktop integration — in progress (main)
+#### Epic E25: Servers, connectivity and desktop integration
+
+**Status: done (2026-12-03).** Several servers, SCGI over SSH (ADR-0011), the Connect sheet, Preferences, the tray popover and notifications. Left open, by eye only: the popover on a real Plasma panel, GNOME and X11, minimising to the tray, and a notification's buttons on screen.
 
 **E25.1 — Several servers at once**
 `Depends:` E24.2 · `Area:` `blackbird-core/src/engine.rs` (one engine per profile), `src/instance.rs`, `src/source_list.rs`
@@ -1287,9 +1289,11 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 **E25.6 — Notifications (frame 2b)**
 `Depends:` E25.1 · `Area:` `src/main.rs` notification code
-- [ ] Completion: name, size, final location (after move-on-complete), actions Show in folder / Copy path (where the notification server supports actions)
-- [ ] Tracker errors, disk above 90% on a watched volume, connection drop; each toggleable; optional sound
+- [x] Completion: name, size, final location (after move-on-complete), actions Show in folder / Copy path (where the notification server supports actions)
+- [x] Tracker errors, disk above 90% on a watched volume, connection drop; each toggleable; optional sound
 - Verify: manual with `notify-send` capabilities check; unit tests for the trigger rules
+
+*Done 2026-12-03. `src/notify.rs` holds the rules as a per-server `Watch` over store deltas, so they're unit-tested, and `deliver` shows them. Finished: one torrent gives "Download finished" with its name, size and final folder (move-on-complete's template with `{label}` filled, read with `ReadDaemon` on every connect; else its own folder), and Show in folder (when the folder maps to this machine) and Copy path buttons when the server lists the `actions` capability; the button's choice comes back through a channel to the shell, which reveals the folder or copies the path. Several at once make one note with three names and "and N more". Errors give rtorrent's message. Trackers: a torrent whose enabled trackers all started failing (the store's `TRACKERS_FAILING` flag turning on), once until it recovers. Disk: the local or mapped downloads disk at or past 90%, checked once a minute on the stats tick, once until it drops below 88%. Connection: a drop from connected, once until it reconnects. Each is a preference (new `notify_trackers`, `notify_disk`, `notify_connection` on by default, `notify_sound` off), all in Preferences › Notifications; the sound is the freedesktop `complete` (macOS: Default). The 10-second quiet period after connecting is part of the watch; the failing set is tracked even then, so the first sync announces nothing. Each server keeps its own watch and template (they swap with E25.1's switching), and background servers notify too, their titles ending in "· server". Tests: six unit tests (one finished with its final place, several at once, quiet while settling and when off, trackers once and again after recovering, disk with its re-arming and the connection rule, the folder template). Manual: this KDE Plasma 6.8.2 notification server reports `actions` and `sound` (`gdbus … GetCapabilities`); a real notification wasn't triggered on screen.*
 
 ---
 

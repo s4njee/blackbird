@@ -100,6 +100,14 @@ pub struct UiState {
     /// Desktop notifications (E9.3).
     pub notify_complete: bool,
     pub notify_errors: bool,
+    /// Notify when all of a torrent's trackers start failing (E25.6).
+    pub notify_trackers: bool,
+    /// Notify when the downloads disk passes 90% (E25.6).
+    pub notify_disk: bool,
+    /// Notify when a server's connection drops (E25.6).
+    pub notify_connection: bool,
+    /// Play the notification sound (E25.6).
+    pub notify_sound: bool,
     pub alt: AltLimits,
     pub polling: Polling,
     pub queue: QueuePrefs,
@@ -310,6 +318,10 @@ impl Default for UiState {
             start_on_add: true,
             notify_complete: true,
             notify_errors: true,
+            notify_trackers: true,
+            notify_disk: true,
+            notify_connection: true,
+            notify_sound: false,
             alt: AltLimits::default(),
             polling: Polling::default(),
             queue: QueuePrefs::default(),
