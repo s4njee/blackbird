@@ -8,6 +8,7 @@ use mkit::text_field::TextField;
 
 use crate::actions::{FocusNext, FocusPrevious};
 use crate::theme::palette;
+use crate::ui::ButtonKind;
 use crate::ui::{FocusOrder, checkbox, focus_ring};
 
 actions!(prompt, [Submit, Cancel]);
@@ -87,28 +88,19 @@ impl Prompt {
 impl Render for Prompt {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
-        let hover = p.control_hover;
         self.keys.begin();
         self.keys.push(self.field.focus_handle(cx));
         let button = |id: &'static str, text: &'static str, primary: bool| {
-            div()
-                .id(id)
-                .h(px(28.))
-                .px(px(12.))
-                .flex()
-                .items_center()
-                .rounded(px(6.))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .when(primary, |d| {
-                    d.bg(p.accent_fill).text_color(p.text_on_accent)
-                })
-                .when(!primary, move |d| {
-                    d.border_1()
-                        .border_color(p.input_border)
-                        .hover(move |s| s.bg(hover))
-                })
-                .child(text)
+            crate::ui::dialog_button(
+                id,
+                text,
+                if primary {
+                    ButtonKind::Primary
+                } else {
+                    ButtonKind::Secondary
+                },
+                &p,
+            )
         };
         div()
             .id("prompt-backdrop")
@@ -144,8 +136,9 @@ impl Render for Prompt {
                     .flex()
                     .flex_col()
                     .gap(px(12.))
-                    .rounded(px(8.))
-                    .bg(p.surface)
+                    .rounded(px(10.))
+                    .bg(p.hover)
+                    .shadow_lg()
                     .border_1()
                     .border_color(p.border)
                     .text_color(p.text)
@@ -178,6 +171,15 @@ impl Render for Prompt {
                             .flex()
                             .justify_end()
                             .gap(px(8.))
+                            .mx(px(-20.))
+                            .mb(px(-20.))
+                            .mt(px(4.))
+                            .px(px(20.))
+                            .py(px(12.))
+                            .border_t_1()
+                            .border_color(p.border)
+                            .bg(p.surface)
+                            .rounded_b(px(10.))
                             .child(
                                 focus_ring(
                                     button("prompt-cancel", "Cancel", false),

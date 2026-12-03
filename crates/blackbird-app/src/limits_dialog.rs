@@ -10,6 +10,7 @@ use mkit::text_field::{InputChanged, TextField};
 use crate::actions::{FocusNext, FocusPrevious};
 use crate::prompt::{CONTEXT, Cancel, Submit};
 use crate::theme::palette;
+use crate::ui::ButtonKind;
 use crate::ui::{FocusOrder, focus_ring};
 
 pub enum LimitsEvent {
@@ -113,29 +114,21 @@ impl LimitsDialog {
 impl Render for LimitsDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
-        let hover = p.control_hover;
         self.keys.begin();
         self.keys.push(self.down.focus_handle(cx));
         self.keys.push(self.up.focus_handle(cx));
         let (cancel, ok) = (self.keys.handle("cancel", cx), self.keys.handle("ok", cx));
         let button = |id: &'static str, text: &'static str, primary: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .h(px(28.))
-                .px(px(12.))
-                .flex()
-                .items_center()
-                .rounded(px(6.))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .when(primary, |d| d.bg(p.accent_bright).text_color(p.background))
-                .when(!primary, move |d| {
-                    d.border_1()
-                        .border_color(p.input_border)
-                        .hover(move |s| s.bg(hover))
-                })
-                .child(text)
+            crate::ui::dialog_button(
+                id,
+                text,
+                if primary {
+                    ButtonKind::Primary
+                } else {
+                    ButtonKind::Secondary
+                },
+                &p,
+            )
         };
         let row = |label: &'static str, field: Entity<TextField>| {
             div()
@@ -179,8 +172,9 @@ impl Render for LimitsDialog {
                     .flex()
                     .flex_col()
                     .gap(px(12.))
-                    .rounded(px(8.))
-                    .bg(p.surface)
+                    .rounded(px(10.))
+                    .bg(p.hover)
+                    .shadow_lg()
                     .border_1()
                     .border_color(p.border)
                     .text_color(p.text)
@@ -210,6 +204,15 @@ impl Render for LimitsDialog {
                             .flex()
                             .justify_end()
                             .gap(px(8.))
+                            .mx(px(-20.))
+                            .mb(px(-20.))
+                            .mt(px(4.))
+                            .px(px(20.))
+                            .py(px(12.))
+                            .border_t_1()
+                            .border_color(p.border)
+                            .bg(p.surface)
+                            .rounded_b(px(10.))
                             .child(
                                 focus_ring(button("limits-cancel", "Cancel", false), &cancel, &p)
                                     .on_click(

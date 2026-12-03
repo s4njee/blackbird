@@ -320,7 +320,7 @@ Desktop NFR-1…NFR-11 from [desktop-v1 §4](docs/plans/desktop-v1.md) still app
 | **M16 Web detail panel** | W-front | Files, Peers, Trackers, Transfer, Pieces | E20 | All five tabs live for the focused torrent | done (2026-11-28) |
 | **M17 Web settings & stats** | W-front | Settings route, stats route | E21, E22 | Settings change daemon values; stats show 60 min of history | done (2026-11-28) |
 | **M18 Web hardening & release** | W | Perf, load, security, a11y, packaging | E23 | `rstorrent-web` 2.0.0-rc: static binary, Docker image, AUR | not started |
-| **M19 Desktop v2 look** | D | Restyle to frames 2a | E24 | Desktop matches 2a side by side; desktop NFRs unchanged | not started |
+| **M19 Desktop v2 look** | D | Restyle to frames 2a | E24 | Desktop matches 2a side by side; desktop NFRs unchanged | done (2026-12-03); NFR-2's 144 Hz figure still to be measured on a high-refresh display |
 | **M20 Desktop v2 features** | D | Servers, SSH, Connect sheet, Preferences, tray, notifications | E25 | Two servers connected at once, one over SSH | not started |
 | **M21 Shared behaviour & 2.0 release** | all | Daemon-side automation, interop, release | E26, E27 | Desktop and web on one daemon for 24 h without fighting; 2.0 tagged | not started |
 | **M22 Wave 1: daily-driver parity** | W | Close the gaps that send ruTorrent and qBittorrent users back ([backlog.md](backlog.md) Wave 1); ships as 2.1 | E28–E32 | Sonarr adds a torrent through the qBittorrent API into the incomplete folder; it moves on finish, seeds to its share limit and stops; tags and views find it, the General and Why? tabs explain it, its files download from the browser, and the status bar shows the port open | done (2026-12-02) |
@@ -1177,7 +1177,9 @@ A port of `crates/blackbird-core` (store, engine, status, history, log, queue). 
 
 ### M19 — Desktop v2 look
 
-#### Epic E24: Desktop restyle to frame 2a (`crates/blackbird-app`) — in progress (main)
+#### Epic E24: Desktop restyle to frame 2a (`crates/blackbird-app`)
+
+**Status: done (2026-12-03).** The desktop app follows frame 2a with the brand's indigo accent in place of the design's amber, as the web console does. Left open: NFR-2's absolute figure on a high-refresh display (`scripts/ui_perf.sh`; the headless 60 Hz comparison in E24.4 shows no regression), and the Connect sheet, which E25.3 owns.
 
 Keep the engine and all v1 behaviour; this is a layout and theme change. Every desktop NFR must still pass (`scripts/ui_perf.sh`, `cargo bench`).
 
@@ -1227,8 +1229,10 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 **E24.6 — Dialogs restyled**
 `Depends:` E24.1 · `Area:` `src/*_dialog.rs`
-- [ ] Add, remove, limits, move and prompt dialogs use the Console tokens (radius, spacing, button styles) without behaviour changes
+- [x] Add, remove, limits, move and prompt dialogs use the Console tokens (radius, spacing, button styles) without behaviour changes
 - Verify: `cargo test -p blackbird-app --test add_ui --test remove_ui --test dialog_keys`
+
+*Done 2026-12-03. `ui::dialog_button` gives every dialog frame 2c's 28 px filled buttons (radius 6): the primary action in the accent fill (`accent/alternate-indigo`) with its text colour, the rest on the control ground, and Remove with data in the danger colour. The cards take frame 2c's sheet: radius 10, the elevated ground (`bg/elevated`) and a shadow, with the buttons in a footer strip across the bottom (top border, the inspector's darker ground). Add, Remove, Limits, Move and the prompt (Add trackers, Edit URL, new label) all use them; their ids, focus stops and keys are unchanged. The connection dialog is left for E25.3's Connect sheet. `cargo test -p blackbird-app`: all pass, including add_ui, remove_ui and dialog_keys; screenshots of Remove with data, Move storage and Global limits checked against 2c.*
 
 ---
 

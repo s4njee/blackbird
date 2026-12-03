@@ -241,6 +241,53 @@ pub fn focus_ring(
     tab_stop(el, Some(h), p)
 }
 
+/// A dialog button's role (E24.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonKind {
+    /// The action the dialog is for: filled with the accent.
+    Primary,
+    Secondary,
+    /// A destructive action (removing with data).
+    Danger,
+}
+
+/// A 28 px dialog button in the Console style (frame 2c's sheet): filled, radius 6.
+pub fn dialog_button(
+    id: &'static str,
+    text: impl Into<SharedString>,
+    kind: ButtonKind,
+    p: &crate::theme::Palette,
+) -> gpui::Stateful<gpui::Div> {
+    let lighter = crate::theme::mix(p.control_hover, p.text, 0.08);
+    div()
+        .id(id)
+        .debug_selector(move || id.into())
+        .h(px(28.))
+        .px(px(12.))
+        .flex()
+        .flex_none()
+        .items_center()
+        .rounded(px(6.))
+        .text_size(px(12.))
+        .font_weight(gpui::FontWeight::MEDIUM)
+        .cursor_pointer()
+        .map(|d| match kind {
+            ButtonKind::Primary => d
+                .bg(p.accent_fill)
+                .text_color(p.text_on_accent)
+                .hover(|s| s.opacity(0.9)),
+            ButtonKind::Secondary => d
+                .bg(p.control_hover)
+                .text_color(p.text)
+                .hover(move |s| s.bg(lighter)),
+            ButtonKind::Danger => d
+                .bg(p.danger)
+                .text_color(p.background)
+                .hover(|s| s.opacity(0.9)),
+        })
+        .child(text.into())
+}
+
 /// A label's colour: the design's named labels, else a stable pick by name, the same as the
 /// web console's `labelTone`, so a label looks alike in both clients.
 pub fn label_color(label: &str, p: &crate::theme::Palette) -> Hsla {

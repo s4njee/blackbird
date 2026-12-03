@@ -10,6 +10,7 @@ use gpui::{
 use crate::actions::{FocusNext, FocusPrevious};
 use crate::prompt::{CONTEXT, Cancel, Submit};
 use crate::theme::palette;
+use crate::ui::ButtonKind;
 use crate::ui::{FocusOrder, checkbox, focus_ring, mono, tab_stop};
 
 pub enum RemoveEvent {
@@ -73,7 +74,6 @@ impl Render for RemoveDialog {
         } else {
             "Remove from rtorrent?".into()
         };
-        let hover = p.control_hover;
         let can_confirm = !(s.with_data && (s.blocked.is_some() || s.paths.is_empty()));
         let mut body = div()
             .flex()
@@ -136,23 +136,16 @@ impl Render for RemoveDialog {
             );
         }
         let button = |id: &'static str, text: String, danger: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .h(px(28.))
-                .px(px(12.))
-                .flex()
-                .items_center()
-                .rounded(px(6.))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .when(danger, |d| d.bg(p.danger).text_color(p.background))
-                .when(!danger, move |d| {
-                    d.border_1()
-                        .border_color(p.input_border)
-                        .hover(move |st| st.bg(hover))
-                })
-                .child(text)
+            crate::ui::dialog_button(
+                id,
+                text,
+                if danger {
+                    ButtonKind::Danger
+                } else {
+                    ButtonKind::Secondary
+                },
+                &p,
+            )
         };
         let with_data = s.with_data;
         self.keys.begin();
@@ -188,8 +181,9 @@ impl Render for RemoveDialog {
                     .flex()
                     .flex_col()
                     .gap(px(12.))
-                    .rounded(px(8.))
-                    .bg(p.surface)
+                    .rounded(px(10.))
+                    .bg(p.hover)
+                    .shadow_lg()
                     .border_1()
                     .border_color(if with_data { p.danger } else { p.border })
                     .text_color(p.text)
@@ -216,6 +210,15 @@ impl Render for RemoveDialog {
                             .flex()
                             .justify_end()
                             .gap(px(8.))
+                            .mx(px(-20.))
+                            .mb(px(-20.))
+                            .mt(px(4.))
+                            .px(px(20.))
+                            .py(px(12.))
+                            .border_t_1()
+                            .border_color(p.border)
+                            .bg(p.surface)
+                            .rounded_b(px(10.))
                             .child(focus_ring(button("remove-cancel", "Cancel".into(), false), &cancel, &p).on_click(cx.listener(|_, _, _, cx| cx.emit(RemoveEvent::Cancel))))
                             .when(can_confirm, |d| {
                                 d.child(

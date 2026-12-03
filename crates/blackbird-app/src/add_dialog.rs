@@ -19,6 +19,7 @@ use crate::actions::{FocusNext, FocusPrevious};
 use crate::detail::tree::FileTree;
 use crate::prompt::{CONTEXT, Cancel, Submit};
 use crate::theme::palette;
+use crate::ui::ButtonKind;
 use crate::ui::{FocusOrder, checkbox, focus_ring, icon, mono, tab_stop};
 
 /// One thing to add.
@@ -616,25 +617,16 @@ impl Render for AddDialog {
         let merge_h = (!self.merge.is_empty()).then(|| self.keys.handle("merge", cx));
         let add_h = self.keys.handle("add", cx);
         let button = |id: &'static str, text: &'static str, primary: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .h(px(28.))
-                .px(px(12.))
-                .flex()
-                .items_center()
-                .rounded(px(6.))
-                .font_weight(FontWeight::MEDIUM)
-                .cursor_pointer()
-                .when(primary, |d| {
-                    d.bg(p.accent_fill).text_color(p.text_on_accent)
-                })
-                .when(!primary, move |d| {
-                    d.border_1()
-                        .border_color(p.input_border)
-                        .hover(move |s| s.bg(hover))
-                })
-                .child(text)
+            crate::ui::dialog_button(
+                id,
+                text,
+                if primary {
+                    ButtonKind::Primary
+                } else {
+                    ButtonKind::Secondary
+                },
+                &p,
+            )
         };
         let field = |name: &'static str, input: AnyElement| {
             div()
@@ -747,8 +739,9 @@ impl Render for AddDialog {
                     .flex()
                     .flex_col()
                     .gap(px(12.))
-                    .rounded(px(8.))
-                    .bg(p.surface)
+                    .rounded(px(10.))
+                    .bg(p.hover)
+                    .shadow_lg()
                     .border_1()
                     .border_color(p.border)
                     .text_color(p.text)
@@ -839,6 +832,15 @@ impl Render for AddDialog {
                             .flex()
                             .justify_end()
                             .gap(px(8.))
+                            .mx(px(-20.))
+                            .mb(px(-20.))
+                            .mt(px(4.))
+                            .px(px(20.))
+                            .py(px(12.))
+                            .border_t_1()
+                            .border_color(p.border)
+                            .bg(p.surface)
+                            .rounded_b(px(10.))
                             .child(focus_ring(button("add-cancel", "Cancel", false), &cancel_h, &p).on_click(cx.listener(|_, _, _, cx| cx.emit(AddEvent::Cancel))))
                             .when(!self.merge.is_empty(), |d| {
                                 d.child(tab_stop(button("add-merge", "Merge trackers", false), merge_h.as_ref(), &p).on_click(cx.listener(|this, _, _, cx| {
