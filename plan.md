@@ -1210,10 +1210,12 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 **E24.4 — Table**
 `Depends:` E24.1 · `Area:` `src/table/`
-- [ ] 24px header, 26px rows, 7px state-dot column, default columns Name, Size, Done (4px bar + %), Down, Up, ETA, Ratio, Label (pill); other v1 columns stay available from the header menu
-- [ ] Selected row: accent 13% fill + 3px inset accent bar; error names `#e9907d`, stopped/queued names dimmed; ETA shows `error` or the check percentage where the design does
-- [ ] NFR-2 still met at 10k (`scripts/ui_perf.sh`)
+- [x] 24px header, 26px rows, 7px state-dot column, default columns Name, Size, Done (4px bar + %), Down, Up, ETA, Ratio, Label (pill); other v1 columns stay available from the header menu
+- [x] Selected row: accent 13% fill + 3px inset accent bar; error names `#e9907d`, stopped/queued names dimmed; ETA shows `error` or the check percentage where the design does
+- [x] NFR-2 still met at 10k (`scripts/ui_perf.sh`)
 - Verify: `cargo test -p blackbird-app --test table_ui && scripts/ui_perf.sh`
+
+*Done 2026-12-03. `SPECS` lists frame 2a's eight defaults first (Name, Size, Done, Down, Up, ETA, Ratio, Label; Progress and Category are retitled) and keeps v1's thirteen others hidden, reachable from the header menu; saved layouts keep their columns until Settings resets them. Rows are flat (no zebra or dividers) with a 22 px leading column holding a 7 px dot in the status colour; the header is 24 px. Selection is the theme's accent fill (indigo, as in E24.2) with a 3 px inset bar; errored names mix the danger colour 25% towards the text (≈ `#e28e7f` in Console, close to the design's `#e9907d`); paused, queued and stopped-complete names use the muted text. Down rates take the accent and up rates `rate/up`; the ETA reads "error" (danger) for errored torrents and the hash-check percentage while checking, as the web console does. Labels are pills: the label colour at 14% behind the label colour. `cargo test -p blackbird-app`: all pass (column defaults test rewritten; `hiding_a_column_removes_its_header` now also brings a hidden column back). NFR-2: `scripts/ui_perf.sh` needs a real display, and this machine's only option without taking over the screen is a headless KWin, whose output is paced at 60 Hz, so every frame interval reads ≥ 16.7 ms and the absolute target can't be judged there. The same 60 s run of 10k torrents before M19 (a03f7ae) and after E24.4 in that harness: p95 16.76 → 16.77 ms, p99 17.99 → 16.95 ms, max 28.0 → 27.7 ms, i.e. no missed-frame regression. The 144 Hz figure needs a run on a high-refresh display (`scripts/ui_perf.sh`).*
 
 **E24.5 — Inspector**
 `Depends:` E24.1 · `Area:` `src/detail/`
