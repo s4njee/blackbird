@@ -442,7 +442,7 @@ fn progress(frac: f32, color: gpui::Hsla, width: f32, p: &Palette) -> gpui::Div 
             ),
         )
         .child(
-            crate::ui::mono(div())
+            crate::ui::numerals(div())
                 .w(px(40.))
                 .flex()
                 .justify_end()

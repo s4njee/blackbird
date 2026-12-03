@@ -1,4 +1,4 @@
-//! Bundled assets: Geist fonts (OFL, see `assets/fonts/LICENSE.txt`) and the design's icons (Lucide, ISC, see `assets/icons/LICENSE.txt`).
+//! Bundled assets: IBM Plex Sans and IBM Plex Mono (OFL, see `assets/fonts/LICENSE.txt`) and the design's icons (Lucide, ISC, see `assets/icons/LICENSE.txt`).
 
 use std::borrow::Cow;
 
@@ -35,15 +35,15 @@ const FILES: &[(&str, &[u8])] = embed!(
 );
 
 const FONTS: &[&[u8]] = &[
-    include_bytes!("../assets/fonts/Geist-Regular.ttf"),
-    include_bytes!("../assets/fonts/Geist-Medium.ttf"),
-    include_bytes!("../assets/fonts/Geist-SemiBold.ttf"),
-    include_bytes!("../assets/fonts/GeistMono-Regular.ttf"),
-    include_bytes!("../assets/fonts/GeistMono-Medium.ttf"),
+    include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf"),
+    include_bytes!("../assets/fonts/IBMPlexSans-Medium.ttf"),
+    include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf"),
+    include_bytes!("../assets/fonts/IBMPlexMono-Regular.ttf"),
+    include_bytes!("../assets/fonts/IBMPlexMono-Medium.ttf"),
 ];
 
-pub const SANS: &str = "Geist";
-pub const MONO: &str = "Geist Mono";
+pub const SANS: &str = "IBM Plex Sans";
+pub const MONO: &str = "IBM Plex Mono";
 
 pub struct Assets;
 

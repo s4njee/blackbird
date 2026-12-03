@@ -6,7 +6,7 @@ use gpui::{
     Window, div, prelude::*, px, svg,
 };
 
-use crate::assets::{MONO, icon_path};
+use crate::assets::{MONO, SANS, icon_path};
 use crate::theme::Palette;
 
 pub fn icon(name: &str, size: f32, color: Hsla) -> gpui::Svg {
@@ -114,9 +114,20 @@ impl Render for TooltipView {
     }
 }
 
-/// Geist Mono (fixed-width figures), as the design uses for numbers.
+/// IBM Plex Mono, for hashes, paths, addresses and logs.
 pub fn mono<E: Styled>(e: E) -> E {
     e.font_family(MONO)
+}
+
+/// Tabular figures (`tnum`), so live numbers don't shift as they change. The window roots set
+/// them for everything; this restates them where a value is drawn outside those roots.
+pub fn tabular() -> gpui::FontFeatures {
+    gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
+}
+
+/// Numbers in the sans face with tabular figures, as the design draws live values.
+pub fn numerals<E: Styled>(e: E) -> E {
+    e.font_family(SANS).font_features(tabular())
 }
 
 /// A medium-weight 11 px section label (sidebar headings, column headers).

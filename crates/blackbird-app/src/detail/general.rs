@@ -12,7 +12,7 @@ use mkit::context_menu::MenuItem;
 
 use super::DetailPane;
 use crate::theme::Palette;
-use crate::ui::{icon, mono};
+use crate::ui::{icon, mono, numerals};
 
 const CELLS: usize = 200;
 
@@ -249,7 +249,7 @@ fn kv_row(k: &'static str, v: String, p: &Palette) -> gpui::Div {
         .border_color(p.divider)
         .child(div().text_color(p.text_muted).whitespace_nowrap().child(k))
         .child(
-            mono(div())
+            numerals(div())
                 .min_w_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
@@ -356,7 +356,7 @@ fn availability_bar(avail: Option<f64>, p: &Palette) -> gpui::Div {
             ),
         )
         .child(
-            mono(div()).w(px(44.)).flex().justify_end().child(
+            numerals(div()).w(px(44.)).flex().justify_end().child(
                 avail
                     .map(|a| format!("{a:.2}"))
                     .unwrap_or_else(|| "—".into()),

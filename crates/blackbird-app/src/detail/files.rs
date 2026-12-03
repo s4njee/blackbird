@@ -13,7 +13,7 @@ use rtorrent_rpc::cmd::FilePriority;
 use super::tree::Kind;
 use super::{DetailPane, ROW, cell, head, progress};
 use crate::theme::{Palette, palette};
-use crate::ui::{icon, mono};
+use crate::ui::{icon, numerals};
 
 const SIZE_W: f32 = 90.;
 const PROGRESS_W: f32 = 140.;
@@ -214,7 +214,7 @@ impl DetailPane {
                         }
                     }))
                     .child(name)
-                    .child(mono(cell(
+                    .child(numerals(cell(
                         format::bytes(self.tree.nodes[index].size),
                         Some(SIZE_W),
                         true,
@@ -230,7 +230,7 @@ impl DetailPane {
                         Some(PRIORITY_W),
                         false,
                     ))
-                    .child(mono(cell(
+                    .child(numerals(cell(
                         format::bytes(self.tree.nodes[index].remaining()),
                         Some(REMAINING_W),
                         true,

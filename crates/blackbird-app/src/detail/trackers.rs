@@ -11,7 +11,7 @@ use mkit::context_menu::MenuItem;
 
 use super::{DetailEvent, DetailPane, ROW, cell, head, small_button};
 use crate::theme::Palette;
-use crate::ui::{dot, mono};
+use crate::ui::{dot, mono, numerals};
 
 const TIER_W: f32 = 44.;
 const STATUS_W: f32 = 120.;
@@ -170,7 +170,7 @@ impl DetailPane {
                         }),
                     )
                     .child(mono(cell(t.url.clone(), None, false)))
-                    .child(mono(cell(t.group.to_string(), Some(TIER_W), true)))
+                    .child(numerals(cell(t.group.to_string(), Some(TIER_W), true)))
                     .child(
                         div()
                             .w(px(STATUS_W))
@@ -182,9 +182,9 @@ impl DetailPane {
                             .child(dot(state.color(p)))
                             .child(state.label()),
                     )
-                    .child(mono(cell(count(t.seeders), Some(NUM_W), true)))
-                    .child(mono(cell(count(t.leechers), Some(NUM_W), true)))
-                    .child(mono(cell(next, Some(NEXT_W), true)))
+                    .child(numerals(cell(count(t.seeders), Some(NUM_W), true)))
+                    .child(numerals(cell(count(t.leechers), Some(NUM_W), true)))
+                    .child(numerals(cell(next, Some(NEXT_W), true)))
                     .child(cell(message, Some(MSG_W), false).text_color(p.danger)),
             );
         }

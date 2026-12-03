@@ -19,7 +19,7 @@ use crate::actions::*;
 use crate::assets::SANS;
 use crate::state::SortState;
 use crate::theme::{Palette, palette};
-use crate::ui::{bar_color, dot, icon, mono, status_color};
+use crate::ui::{bar_color, dot, icon, numerals, status_color};
 
 /// Row height in the default ("comfortable") density; compact rows are 22 px.
 pub const ROW_HEIGHT: f32 = 26.0;
@@ -593,8 +593,8 @@ impl TorrentTable {
         if spec.align == Align::Right {
             cell = cell.justify_end();
         }
-        if spec.mono {
-            cell = mono(cell);
+        if spec.numeric {
+            cell = numerals(cell);
         }
         let muted = if selected {
             p.accent_text

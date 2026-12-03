@@ -1177,16 +1177,18 @@ A port of `crates/blackbird-core` (store, engine, status, history, log, queue). 
 
 ### M19 — Desktop v2 look
 
-#### Epic E24: Desktop restyle to frame 2a (`crates/blackbird-app`)
+#### Epic E24: Desktop restyle to frame 2a (`crates/blackbird-app`) — in progress (main)
 
 Keep the engine and all v1 behaviour; this is a layout and theme change. Every desktop NFR must still pass (`scripts/ui_perf.sh`, `cargo bench`).
 
 **E24.1 — Console theme**
 `Depends:` E12.4 · `Area:` `src/theme.rs`, `assets/fonts/`
-- [ ] A "Console" theme generated from `design/tokens.json` becomes the default; Navy and mkit's themes stay selectable
-- [ ] IBM Plex Sans and IBM Plex Mono bundled (OFL); hashes and paths in Mono; tabular numerals on live values
-- [ ] The existing contrast test passes for Console
+- [x] A "Console" theme generated from `design/tokens.json` becomes the default; Navy and mkit's themes stay selectable
+- [x] IBM Plex Sans and IBM Plex Mono bundled (OFL); hashes and paths in Mono; tabular numerals on live values
+- [x] The existing contrast test passes for Console
 - Verify: `cargo test -p blackbird-app theme`
+
+*Done 2026-12-03. The Console theme was already generated from the tokens (`scripts/gen_tokens.py` → `theme/console_tokens.rs`) and the default since the Blackbird restyle, labelled "Blackbird"; it keeps the brand's indigo accent rather than frame 2a's amber, as the web console does, and M19 follows that everywhere the design says amber. IBM Plex Sans 400/500/600 (release 1.1.0) and Plex Mono 400/500 (2.5.0), from IBM's GitHub releases, replace Geist in `assets/fonts` (about 950 KB); the notices list them. The window root sets `tnum`, so every number has tabular figures; `ui::numerals` restates it for values (table numbers, rates, sizes, counts, percentages), and `ui::mono` is now only for hashes, paths, addresses, peer flags, the log and key bindings. `cargo test -p blackbird-app theme`: 2 passed, contrast included. `scripts/desktop_shot.sh` (new) screenshots the app against the mock in a headless KWin, for comparing each M19 story with frame 2a.*
 
 **E24.2 — Source list**
 `Depends:` E24.1 · `Area:` `src/shell.rs`, new `src/source_list.rs`

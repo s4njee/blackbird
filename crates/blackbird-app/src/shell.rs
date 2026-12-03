@@ -38,7 +38,7 @@ use crate::table::view::{
     COMPACT_ROW_HEIGHT, Phase, ROW_HEIGHT, TableEvent, TorrentDrag, TorrentTable,
 };
 use crate::theme::{self, AppTheme, Palette, ThemeChoice, palette};
-use crate::ui::{dot, icon, icon_button, label, mono, status_color, tab_stop};
+use crate::ui::{dot, icon, icon_button, label, numerals, status_color, tab_stop};
 use blackbird_core::queue::QueueMove;
 
 enum Splitter {
@@ -2231,7 +2231,7 @@ impl Shell {
                     ))),
             )
             .child(
-                mono(div())
+                numerals(div())
                     .id("tb-rates")
                     .debug_selector(|| "tb-rates".into())
                     .when_some(
@@ -2373,7 +2373,7 @@ impl Shell {
                         .child(text),
                 )
                 .child(
-                    mono(div())
+                    numerals(div())
                         .text_size(px(11.))
                         .text_color(if selected {
                             p.accent_text
@@ -2599,7 +2599,7 @@ impl Shell {
         let stale = !matches!(self.connection, Some(ConnectionState::Connected(_)));
         let rate_color = if stale { p.text_dim } else { p.text };
         let theme_name = cx.global::<AppTheme>().name;
-        mono(div())
+        numerals(div())
             .flex_none()
             .flex()
             .flex_wrap()
@@ -2889,6 +2889,7 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .font_family(SANS)
+            .font_features(crate::ui::tabular())
             .text_size(px(12.))
             .bg(p.background)
             .text_color(p.text)

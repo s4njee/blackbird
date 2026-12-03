@@ -1,0 +1,40 @@
+#!/bin/sh
+# Screenshot the desktop app against the mock, in a headless KWin so nothing shows on your
+# screen (plan M19: compare with design frame 2a in docs/design/desktop.dc.html):
+#
+#   scripts/desktop_shot.sh OUT.png [DEMO_COMMAND]
+#
+# The window is 1440×880 like frame 2a, with 412 torrents on a frozen clock. DEMO_COMMAND is
+# passed as BLACKBIRD_DEMO_COMMAND (a row command run on the first row once loaded, or
+# app:<command>). Needs kwin_wayland and spectacle (KDE); builds the release binaries.
+set -eu
+out=$(realpath -m "$1")
+demo=${2:-select}
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+cargo build --release -q -p blackbird-app -p blackbird-testkit
+tmp=$(mktemp -d)
+port=$((20000 + $$ % 10000))
+target/release/blackbird-testkit mock --torrents 412 --tcp "127.0.0.1:$port" --frozen 1764000000 \
+  >"$tmp/mock.log" 2>&1 &
+mock=$!
+trap 'kill $mock 2>/dev/null || true; rm -rf "$tmp"' EXIT
+printf 'default_profile = "seedbox.local"\n\n[[profile]]\nname = "seedbox.local"\nurl = "scgi://127.0.0.1:%s"\n' \
+  "$port" >"$tmp/config.toml"
+# A saved window: 1440×880 at the top left of the virtual screen.
+printf '[window]\nx = 0.0\ny = 0.0\nwidth = 1440.0\nheight = 880.0\nmaximized = false\n' >"$tmp/state.toml"
+cat >"$tmp/session.sh" <<EOF
+#!/bin/sh
+BLACKBIRD_MULTI_INSTANCE=1 BLACKBIRD_CONFIG="$tmp/config.toml" BLACKBIRD_STATE="$tmp/state.toml" \
+  BLACKBIRD_CRASH_DIR="$tmp/crash" BLACKBIRD_DEMO_COMMAND="$demo" XDG_DATA_HOME="$tmp/data" \
+  "$root/target/release/blackbird-desktop" >"$tmp/app.log" 2>&1 &
+app=\$!
+sleep "${BLACKBIRD_SHOT_WAIT:-6}"
+spectacle -b -n -a -o "$out" >"$tmp/spectacle.log" 2>&1
+kill \$app
+EOF
+chmod +x "$tmp/session.sh"
+dbus-run-session -- kwin_wayland --virtual --width 1600 --height 1000 --scale 1 \
+  --socket "wayland-bbshot-$$" --exit-with-session "$tmp/session.sh" >"$tmp/kwin.log" 2>&1
+[ -s "$out" ] || { echo "desktop_shot.sh: no screenshot; app log:" >&2; cat "$tmp/app.log" >&2; exit 1; }
+echo "wrote $out"

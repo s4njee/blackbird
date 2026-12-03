@@ -45,8 +45,8 @@ pub struct ColumnSpec {
     pub width: f32,
     pub min_width: f32,
     pub align: Align,
-    /// Numbers use Geist Mono with tabular figures.
-    pub mono: bool,
+    /// Numbers, drawn with tabular figures.
+    pub numeric: bool,
     pub default_visible: bool,
 }
 
@@ -55,7 +55,7 @@ const fn spec(
     title: &'static str,
     width: f32,
     align: Align,
-    mono: bool,
+    numeric: bool,
     default_visible: bool,
 ) -> ColumnSpec {
     ColumnSpec {
@@ -64,7 +64,7 @@ const fn spec(
         width,
         min_width: 32.0,
         align,
-        mono,
+        numeric,
         default_visible,
     }
 }
@@ -275,7 +275,7 @@ mod tests {
         assert_eq!(ids[0], ColumnId::Queue);
         assert_eq!(*ids.last().unwrap(), ColumnId::Added);
         // The design's grid (32 + 220 + 72 + 128 + 100 + 80 + 72 + 84 + 84 + 64 + 52 + 120 + 104),
-        // with Size widened to 84 so `13.91 KiB` fits in Geist Mono.
+        // with Size widened to 84 so `13.91 KiB` fits.
         assert_eq!(l.min_total_width(), 1224.0);
     }
 

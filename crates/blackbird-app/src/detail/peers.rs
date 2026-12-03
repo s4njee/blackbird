@@ -12,7 +12,7 @@ use mkit::context_menu::MenuItem;
 
 use super::{DetailPane, PeerCol, ROW, cell, head, progress};
 use crate::theme::{Palette, palette};
-use crate::ui::mono;
+use crate::ui::{mono, numerals};
 
 /// (column, title, width or flexible, right-aligned)
 const COLUMNS: &[(Option<PeerCol>, &str, Option<f32>, bool)] = &[
@@ -237,14 +237,26 @@ impl DetailPane {
                         130.,
                         &p,
                     ))
-                    .child(mono(cell(format::rate(peer.down_rate), COLUMNS[5].2, true)))
-                    .child(mono(cell(format::rate(peer.up_rate), COLUMNS[6].2, true)))
-                    .child(mono(cell(
+                    .child(numerals(cell(
+                        format::rate(peer.down_rate),
+                        COLUMNS[5].2,
+                        true,
+                    )))
+                    .child(numerals(cell(
+                        format::rate(peer.up_rate),
+                        COLUMNS[6].2,
+                        true,
+                    )))
+                    .child(numerals(cell(
                         format::bytes(peer.down_total),
                         COLUMNS[7].2,
                         true,
                     )))
-                    .child(mono(cell(format::bytes(peer.up_total), COLUMNS[8].2, true)));
+                    .child(numerals(cell(
+                        format::bytes(peer.up_total),
+                        COLUMNS[8].2,
+                        true,
+                    )));
                 Some(row.into_any_element())
             })
             .collect()
