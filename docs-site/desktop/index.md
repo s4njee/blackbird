@@ -1,10 +1,19 @@
 # Connecting
 
-The desktop app (`blackbird-desktop`, or `Blackbird.app` on macOS) connects to rtorrent directly. On first launch it opens the connection dialog:
+The desktop app (`blackbird-desktop`, or `Blackbird.app` on macOS) connects to rtorrent directly. On first launch it opens the Connect sheet; later, click the connection in the status bar, or a server in the source list. Give the connection a name and pick how to reach rtorrent:
 
-- **Found on this machine** lists the rtorrent sockets it finds, Blackbird's own first. Pick one, or type an address: `unix:///path/rpc.socket`, `scgi://host:port`, `ssh://user@host/path/to/rpc.socket` or `https://host/RPC2`.
+- **SCGI over SSH**: the SSH host (`user@host`, and the port if it isn't 22), the path of rtorrent's socket on that machine, and which key to use (your SSH setup's choice, or one of the keys your SSH agent holds). See [Over SSH](#over-ssh).
+- **SCGI / TCP**: the host and port rtorrent listens on (`network.scgi.open_port`).
+- **Unix socket**: the socket's path. **Found on this machine** lists the rtorrent sockets it finds, Blackbird's own first.
+- **HTTP XML-RPC**: an HTTPS (or HTTP) front end's URL, such as `https://host/RPC2`, with its user and password.
+
+Then:
+
+- **Connect at launch** keeps this server connected beside the default one ([several servers](#several-servers)).
+- **Save credentials in the keyring** remembers the HTTP password in the system keyring (never in the config file).
+- **Map remote paths to a local mount**: when a remote rtorrent's folders are mounted here (NFS, SMB, sshfs), add each folder as rtorrent sees it and where it is mounted. Open folder, Show in folder, Open file and deleting data (to the trash) then work on that server's torrents.
 - **No rtorrent running?** If the bundled rtorrent is installed, the dialog offers **Start Blackbird's rtorrent**: it starts the same rtorrent the web console runs, downloading to `~/Downloads`. It keeps running after you quit the app, and `blackbird serve` takes it over if you install the web console later.
-- **Test connection** checks the address and shows rtorrent's version and torrent count.
+- **Test connection** checks it and shows how it connected, rtorrent's and libtorrent's versions, the round-trip time and the torrent count, or what went wrong.
 
 Connections are saved as profiles in `~/.config/blackbird/desktop/config.toml`; passwords go to the system keyring, never the file. For an HTTPS rtorrent with a self-signed certificate, the dialog offers to trust exactly that certificate (its fingerprint is pinned).
 
@@ -12,7 +21,7 @@ For a remote rtorrent, set `download_roots` on its profile to allow moving and d
 
 ## Several servers
 
-The desktop app can stay connected to more than one rtorrent, for example a seedbox and a home server. Mark a profile **Connect at launch** (`connect_at_launch = true` in its `[[profile]]`) and it connects when the app starts, beside the default one. Each connected server is listed under **Servers** in the source list with its torrent count, or "offline" while it can't be reached; click one to switch the table, toolbar and status bar to it. Servers in the background are polled lightly (their rates and active torrents every 10 seconds, the full list every 2 minutes) and catch up as soon as you switch to them.
+The desktop app can stay connected to more than one rtorrent, for example a seedbox and a home server. Tick **Connect at launch** on a connection (`connect_at_launch = true` in its `[[profile]]`) and it connects when the app starts, beside the default one. Each connected server is listed under **Servers** in the source list with its torrent count, or "offline" while it can't be reached; click one to switch the table, toolbar and status bar to it. Servers in the background are polled lightly (their rates and active torrents every 10 seconds, the full list every 2 minutes) and catch up as soon as you switch to them.
 
 ## Over SSH
 

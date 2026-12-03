@@ -1263,10 +1263,12 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 **E25.3 — Connect sheet (frame 2c)**
 `Depends:` E25.2, E24.1 · `Area:` `src/connect_dialog.rs`
-- [ ] Name; transport segmented control (SCGI over SSH, SCGI/TCP, Unix socket, HTTP XML-RPC) with the matching fields; SSH key picker listing agent keys (`ssh-add -L`); username/password for HTTP
-- [ ] Toggles: Connect at launch, Save credentials in keyring, Map remote paths to local mount (prefix pairs, used by Open folder, Show in folder and local delete/trash)
-- [ ] Test connection prints a line like the design's (transport, versions, latency) or the error
+- [x] Name; transport segmented control (SCGI over SSH, SCGI/TCP, Unix socket, HTTP XML-RPC) with the matching fields; SSH key picker listing agent keys (`ssh-add -L`); username/password for HTTP
+- [x] Toggles: Connect at launch, Save credentials in keyring, Map remote paths to local mount (prefix pairs, used by Open folder, Show in folder and local delete/trash)
+- [x] Test connection prints a line like the design's (transport, versions, latency) or the error
 - Verify: `cargo test -p blackbird-app --test settings_ui`
+
+*Done 2026-12-03. `connect_dialog.rs` is now frame 2c's sheet: a 600 px card with labels in a right-aligned 110 px column, Name, the transport as a segmented control, then the transport's own fields (SSH host and port, remote socket and key; host and port; socket path with the found sockets and the "Start Blackbird's rtorrent" offer; URL, user and password), the three toggles, the result line, and a footer with Test connection on the left and Cancel/Connect on the right. Editing a profile pre-fills from its URL and keeps what the sheet doesn't show (protocol, download roots); renaming replaces it; an empty password field keeps the stored one. The key picker lists `ssh-add -L` (`rtorrent_rpc::ssh::agent_keys`) plus "From ~/.ssh/config and the agent"; a chosen key is saved as `ssh_key` and the tunnel passes it with `-i <public key> -o IdentitiesOnly=yes`, so the agent signs with exactly that key. Path mappings are `[[profile.path_map]]` pairs; `Profile::local_paths()` translates by the longest whole-folder prefix, and Open folder, Show in folder, Open file and deleting data (local trash, or permanent) use it, deleting locally only when every path maps; Move storage stays local-profile-only. Save credentials governs the keyring write. Test connection reads "✓ Connected via ssh tunnel · rtorrent 0.15.7 / libtorrent 0.15.7 · 18 ms · 412 torrents" or the error. Screenshot commands: `app:connection[:ssh|tcp|unix|http]`. Tests: settings_ui's `connect_sheet_builds_profiles` (each transport's URL, SSH's default port dropped, Connect at launch, a mapping, HTTP-only user, the success line), unit tests for the mapping and the agent-key list. Screenshots compared with 2c.*
 
 **E25.4 — Preferences window (frame 2d)**
 `Depends:` E24.1 · `Area:` `src/settings.rs`

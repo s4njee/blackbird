@@ -47,6 +47,54 @@ pub struct Profile {
     /// keeps every such server connected and shows them in its source list.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub connect_at_launch: bool,
+    /// SCGI over SSH: the agent key to use (its public key, as `ssh-add -L` prints it).
+    /// Empty: whatever `~/.ssh/config` and the agent offer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ssh_key: Option<String>,
+    /// Where a remote daemon's folders are mounted on this machine (E25.3), so Open folder,
+    /// Show in folder and deleting to the trash work on its torrents.
+    #[serde(default, rename = "path_map", skip_serializing_if = "Vec::is_empty")]
+    pub path_map: Vec<PathMap>,
+}
+
+/// A remote folder (as the daemon sees it) and where it is mounted here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PathMap {
+    pub remote: String,
+    pub local: String,
+}
+
+/// Turns the daemon's paths into this machine's (E25.3).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LocalPaths {
+    /// The daemon runs here: its paths are ours.
+    pub same_machine: bool,
+    pub map: Vec<PathMap>,
+}
+
+impl LocalPaths {
+    /// Whether any of the daemon's paths can be reached here.
+    pub fn any(&self) -> bool {
+        self.same_machine || !self.map.is_empty()
+    }
+
+    /// `daemon` as a local path: itself on the same machine, else through the longest
+    /// matching mapping. `None` when no mapping covers it.
+    pub fn to_local(&self, daemon: &str) -> Option<std::path::PathBuf> {
+        if self.same_machine {
+            return Some(daemon.into());
+        }
+        let under = |prefix: &str| {
+            let prefix = prefix.trim_end_matches('/');
+            (daemon == prefix || daemon.starts_with(&format!("{prefix}/")))
+                .then(|| &daemon[prefix.len()..])
+        };
+        self.map
+            .iter()
+            .filter_map(|m| under(&m.remote).map(|rest| (m.remote.len(), &m.local, rest)))
+            .max_by_key(|(len, _, _)| *len)
+            .map(|(_, local, rest)| format!("{}{rest}", local.trim_end_matches('/')).into())
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -74,6 +122,16 @@ impl Profile {
             tls_fingerprint: None,
             download_roots: Vec::new(),
             connect_at_launch: false,
+            ssh_key: None,
+            path_map: Vec::new(),
+        }
+    }
+
+    /// How the daemon's paths reach this machine.
+    pub fn local_paths(&self) -> LocalPaths {
+        LocalPaths {
+            same_machine: self.local_filesystem,
+            map: self.path_map.clone(),
         }
     }
 
@@ -99,6 +157,9 @@ impl Profile {
         }
         if let Some(user) = &self.user {
             b = b.basic_auth(user.clone(), password.unwrap_or_default());
+        }
+        if let Some(key) = &self.ssh_key {
+            b = b.ssh_identity(key.clone());
         }
         if let Some(fp) = &self.tls_fingerprint {
             let fp: Fingerprint = fp.parse().map_err(|source| ProfileError::Fingerprint {
@@ -329,6 +390,41 @@ impl SecretStore for MemoryStore {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn local_paths_map_the_longest_prefix() {
+        let lp = LocalPaths {
+            same_machine: false,
+            map: vec![
+                PathMap {
+                    remote: "/mnt/data".into(),
+                    local: "/Volumes/data".into(),
+                },
+                PathMap {
+                    remote: "/mnt/data/tv/".into(),
+                    local: "/media/tv".into(),
+                },
+            ],
+        };
+        assert_eq!(
+            lp.to_local("/mnt/data/iso/a.iso"),
+            Some("/Volumes/data/iso/a.iso".into())
+        );
+        assert_eq!(lp.to_local("/mnt/data/tv/x"), Some("/media/tv/x".into()));
+        assert_eq!(lp.to_local("/mnt/data"), Some("/Volumes/data".into()));
+        assert_eq!(
+            lp.to_local("/mnt/database"),
+            None,
+            "a prefix is a whole folder"
+        );
+        assert_eq!(lp.to_local("/srv/x"), None);
+        let here = LocalPaths {
+            same_machine: true,
+            map: vec![],
+        };
+        assert_eq!(here.to_local("/srv/x"), Some("/srv/x".into()));
+    }
+
     use super::*;
 
     #[test]

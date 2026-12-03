@@ -95,7 +95,12 @@ pub(crate) struct Tunnel {
 
 impl Tunnel {
     /// Start ssh and wait until the local socket exists, or ssh exits with an error.
-    pub async fn open(url: &SshUrl, wait: Duration) -> Result<Tunnel, Error> {
+    /// `identity` is a public key (as `ssh-add -L` prints it) to use from the agent.
+    pub async fn open(
+        url: &SshUrl,
+        identity: Option<&str>,
+        wait: Duration,
+    ) -> Result<Tunnel, Error> {
         let local = local_socket(url)?;
         let _ = std::fs::remove_file(&local);
         let program = std::env::var_os("BLACKBIRD_SSH").unwrap_or_else(|| "ssh".into());
@@ -120,6 +125,12 @@ impl Tunnel {
         .arg(format!("{}:{}", local.display(), url.socket));
         if let Some(p) = url.port {
             cmd.arg("-p").arg(p.to_string());
+        }
+        if let Some(key) = identity {
+            // ssh takes a public key with -i and signs with the agent's matching key.
+            let file = local.with_extension("pub");
+            write_private(&file, &format!("{}\n", key.trim()))?;
+            cmd.arg("-i").arg(&file).args(["-o", "IdentitiesOnly=yes"]);
         }
         cmd.arg(url.destination())
             .stdin(Stdio::null())
@@ -200,7 +211,62 @@ impl Drop for Tunnel {
         let _ = self.child.kill();
         let _ = self.child.wait();
         let _ = std::fs::remove_file(&self.local);
+        let _ = std::fs::remove_file(self.local.with_extension("pub"));
     }
+}
+
+/// Write a file only this user can read.
+fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)?.write_all(text.as_bytes())
+}
+
+/// A key the SSH agent holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentKey {
+    /// The public key line, as `ssh-add -L` prints it.
+    pub line: String,
+    /// Its comment (often the key file or `user@host`), else its type.
+    pub label: String,
+}
+
+/// The agent's keys (`ssh-add -L`); empty when there's no agent or it holds none.
+pub fn agent_keys() -> Vec<AgentKey> {
+    let Ok(out) = Command::new("ssh-add").arg("-L").output() else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+    parse_agent_keys(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn parse_agent_keys(text: &str) -> Vec<AgentKey> {
+    text.lines()
+        .filter(|l| l.starts_with("ssh-") || l.starts_with("ecdsa-") || l.starts_with("sk-"))
+        .map(|l| {
+            let mut parts = l.splitn(3, ' ');
+            let kind = parts.next().unwrap_or_default();
+            let _blob = parts.next();
+            let comment = parts.next().unwrap_or_default().trim();
+            let kind = kind.trim_start_matches("ssh-").trim_start_matches("sk-");
+            AgentKey {
+                line: l.trim().to_owned(),
+                label: if comment.is_empty() {
+                    kind.to_owned()
+                } else {
+                    format!("{comment} ({kind})")
+                },
+            }
+        })
+        .collect()
 }
 
 /// Map ssh's messages to an error. `None` when it said nothing recognisable.
@@ -279,6 +345,7 @@ fn local_socket(url: &SshUrl) -> Result<PathBuf, Error> {
 /// ssh exits.
 pub(crate) struct SshTransport {
     url: SshUrl,
+    identity: Option<String>,
     tunnel: async_lock::Mutex<Option<Tunnel>>,
 }
 
@@ -286,9 +353,10 @@ pub(crate) struct SshTransport {
 pub(crate) const OPEN_WAIT: Duration = Duration::from_secs(15);
 
 impl SshTransport {
-    pub fn new(url: SshUrl) -> Self {
+    pub fn new(url: SshUrl, identity: Option<String>) -> Self {
         SshTransport {
             url,
+            identity,
             tunnel: async_lock::Mutex::new(None),
         }
     }
@@ -304,7 +372,7 @@ impl SshTransport {
         if let Some(dead) = t.take() {
             tracing::warn!(target = %self.url, error = ?dead.diagnose(), "ssh tunnel exited");
         }
-        let tunnel = Tunnel::open(&self.url, OPEN_WAIT).await?;
+        let tunnel = Tunnel::open(&self.url, self.identity.as_deref(), OPEN_WAIT).await?;
         let local = tunnel.local().to_owned();
         *t = Some(tunnel);
         Ok(local)
@@ -375,6 +443,17 @@ mod tests {
             Some(SshError::Unreachable { .. })
         ));
         assert_eq!(classify("", &u), None);
+    }
+
+    #[test]
+    fn lists_agent_keys() {
+        let keys = parse_agent_keys(
+            "ssh-ed25519 AAAAC3Nz me@laptop\nssh-rsa AAAAB3Nz\nThe agent has no identities.\n",
+        );
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0].label, "me@laptop (ed25519)");
+        assert_eq!(keys[0].line, "ssh-ed25519 AAAAC3Nz me@laptop");
+        assert_eq!(keys[1].label, "rsa");
     }
 
     #[test]

@@ -81,3 +81,107 @@ fn first_load_shows_skeleton_rows(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("table-skeleton").is_some());
 }
+
+/// The Connect sheet (E25.3): each transport's fields build its URL, and the toggles and
+/// path mappings land in the profile.
+#[gpui::test]
+fn connect_sheet_builds_profiles(cx: &mut TestAppContext) {
+    use blackbird_app::connect_dialog::{ConnectDialog, Transport, connected_line};
+    use blackbird_core::profile::PathMap;
+    cx.update(|cx| {
+        blackbird_app::actions::bind(cx);
+        blackbird_app::prompt::bind(cx);
+        cx.bind_keys(mkit::text_field::default_key_bindings());
+        let theme = AppTheme::resolve(ThemeChoice::Navy, true);
+        mkit::core::theme::set_theme(cx, theme.mkit());
+        cx.set_global(theme);
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config.toml");
+    let (sheet, cx) =
+        cx.add_window_view(|window, cx| ConnectDialog::new(None, config.clone(), window, cx));
+    cx.run_until_parked();
+    let profile = |cx: &mut VisualTestContext| sheet.read_with(cx, |d, cx| d.profile(cx));
+
+    // SCGI over SSH, picked on the segmented control.
+    let ssh = cx.debug_bounds("t-ssh").expect("transport control");
+    cx.simulate_click(ssh.center(), Modifiers::none());
+    sheet.update(cx, |d, cx| {
+        d.fill("name", "box", cx);
+        d.fill("ssh-host", "me@box", cx);
+        d.fill("ssh-port", "2222", cx);
+        d.fill("ssh-socket", "/home/me/rpc.socket", cx);
+    });
+    let p = profile(cx);
+    assert_eq!(p.name, "box");
+    assert_eq!(p.url, "ssh://me@box:2222/home/me/rpc.socket");
+    assert!(!p.local_filesystem && !p.connect_at_launch && p.path_map.is_empty());
+    assert!(p.endpoint().is_ok());
+
+    // Connect at launch and a path mapping.
+    for id in ["launch", "map"] {
+        let b = cx.debug_bounds(id).unwrap();
+        cx.simulate_click(b.center(), Modifiers::none());
+    }
+    let add = cx.debug_bounds("add-map").expect("Add mapping");
+    cx.simulate_click(add.center(), Modifiers::none());
+    sheet.update(cx, |d, cx| {
+        d.fill("map-remote-0", "/mnt/data", cx);
+        d.fill("map-local-0", "/Volumes/data", cx);
+    });
+    let p = profile(cx);
+    assert!(p.connect_at_launch);
+    assert_eq!(
+        p.path_map,
+        vec![PathMap {
+            remote: "/mnt/data".into(),
+            local: "/Volumes/data".into()
+        }]
+    );
+
+    // The port is left out when it is SSH's own; other transports build their URLs.
+    sheet.update(cx, |d, cx| d.fill("ssh-port", "22", cx));
+    assert_eq!(profile(cx).url, "ssh://me@box/home/me/rpc.socket");
+    sheet.update(cx, |d, cx| {
+        d.set_transport(Transport::Tcp, cx);
+        d.fill("tcp-host", "seedbox", cx);
+        d.fill("tcp-port", "5000", cx);
+    });
+    assert_eq!(profile(cx).url, "scgi://seedbox:5000");
+    sheet.update(cx, |d, cx| {
+        d.set_transport(Transport::Http, cx);
+        d.fill("http-url", "https://seedbox/RPC2", cx);
+        d.fill("user", "me", cx);
+    });
+    let p = profile(cx);
+    assert_eq!(
+        (p.url.as_str(), p.user.as_deref()),
+        ("https://seedbox/RPC2", Some("me"))
+    );
+    sheet.update(cx, |d, cx| {
+        d.set_transport(Transport::Unix, cx);
+        d.fill("socket", "/run/rtorrent/rpc.socket", cx);
+    });
+    let p = profile(cx);
+    assert_eq!(p.url, "unix:///run/rtorrent/rpc.socket");
+    assert!(
+        p.local_filesystem && p.user.is_none(),
+        "a user is for HTTP only"
+    );
+
+    let line = connected_line(
+        Transport::Ssh,
+        &blackbird_core::ConnectionReport {
+            client_version: "0.15.7".into(),
+            library_version: "0.15.7".into(),
+            protocol: rtorrent_rpc::Protocol::Json,
+            latency: std::time::Duration::from_millis(18),
+            torrents: 412,
+            warning: None,
+        },
+    );
+    assert_eq!(
+        line,
+        "✓ Connected via ssh tunnel · rtorrent 0.15.7 / libtorrent 0.15.7 · 18 ms · 412 torrents"
+    );
+}

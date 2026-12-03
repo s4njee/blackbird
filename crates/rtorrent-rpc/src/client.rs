@@ -98,6 +98,7 @@ pub struct ClientBuilder {
     concurrency: usize,
     basic_auth: Option<(String, String)>,
     pin: Option<Fingerprint>,
+    ssh_identity: Option<String>,
 }
 
 impl ClientBuilder {
@@ -134,13 +135,22 @@ impl ClientBuilder {
         self
     }
 
+    /// SCGI over SSH: use this agent key (a public key line, as `ssh-add -L` prints it).
+    pub fn ssh_identity(mut self, public_key: impl Into<String>) -> Self {
+        self.ssh_identity = Some(public_key.into());
+        self
+    }
+
     pub fn build(self) -> Client {
         let http = match &self.endpoint {
             Endpoint::Http(url) => Some(HttpTransport::new(url.clone(), self.basic_auth, self.pin)),
             _ => None,
         };
         let ssh = match &self.endpoint {
-            Endpoint::Ssh(url) => Some(crate::ssh::SshTransport::new(url.clone())),
+            Endpoint::Ssh(url) => Some(crate::ssh::SshTransport::new(
+                url.clone(),
+                self.ssh_identity.clone(),
+            )),
             _ => None,
         };
         Client {
@@ -167,6 +177,7 @@ impl Client {
             concurrency: DEFAULT_CONCURRENCY,
             basic_auth: None,
             pin: None,
+            ssh_identity: None,
         }
     }
 

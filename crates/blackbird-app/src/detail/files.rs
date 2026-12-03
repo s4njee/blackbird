@@ -315,7 +315,7 @@ impl DetailPane {
         ];
         let single_file =
             nodes.len() == 1 && matches!(self.tree.nodes[nodes[0]].kind, Kind::File(_));
-        if self.local_files {
+        if self.paths.any() {
             if single_file {
                 items.push(MenuItem::new("open", "Open file"));
             }
@@ -336,10 +336,15 @@ impl DetailPane {
             }
             let Some(&node) = nodes.first() else { return };
             let full = this.full_path(node);
-            match id.as_str() {
-                "open" => cx.open_with_system(std::path::Path::new(&full)),
-                "reveal" => cx.reveal_path(std::path::Path::new(&full)),
-                "copy" => this.copy(full, cx),
+            let local = this.paths.to_local(&full);
+            match (id.as_str(), local) {
+                ("open", Some(l)) => cx.open_with_system(&l),
+                ("reveal", Some(l)) => cx.reveal_path(&l),
+                ("open" | "reveal", None) => cx.emit(super::DetailEvent::Toast(
+                    format!("{full} isn't on this machine"),
+                    true,
+                )),
+                ("copy", _) => this.copy(full, cx),
                 _ => {}
             }
         });

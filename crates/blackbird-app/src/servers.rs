@@ -130,10 +130,10 @@ impl Shell {
     /// Put `server` in front: the table, inspector, toolbar and status bar follow it.
     fn install(&mut self, server: Server, cx: &mut Context<Self>) {
         let connected = server.connected();
-        let local = server.profile.local_filesystem;
+        let paths = server.profile.local_paths();
         let loaded = !server.store.read().unwrap().is_empty();
         self.table.update(cx, |t, cx| {
-            t.local_files = local;
+            t.local_files = paths.any();
             t.phase = match (connected, loaded) {
                 (false, _) => Phase::Disconnected,
                 (true, true) => Phase::Ready,
@@ -144,7 +144,7 @@ impl Shell {
         self.detail.update(cx, |d, _| {
             d.set_store(server.store.clone());
             d.engine = Some(server.engine.clone());
-            d.local_files = local;
+            d.paths = paths;
             d.global = server.global.clone();
         });
         server.engine.set_background(false);

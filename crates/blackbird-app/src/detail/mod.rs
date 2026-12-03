@@ -56,7 +56,8 @@ pub enum PeerCol {
 pub struct DetailPane {
     store: Arc<RwLock<Store>>,
     pub engine: Option<EngineHandle>,
-    pub local_files: bool,
+    /// How the daemon's paths reach this machine (Open file, Show in folder; E25.3).
+    pub paths: blackbird_core::profile::LocalPaths,
     pub global: GlobalStats,
     /// Peer countries, when the user configured a database (E7.3).
     pub geoip: Option<std::sync::Arc<crate::geoip::GeoIp>>,
@@ -109,7 +110,7 @@ impl DetailPane {
         DetailPane {
             store,
             engine: None,
-            local_files: false,
+            paths: Default::default(),
             global: GlobalStats::default(),
             geoip: None,
             tab,

@@ -23,7 +23,7 @@ use mkit::text_field::{InputChanged, TextField};
 use crate::actions::*;
 use crate::add_dialog::{AddContext, AddDialog, AddEvent, AddItem, Mode, load_files};
 use crate::assets::SANS;
-use crate::connect_dialog::{ConnectDialog, DialogEvent};
+use crate::connect_dialog::{ConnectDialog, DialogEvent, Transport as ConnectTransport};
 use crate::detail::{DetailEvent, DetailPane};
 use crate::limits_dialog::{LimitsDialog, LimitsEvent};
 use crate::prompt::{Prompt, PromptEvent};
@@ -403,12 +403,12 @@ impl Shell {
             t.phase = Phase::Disconnected;
             t.set_store(handle.store.clone(), cx);
         });
-        let local = profile.local_filesystem;
-        self.table.update(cx, |t, _| t.local_files = local);
+        let paths = profile.local_paths();
+        self.table.update(cx, |t, _| t.local_files = paths.any());
         self.detail.update(cx, |d, _| {
             d.set_store(handle.store.clone());
             d.engine = Some(handle.clone());
-            d.local_files = local;
+            d.paths = paths;
         });
         self.global = GlobalStats::default();
         self.stats = None;
@@ -689,12 +689,11 @@ impl Shell {
                     let store = self.store.read().unwrap();
                     store.id(&h).map(|r| store.cold(r).directory.to_string())
                 };
-                match dir {
-                    Some(d) if std::path::Path::new(&d).exists() => {
-                        cx.reveal_path(std::path::Path::new(&d))
-                    }
-                    Some(d) => self.toast(format!("{d} isn't on this machine"), true),
-                    None => {}
+                let local = dir.as_deref().and_then(|d| self.local_paths().to_local(d));
+                match (dir, local) {
+                    (_, Some(l)) if l.exists() => cx.reveal_path(&l),
+                    (Some(d), _) => self.toast(format!("{d} isn't on this machine"), true),
+                    _ => {}
                 }
             }
             _ => self.toast("Not available yet", false),
@@ -704,6 +703,23 @@ impl Shell {
     /// Whether the daemon's files are reachable here (enables "Open folder").
     pub fn local_files(&self) -> bool {
         self.profile.as_ref().is_some_and(|p| p.local_filesystem)
+    }
+
+    /// How the front server's paths reach this machine (same machine or mapped, E25.3).
+    pub fn local_paths(&self) -> blackbird_core::profile::LocalPaths {
+        self.profile
+            .as_ref()
+            .map(|p| p.local_paths())
+            .unwrap_or_default()
+    }
+
+    /// Every path local (same machine, or each one mapped): its local spelling.
+    fn all_local(&self, paths: &[String]) -> Option<Vec<String>> {
+        let lp = self.local_paths();
+        paths
+            .iter()
+            .map(|p| lp.to_local(p).map(|l| l.to_string_lossy().into_owned()))
+            .collect()
     }
 
     fn save_state(&self) {
@@ -1048,7 +1064,8 @@ impl Shell {
             .filter_map(|h| store.id(h).map(|r| store.cold(r).name.to_string()))
             .collect();
         let plan = blackbird_core::paths::plan_delete(&store, targets, dirs::home_dir().as_deref());
-        let local = self.local_files();
+        let paths: Vec<String> = plan.paths.iter().map(|(_, p)| p.clone()).collect();
+        let local = self.all_local(&paths).is_some();
         let roots = self
             .profile
             .as_ref()
@@ -1106,12 +1123,13 @@ impl Shell {
 
     /// After rtorrent dropped the torrents: trash/delete locally, or ask the daemon.
     fn delete_data(&mut self, paths: Vec<String>, cx: &mut Context<Self>) {
-        if !self.local_files() {
+        // Local, or every path mapped to a local mount (E25.3): trash or delete here.
+        let Some(paths) = self.all_local(&paths) else {
             if let Some(e) = &self.engine {
                 e.send(Action::DeleteRemote(paths), vec![]);
             }
             return;
-        }
+        };
         let trash = self.state.trash_on_delete;
         let task = cx.background_spawn(async move {
             let existing: Vec<String> = paths
@@ -2705,6 +2723,20 @@ impl Render for Shell {
                     }
                 }
                 Some(("server", name)) => self.switch_server(name, cx),
+                Some(("connection", t)) => {
+                    self.show_connection_dialog(window, cx);
+                    let t = match t {
+                        "ssh" => Some(ConnectTransport::Ssh),
+                        "tcp" => Some(ConnectTransport::Tcp),
+                        "unix" => Some(ConnectTransport::Unix),
+                        "http" => Some(ConnectTransport::Http),
+                        _ => None,
+                    };
+                    if let (Some((d, _)), Some(t)) = (&self.dialog, t) {
+                        d.update(cx, |d, cx| d.set_transport(t, cx));
+                    }
+                }
+                _ if what == "connection" => self.show_connection_dialog(window, cx),
                 Some(("tab", name)) => {
                     if let Some(tab) = Tab::ALL.into_iter().find(|t| t.label() == name) {
                         self.detail.update(cx, |d, cx| d.show_tab(tab, cx));
