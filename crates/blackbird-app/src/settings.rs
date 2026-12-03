@@ -1,5 +1,5 @@
-//! The Settings window (plan E9.1): Connection, Downloads, Bandwidth, Queue, Daemon,
-//! Polling, Appearance and Shortcuts. Client settings apply as you type; daemon settings
+//! Preferences (plan E9.1, frame 2d in E25.4): General, Transfers, Network, Servers,
+//! Notifications and Advanced tabs, holding everything v1's Settings sections had. Client settings apply as you type; daemon settings
 //! apply a moment after you stop typing, and their failures show next to the field.
 
 use std::collections::{BTreeMap, HashMap};
@@ -21,14 +21,24 @@ use crate::limits_dialog::parse_kib;
 use crate::prompt::{CONTEXT, Cancel};
 use crate::state::{UiState, parse_hhmm};
 use crate::theme::{Palette, ThemeChoice, palette};
-use crate::ui::{checkbox, mono};
+use crate::ui::{checkbox, icon, mono};
+
+/// A saved connection, for the Servers tab.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerEntry {
+    pub name: String,
+    pub url: String,
+    pub at_launch: bool,
+}
 
 /// An edit to the client's settings; the shell applies it to its state and saves.
 pub type Edit = Rc<dyn Fn(&mut UiState)>;
 
 pub enum SettingsEvent {
     Close,
-    OpenConnection,
+    /// Servers: edit a saved connection, or add one (E25.4).
+    EditServer(String),
+    AddServer,
     Edit(Edit),
     /// A daemon command for `field` (its result comes back through [`SettingsWindow::done`]).
     Daemon {
@@ -41,41 +51,65 @@ pub enum SettingsEvent {
     ResetColumns,
 }
 
+/// Frame 2d's tabs (E25.4). v1's sections live inside them: Appearance in General,
+/// Downloads and Queue in Transfers, Bandwidth and Daemon in Network, Connection in Servers,
+/// Polling and Shortcuts in Advanced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
-    Connection,
-    Downloads,
-    Bandwidth,
-    Queue,
-    Daemon,
-    Polling,
-    Appearance,
-    Shortcuts,
+    General,
+    Transfers,
+    Network,
+    Servers,
+    Notifications,
+    Advanced,
 }
 
 impl Section {
-    const ALL: [Section; 8] = [
-        Section::Connection,
-        Section::Downloads,
-        Section::Bandwidth,
-        Section::Queue,
-        Section::Daemon,
-        Section::Polling,
-        Section::Appearance,
-        Section::Shortcuts,
+    pub const ALL: [Section; 6] = [
+        Section::General,
+        Section::Transfers,
+        Section::Network,
+        Section::Servers,
+        Section::Notifications,
+        Section::Advanced,
     ];
 
-    fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Section::Connection => "Connection",
-            Section::Downloads => "Downloads",
-            Section::Bandwidth => "Bandwidth",
-            Section::Queue => "Queue",
-            Section::Daemon => "Daemon",
-            Section::Polling => "Polling",
-            Section::Appearance => "Appearance",
-            Section::Shortcuts => "Shortcuts",
+            Section::General => "General",
+            Section::Transfers => "Transfers",
+            Section::Network => "Network",
+            Section::Servers => "Servers",
+            Section::Notifications => "Notifications",
+            Section::Advanced => "Advanced",
         }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            Section::General => "settings",
+            Section::Transfers => "transfers",
+            Section::Network => "globe",
+            Section::Servers => "server",
+            Section::Notifications => "bell",
+            Section::Advanced => "command",
+        }
+    }
+
+    /// A tab by its name, or by the v1 section that now lives in it.
+    pub fn named(name: &str) -> Option<Section> {
+        let n = name.to_ascii_lowercase();
+        Section::ALL
+            .into_iter()
+            .find(|s| s.label().eq_ignore_ascii_case(&n))
+            .or(match n.as_str() {
+                "appearance" => Some(Section::General),
+                "downloads" | "queue" => Some(Section::Transfers),
+                "bandwidth" | "daemon" => Some(Section::Network),
+                "connection" => Some(Section::Servers),
+                "polling" | "shortcuts" => Some(Section::Advanced),
+                _ => None,
+            })
     }
 }
 
@@ -162,6 +196,8 @@ const POLL_FIELDS: &[(&str, &str)] = &[
     ("swarm_secs", "Swarm counts"),
     ("static_secs", "Names, paths, trackers"),
     ("busy_percent", "RPC busy budget (%)"),
+    ("timeout_secs", "RPC timeout (s)"),
+    ("batch", "Max batch size (commands per call)"),
 ];
 
 /// Validate a daemon field and build its setter's argument.
@@ -250,6 +286,8 @@ pub fn rc_snippet(d: &DaemonSettings, caps: (u64, u64), encryption: Option<&[&st
 
 pub struct SettingsWindow {
     section: Section,
+    /// The saved connections (Servers tab).
+    servers: Vec<ServerEntry>,
     state: UiState,
     daemon: Option<DaemonSettings>,
     global: GlobalStats,
@@ -287,16 +325,19 @@ fn kib(bytes: u64) -> String {
 }
 
 impl SettingsWindow {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         state: UiState,
         global: GlobalStats,
         connected: bool,
         profile: String,
+        servers: Vec<ServerEntry>,
         category_paths: BTreeMap<String, String>,
         cx: &mut Context<Self>,
     ) -> Self {
         let mut this = SettingsWindow {
-            section: Section::Bandwidth,
+            servers,
+            section: Section::General,
             daemon: None,
             connected,
             profile,
@@ -334,6 +375,10 @@ impl SettingsWindow {
             ("swarm_secs", p.swarm_secs.to_string()),
             ("static_secs", p.static_secs.to_string()),
             ("busy_percent", p.busy_percent.to_string()),
+            ("timeout_secs", p.timeout_secs.to_string()),
+            ("batch", p.batch.to_string()),
+            ("rpc_log", p.rpc_log.clone()),
+            ("watch_folder", state.watch_folder.clone()),
             ("q_downloads", state.queue.max_downloads.to_string()),
             ("q_seeds", state.queue.max_seeds.to_string()),
             ("q_slow_kib", state.queue.slow_kib.to_string()),
@@ -385,11 +430,8 @@ impl SettingsWindow {
     }
 
     pub fn open_section_named(&mut self, name: &str, cx: &mut Context<Self>) {
-        if let Some(s) = Section::ALL
-            .iter()
-            .find(|s| s.label().eq_ignore_ascii_case(name))
-        {
-            self.open_section(*s, cx);
+        if let Some(s) = Section::named(name) {
+            self.open_section(s, cx);
         }
     }
 
@@ -525,6 +567,18 @@ impl SettingsWindow {
                         self.edit(move |s| s.alt.to = t.clone(), cx);
                     }
                 }
+                "rpc_log" => {
+                    let path = text.trim().to_owned();
+                    self.edit(move |s| s.polling.rpc_log = path.clone(), cx);
+                    self.debounce("polling", cx, |_, cx| cx.emit(SettingsEvent::RestartEngine));
+                }
+                "watch_folder" => {
+                    let path = text.trim().to_owned();
+                    if !path.is_empty() && !std::path::Path::new(&path).is_dir() {
+                        return Err("Not a folder on this machine".into());
+                    }
+                    self.edit(move |s| s.watch_folder = path.clone(), cx);
+                }
                 "geoip" => {
                     let path = text.trim().to_owned();
                     if !path.is_empty() {
@@ -576,6 +630,8 @@ impl SettingsWindow {
                                 "detail_secs" => p.detail_secs = v,
                                 "swarm_secs" => p.swarm_secs = v,
                                 "static_secs" => p.static_secs = v,
+                                "timeout_secs" => p.timeout_secs = v,
+                                "batch" => p.batch = v,
                                 _ => p.busy_percent = v,
                             }
                         },
@@ -730,43 +786,12 @@ impl SettingsWindow {
             "set-freeze" => |s| s.freeze_order_on_hover = !s.freeze_order_on_hover,
             "set-compact" => |s| s.compact = !s.compact,
             "set-tray" => |s| s.tray = !s.tray,
+            "set-close-tray" => |s| s.close_to_tray = !s.close_to_tray,
+            "set-tray-rates" => |s| s.tray_rates = !s.tray_rates,
+            "set-trash-torrent" => |s| s.trash_torrent_files = !s.trash_torrent_files,
             _ => return,
         };
         self.edit(f, cx);
-    }
-
-    fn connection(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .child(section_title("Connection"))
-            .child(hint(
-                format!(
-                    "Profile: {}  ·  {}",
-                    if self.profile.is_empty() {
-                        "none"
-                    } else {
-                        &self.profile
-                    },
-                    if self.connected {
-                        "connected"
-                    } else {
-                        "not connected"
-                    }
-                ),
-                p,
-            ))
-            .child(
-                self.ring(
-                    small(p, "set-open-connection", "Edit profiles and connection…"),
-                    "set-open-connection",
-                    p,
-                    cx,
-                )
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::OpenConnection))),
-            )
-            .into_any_element()
     }
 
     fn downloads(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -826,19 +851,14 @@ impl SettingsWindow {
                 cx,
             ))
             .child(self.check(
-                "set-notify-done",
-                "Notify when a torrent finishes",
-                s.notify_complete,
+                "set-trash-torrent",
+                "Move .torrent files to the trash after adding them",
+                s.trash_torrent_files,
                 p,
                 cx,
             ))
-            .child(self.check(
-                "set-notify-err",
-                "Notify when a torrent errors",
-                s.notify_errors,
-                p,
-                cx,
-            ))
+            .child(self.row("Watch folder", "watch_folder", p, cx))
+            .child(hint("Blackbird adds each .torrent file that appears in this local folder, with the options above, then moves it to the trash (or renames it .added).", p))
             .child(
                 div()
                     .pt(px(6.))
@@ -1072,7 +1092,7 @@ impl SettingsWindow {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(section_title("Polling"))
+            .child(section_title("Polling and RPC"))
             .child(hint("Intervals in seconds. Changes reconnect to apply.", p));
         for (key, label) in POLL_FIELDS {
             col = col.child(self.row(label, key, p, cx));
@@ -1110,7 +1130,6 @@ impl SettingsWindow {
                 p,
                 cx,
             ))
-            .child(self.check("set-tray", "Tray icon with rates, Pause all / Resume all and alternative limits", s.tray, p, cx))
             .child(self.check(
                 "set-faceted",
                 "Faceted sidebar counts",
@@ -1146,6 +1165,203 @@ impl SettingsWindow {
             .into_any_element()
     }
 
+    /// General: appearance and the tray.
+    fn general(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let s = &self.state;
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(18.))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .child(section_title("Tray"))
+                    .child(self.check(
+                        "set-tray",
+                        "Tray icon with Pause all / Resume all and alternative limits",
+                        s.tray,
+                        p,
+                        cx,
+                    ))
+                    .child(self.check(
+                        "set-tray-rates",
+                        "Show the rates in the tray",
+                        s.tray_rates,
+                        p,
+                        cx,
+                    ))
+                    .child(self.check(
+                        "set-close-tray",
+                        "Keep running in the tray when the window closes",
+                        s.close_to_tray,
+                        p,
+                        cx,
+                    ))
+                    .child(hint("Linux desktops with a status-notifier tray (KDE, GNOME with the AppIndicator extension).", p)),
+            )
+            .child(self.appearance(p, cx))
+            .into_any_element()
+    }
+
+    /// Transfers: where torrents go, adding, the queue and seeding.
+    fn transfers(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(18.))
+            .child(self.downloads(p, cx))
+            .child(self.queue_section(p, cx))
+            .into_any_element()
+    }
+
+    /// Network: speed limits and the daemon's connection settings.
+    fn network(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(18.))
+            .child(self.bandwidth(p, cx))
+            .child(self.daemon_section(p, cx))
+            .into_any_element()
+    }
+
+    /// Servers: the saved connections (E25.1, E25.3).
+    fn servers(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let mut list = div().flex().flex_col().gap(px(6.));
+        if self.servers.is_empty() {
+            list = list.child(hint("No saved connections yet.", p));
+        }
+        for (i, sv) in self.servers.iter().enumerate() {
+            let name = sv.name.clone();
+            let current = sv.name == self.profile;
+            list = list.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .px(px(12.))
+                    .py(px(8.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(p.border)
+                    .bg(p.background)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.))
+                            .child(div().font_weight(FontWeight::MEDIUM).child(format!(
+                                "{}{}",
+                                sv.name,
+                                if current { " · in front" } else { "" }
+                            )))
+                            .child(
+                                mono(div())
+                                    .text_size(px(11.))
+                                    .text_color(p.text_muted)
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .child(sv.url.clone()),
+                            ),
+                    )
+                    .when(sv.at_launch, |d| {
+                        d.child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(p.text_muted)
+                                .child("connects at launch"),
+                        )
+                    })
+                    .child(
+                        self.ring(
+                            small(p, ("set-edit-server", i), "Edit…"),
+                            format!("edit-server-{i}"),
+                            p,
+                            cx,
+                        )
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(SettingsEvent::EditServer(name.clone()))
+                        })),
+                    ),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(section_title("Servers"))
+            .child(hint(
+                if self.connected {
+                    "Each saved connection. \"Connect at launch\" ones stay connected beside the one in front; switch between them in the source list."
+                } else {
+                    "Not connected. Each saved connection; \"Connect at launch\" ones stay connected beside the one in front."
+                },
+                p,
+            ))
+            .child(list)
+            .child(
+                div().flex().child(
+                    self.ring(
+                        small(p, "set-add-server", "Add a server…"),
+                        "set-add-server",
+                        p,
+                        cx,
+                    )
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::AddServer))),
+                ),
+            )
+            .into_any_element()
+    }
+
+    /// Notifications (E9.3; more in E25.6).
+    fn notifications(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let s = &self.state;
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(section_title("Notifications"))
+            .child(self.check(
+                "set-notify-done",
+                "When a torrent finishes",
+                s.notify_complete,
+                p,
+                cx,
+            ))
+            .child(self.check(
+                "set-notify-err",
+                "When a torrent errors",
+                s.notify_errors,
+                p,
+                cx,
+            ))
+            .into_any_element()
+    }
+
+    /// Advanced: polling, RPC limits and logging, and the shortcuts.
+    fn advanced(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(18.))
+            .child(self.polling(p, cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .child(self.row("RPC log file", "rpc_log", p, cx))
+                    .child(hint("Also append the event log (connections, commands, failures) to this file. Empty: off.", p)),
+            )
+            .child(self.shortcuts(p))
+            .into_any_element()
+    }
+
     fn shortcuts(&self, p: &Palette) -> AnyElement {
         let mut col = div()
             .flex()
@@ -1169,11 +1385,20 @@ impl SettingsWindow {
     }
 }
 
-fn small(p: &Palette, id: &'static str, text: &'static str) -> gpui::Stateful<gpui::Div> {
+fn small(
+    p: &Palette,
+    id: impl Into<gpui::ElementId>,
+    text: &'static str,
+) -> gpui::Stateful<gpui::Div> {
     let hover = p.control_hover;
+    let id: gpui::ElementId = id.into();
+    let selector = match &id {
+        gpui::ElementId::NamedInteger(name, i) => format!("{name}-{i}"),
+        other => other.to_string(),
+    };
     div()
         .id(id)
-        .debug_selector(move || id.into())
+        .debug_selector(move || selector.clone())
         .h(px(28.))
         .px(px(12.))
         .flex()
@@ -1213,45 +1438,53 @@ impl Render for SettingsWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
         self.keys.begin();
+        // Frame 2d: a toolbar of tabs, an icon over each label.
         let mut nav = div()
-            .w(px(170.))
-            .flex_none()
             .flex()
-            .flex_col()
-            .gap(px(2.))
-            .p(px(8.))
-            .border_r_1()
-            .border_color(p.border);
-        for s in Section::ALL {
-            let on = self.section == s;
+            .justify_center()
+            .gap(px(4.))
+            .px(px(12.))
+            .pb(px(8.));
+        for sec in Section::ALL {
+            let on = self.section == sec;
             let hover = p.control_hover;
             nav = nav.child(
                 self.ring(
-                    div().id(SharedString::from(format!("set-nav-{}", s.label()))),
-                    format!("nav-{}", s.label()),
+                    div().id(SharedString::from(format!("set-nav-{}", sec.label()))),
+                    format!("nav-{}", sec.label()),
                     &p,
                     cx,
                 )
-                .debug_selector(move || format!("set-nav-{}", s.label()))
-                .px(px(10.))
-                .py(px(5.))
-                .rounded(px(4.))
+                .debug_selector(move || format!("set-nav-{}", sec.label()))
+                .w(px(84.))
+                .py(px(6.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(4.))
+                .rounded(px(7.))
                 .cursor_pointer()
-                .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
-                .when(!on, move |d| d.hover(move |st| st.bg(hover)))
-                .on_click(cx.listener(move |this, _, _, cx| this.open_section(s, cx)))
-                .child(s.label()),
+                .text_size(px(11.))
+                .when(on, |d| d.bg(p.control_hover).text_color(p.text))
+                .when(!on, move |d| {
+                    d.text_color(p.text_muted).hover(move |st| st.bg(hover))
+                })
+                .on_click(cx.listener(move |this, _, _, cx| this.open_section(sec, cx)))
+                .child(icon(
+                    sec.icon(),
+                    16.,
+                    if on { p.accent_bright } else { p.text_muted },
+                ))
+                .child(sec.label()),
             );
         }
         let body = match self.section {
-            Section::Connection => self.connection(&p, cx),
-            Section::Downloads => self.downloads(&p, cx),
-            Section::Bandwidth => self.bandwidth(&p, cx),
-            Section::Queue => self.queue_section(&p, cx),
-            Section::Daemon => self.daemon_section(&p, cx),
-            Section::Polling => self.polling(&p, cx),
-            Section::Appearance => self.appearance(&p, cx),
-            Section::Shortcuts => self.shortcuts(&p),
+            Section::General => self.general(&p, cx),
+            Section::Transfers => self.transfers(&p, cx),
+            Section::Network => self.network(&p, cx),
+            Section::Servers => self.servers(&p, cx),
+            Section::Notifications => self.notifications(&p, cx),
+            Section::Advanced => self.advanced(&p, cx),
         };
         div()
             .id("settings-backdrop")
@@ -1275,12 +1508,13 @@ impl Render for SettingsWindow {
             .occlude()
             .child(
                 div()
-                    .w(px(820.))
-                    .h(px(600.))
+                    .w(px(760.))
+                    .h(px(620.))
                     .flex()
                     .flex_col()
-                    .rounded(px(8.))
-                    .bg(p.surface)
+                    .rounded(px(10.))
+                    .bg(p.hover)
+                    .shadow_lg()
                     .border_1()
                     .border_color(p.border)
                     .text_color(p.text)
@@ -1288,35 +1522,53 @@ impl Render for SettingsWindow {
                     .child(
                         div()
                             .flex()
-                            .items_center()
-                            .px(px(16.))
-                            .py(px(10.))
+                            .flex_col()
                             .border_b_1()
                             .border_color(p.border)
                             .child(
                                 div()
-                                    .flex_1()
-                                    .text_size(px(16.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child("Settings"),
-                            )
-                            .child(
-                                self.ring(small(&p, "set-close", "Done"), "set-close", &p, cx)
-                                    .on_click(
-                                        cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close)),
+                                    .flex()
+                                    .items_center()
+                                    .px(px(16.))
+                                    .pt(px(10.))
+                                    .pb(px(6.))
+                                    .child(div().w(px(60.)))
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .flex()
+                                            .justify_center()
+                                            .text_size(px(13.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child(self.section.label()),
+                                    )
+                                    .child(
+                                        div().w(px(60.)).flex().justify_end().child(
+                                            self.ring(
+                                                small(&p, "set-close", "Done"),
+                                                "set-close",
+                                                &p,
+                                                cx,
+                                            )
+                                            .on_click(
+                                                cx.listener(|_, _, _, cx| {
+                                                    cx.emit(SettingsEvent::Close)
+                                                }),
+                                            ),
+                                        ),
                                     ),
-                            ),
+                            )
+                            .child(nav),
                     )
                     .child(
-                        div().flex_1().min_h_0().flex().child(nav).child(
-                            div()
-                                .id("settings-body")
-                                .flex_1()
-                                .min_w_0()
-                                .overflow_y_scroll()
-                                .p(px(16.))
-                                .child(body),
-                        ),
+                        div()
+                            .id("settings-body")
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .px(px(28.))
+                            .py(px(20.))
+                            .child(body),
                     ),
             )
     }

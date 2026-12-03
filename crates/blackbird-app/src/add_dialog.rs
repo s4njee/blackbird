@@ -102,7 +102,8 @@ pub fn parse_links(text: &str) -> (Vec<AddItem>, Vec<String>) {
 }
 
 pub enum AddEvent {
-    Add(Vec<AddRequest>),
+    /// The requests, and the local `.torrent` files they came from (E25.4 can trash them).
+    Add(Vec<AddRequest>, Vec<PathBuf>),
     /// Add these trackers to torrents that are already in the client.
     MergeTrackers(Vec<(InfoHash, Vec<String>)>),
     Cancel,
@@ -332,6 +333,13 @@ impl AddDialog {
             ));
         }
         let single = items.len() == 1;
+        let sources: Vec<PathBuf> = items
+            .iter()
+            .filter_map(|i| match i {
+                AddItem::Torrent { path: Some(p), .. } => Some(p.clone()),
+                _ => None,
+            })
+            .collect();
         let requests = items
             .into_iter()
             .filter(|i| i.hash().is_none_or(|h| !self.existing.contains(&h)))
@@ -382,7 +390,7 @@ impl AddDialog {
             cx.notify();
             return;
         }
-        cx.emit(AddEvent::Add(requests));
+        cx.emit(AddEvent::Add(requests, sources));
     }
 
     /// Rebuild the file tree after priorities changed, keeping collapsed folders.

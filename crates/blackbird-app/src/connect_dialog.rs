@@ -467,6 +467,11 @@ impl ConnectDialog {
         f.update(cx, |f, cx| f.set_value(value.to_owned(), cx));
     }
 
+    /// Offer Cancel (adding a server while connected to another).
+    pub fn allow_cancel(&mut self, yes: bool) {
+        self.can_cancel = yes;
+    }
+
     pub fn set_transport(&mut self, t: Transport, cx: &mut Context<Self>) {
         self.transport = t;
         self.test = TestState::Idle;

@@ -113,6 +113,12 @@ fn main() {
                     let s = shell.clone();
                     let sock = socket.clone();
                     window.on_window_should_close(cx, move |window, cx| {
+                        // Preferences › General: keep running in the tray (E25.4).
+                        if s.read(cx).keeps_running_in_tray() {
+                            s.update(cx, |shell, _| shell.save_window(window));
+                            window.minimize_window();
+                            return false;
+                        }
                         s.update(cx, |shell, _| shell.save_window(window));
                         if single {
                             let _ = std::fs::remove_file(&sock);

@@ -40,6 +40,10 @@ const FILES: &[(&str, &[u8])] = embed!(
     "icons/turtle.svg",
     "icons/delete.svg",
     "icons/more.svg",
+    "icons/transfers.svg",
+    "icons/server.svg",
+    "icons/bell.svg",
+    "icons/command.svg",
 );
 
 const FONTS: &[&[u8]] = &[

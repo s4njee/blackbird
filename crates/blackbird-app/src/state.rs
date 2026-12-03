@@ -107,6 +107,14 @@ pub struct UiState {
     pub compact: bool,
     /// Show a tray icon with rates and quick actions (E9.3).
     pub tray: bool,
+    /// Closing the window keeps the app running in the tray (E25.4).
+    pub close_to_tray: bool,
+    /// The tray's tooltip shows the rates (E25.4).
+    pub tray_rates: bool,
+    /// Move a local `.torrent` file to the trash once it has been added (E25.4).
+    pub trash_torrent_files: bool,
+    /// Add `.torrent` files that appear in this local folder (E25.4); empty: off.
+    pub watch_folder: String,
     /// A MaxMind-format country database for peer flags (E7.3); empty for none.
     pub geoip_db: String,
 }
@@ -218,6 +226,12 @@ pub struct Polling {
     pub static_secs: u32,
     /// Share of wall time RPC may take before polling backs off, in percent.
     pub busy_percent: u32,
+    /// How long one RPC may take (E25.4).
+    pub timeout_secs: u32,
+    /// Commands per multicall (E25.4).
+    pub batch: u32,
+    /// Append the event log to this file; empty: off (E25.4).
+    pub rpc_log: String,
 }
 
 impl Default for Polling {
@@ -231,6 +245,9 @@ impl Default for Polling {
             swarm_secs: d.swarm_interval.as_secs() as u32,
             static_secs: d.static_interval.as_secs() as u32,
             busy_percent: (d.busy_budget * 100.0).round() as u32,
+            timeout_secs: d.timeout.as_secs() as u32,
+            batch: d.batch as u32,
+            rpc_log: String::new(),
         }
     }
 }
@@ -248,6 +265,9 @@ impl Polling {
             swarm_interval: secs(self.swarm_secs),
             static_interval: secs(self.static_secs),
             busy_budget: (self.busy_percent.clamp(1, 50) as f64) / 100.0,
+            timeout: secs(self.timeout_secs.clamp(1, 600)),
+            batch: (self.batch as usize).clamp(1, 10_000),
+            log_file: (!self.rpc_log.trim().is_empty()).then(|| self.rpc_log.trim().into()),
             ..Default::default()
         }
     }
@@ -295,6 +315,10 @@ impl Default for UiState {
             queue: QueuePrefs::default(),
             compact: false,
             tray: true,
+            close_to_tray: false,
+            tray_rates: true,
+            trash_torrent_files: false,
+            watch_folder: String::new(),
             geoip_db: String::new(),
         }
     }

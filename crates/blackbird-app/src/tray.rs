@@ -21,12 +21,21 @@ pub struct TrayState {
     pub up: u64,
     pub alt: bool,
     pub connected: bool,
+    /// Show the rates in the tooltip (Preferences › General, E25.4).
+    pub rates: bool,
 }
 
 impl TrayState {
     pub fn tooltip(&self) -> String {
         if !self.connected {
             return "Not connected".into();
+        }
+        if !self.rates {
+            return if self.alt {
+                "Connected · alternative limits on".into()
+            } else {
+                "Connected".into()
+            };
         }
         let alt = if self.alt {
             " · alternative limits on"
@@ -225,6 +234,7 @@ mod tests {
             up: 0,
             alt: true,
             connected: true,
+            rates: true,
         };
         assert!(
             s.tooltip().contains("2.0 MiB/s") && s.tooltip().ends_with("alternative limits on"),
@@ -232,5 +242,8 @@ mod tests {
             s.tooltip()
         );
         assert_eq!(TrayState::default().tooltip(), "Not connected");
+        // Rates can be left out of the tray (E25.4).
+        let quiet = TrayState { rates: false, ..s };
+        assert_eq!(quiet.tooltip(), "Connected · alternative limits on");
     }
 }

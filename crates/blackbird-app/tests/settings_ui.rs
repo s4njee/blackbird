@@ -38,8 +38,19 @@ fn settings_toggle_preferences_and_close(cx: &mut TestAppContext) {
         "Ctrl+, (Cmd+, on macOS) opens Settings"
     );
 
-    let downloads = cx.debug_bounds("set-nav-Downloads").expect("nav entry");
-    cx.simulate_click(downloads.center(), Modifiers::none());
+    // Frame 2d's tabs (E25.4): v1's Downloads lives in Transfers.
+    for tab in [
+        "set-nav-General",
+        "set-nav-Transfers",
+        "set-nav-Network",
+        "set-nav-Servers",
+        "set-nav-Notifications",
+        "set-nav-Advanced",
+    ] {
+        assert!(cx.debug_bounds(tab).is_some(), "{tab}");
+    }
+    let transfers = cx.debug_bounds("set-nav-Transfers").expect("tab");
+    cx.simulate_click(transfers.center(), Modifiers::none());
     assert!(shell.read_with(cx, |s, _| s.state.start_on_add));
     let start = cx.debug_bounds("set-start").expect("start-on-add option");
     cx.simulate_click(start.center(), Modifiers::none());
@@ -48,8 +59,16 @@ fn settings_toggle_preferences_and_close(cx: &mut TestAppContext) {
         "the shell's state follows"
     );
 
-    let appearance = cx.debug_bounds("set-nav-Appearance").unwrap();
-    cx.simulate_click(appearance.center(), Modifiers::none());
+    // New in Transfers: trash .torrent files after adding.
+    let trash = cx.debug_bounds("set-trash-torrent").expect("trash option");
+    cx.simulate_click(trash.center(), Modifiers::none());
+    assert!(shell.read_with(cx, |s, _| s.state.trash_torrent_files));
+
+    let general = cx.debug_bounds("set-nav-General").unwrap();
+    cx.simulate_click(general.center(), Modifiers::none());
+    let close_tray = cx.debug_bounds("set-close-tray").expect("tray option");
+    cx.simulate_click(close_tray.center(), Modifiers::none());
+    assert!(shell.read_with(cx, |s, _| s.state.close_to_tray));
     let faceted = cx.debug_bounds("set-faceted").unwrap();
     cx.simulate_click(faceted.center(), Modifiers::none());
     assert!(

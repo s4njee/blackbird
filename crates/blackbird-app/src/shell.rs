@@ -157,6 +157,8 @@ pub struct Shell {
     /// The schedule's last verdict; it only acts when that changes (E8.2).
     schedule_last: Option<bool>,
     schedule_checked: Option<Instant>,
+    /// When the watch folder was last read (E25.4).
+    watch_checked: Option<Instant>,
     /// When a peer last connected to us (seen in the Peers tab), for "port open" (E9.2).
     incoming_seen: Option<Instant>,
     /// Notifications wait until the first sync has settled.
@@ -303,6 +305,7 @@ impl Shell {
             schedule_last: None,
             schedule_checked: None,
             incoming_seen: None,
+            watch_checked: None,
             notify_after: None,
             pending_deletes: std::collections::HashMap::new(),
             wants_add: false,
@@ -475,6 +478,7 @@ impl Shell {
             }
             Event::Stats(s) => {
                 self.check_schedule();
+                self.scan_watch_folder(cx);
                 self.stats = Some(s);
                 self.table.update(cx, |t, _| {
                     if t.phase == Phase::Loading && s.torrents == 0 {
@@ -705,6 +709,11 @@ impl Shell {
         self.profile.as_ref().is_some_and(|p| p.local_filesystem)
     }
 
+    /// Closing the window should leave the app running in the tray (E25.4).
+    pub fn keeps_running_in_tray(&self) -> bool {
+        self.state.close_to_tray && self.tray.is_some()
+    }
+
     /// How the front server's paths reach this machine (same machine or mapped, E25.3).
     pub fn local_paths(&self) -> blackbird_core::profile::LocalPaths {
         self.profile
@@ -745,9 +754,22 @@ impl Shell {
     }
 
     pub fn show_connection_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let existing = self.profile.clone();
-        let dialog =
-            cx.new(|cx| ConnectDialog::new(existing, self.config_path.clone(), window, cx));
+        self.show_connection_dialog_for(self.profile.clone(), window, cx);
+    }
+
+    /// The Connect sheet for `existing`, or for a new server.
+    pub fn show_connection_dialog_for(
+        &mut self,
+        existing: Option<Profile>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let can_cancel = existing.is_some() || self.profile.is_some();
+        let dialog = cx.new(|cx| {
+            let mut d = ConnectDialog::new(existing, self.config_path.clone(), window, cx);
+            d.allow_cancel(can_cancel);
+            d
+        });
         let sub = cx.subscribe_in(&dialog, window, |this, _, ev: &DialogEvent, window, cx| {
             match ev {
                 DialogEvent::Connect(p, pw) => {
@@ -843,7 +865,10 @@ impl Shell {
                     false,
                 );
             }
-            if let AddEvent::Add(requests) = ev {
+            if let AddEvent::Add(requests, sources) = ev {
+                if this.state.trash_torrent_files && this.engine.is_some() {
+                    Self::trash_torrent_files(sources.clone(), cx);
+                }
                 let dir = requests
                     .iter()
                     .flat_map(|r| &r.options)
@@ -887,6 +912,61 @@ impl Shell {
         });
         self.add = Some((dialog, sub));
         cx.notify();
+    }
+
+    /// Move added `.torrent` files to the trash (Preferences › Transfers, E25.4).
+    fn trash_torrent_files(paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        if paths.is_empty() {
+            return;
+        }
+        cx.background_spawn(async move {
+            if let Err(e) = trash::delete_all(&paths) {
+                tracing::warn!("moving added .torrent files to the trash: {e}");
+            }
+        })
+        .detach();
+    }
+
+    /// Add the `.torrent` files that appeared in the watch folder, with the default
+    /// options, then trash them (or rename them `*.added`) so they're added once (E25.4).
+    fn scan_watch_folder(&mut self, cx: &mut Context<Self>) {
+        let dir = self.state.watch_folder.trim().to_owned();
+        if dir.is_empty()
+            || self
+                .watch_checked
+                .is_some_and(|t| t.elapsed() < WATCH_EVERY)
+        {
+            return;
+        }
+        self.watch_checked = Some(Instant::now());
+        let Some(engine) = self.engine.clone() else {
+            return;
+        };
+        let (start, trash) = (self.state.start_on_add, self.state.trash_torrent_files);
+        let task = cx.background_spawn(async move { watch_folder_once(&dir, start, trash) });
+        cx.spawn(async move |this, cx| {
+            let (requests, errors) = task.await;
+            let _ = this.update(cx, |this, cx| {
+                for r in &requests {
+                    engine.send(Action::Add(r.clone()), vec![]);
+                }
+                if !requests.is_empty() {
+                    let n = requests.len();
+                    this.toast(
+                        format!(
+                            "Adding {n} torrent{} from the watch folder",
+                            if n == 1 { "" } else { "s" }
+                        ),
+                        false,
+                    );
+                }
+                if let Some(e) = errors.first() {
+                    this.toast(e.clone(), true);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// The last run crashed: say so once (E11.2).
@@ -1208,6 +1288,7 @@ impl Shell {
             up: self.global.up_rate,
             alt: self.state.alt.on,
             connected: matches!(self.connection, Some(ConnectionState::Connected(_))),
+            rates: self.state.tray_rates,
         };
         if let Some(t) = &mut self.tray {
             t.set(state);
@@ -1563,12 +1644,22 @@ impl Shell {
             .as_ref()
             .map(|p| p.name.clone())
             .unwrap_or_default();
+        let servers = config
+            .profiles
+            .iter()
+            .map(|p| crate::settings::ServerEntry {
+                name: p.name.clone(),
+                url: p.url.clone(),
+                at_launch: p.connect_at_launch,
+            })
+            .collect();
         let settings = cx.new(|cx| {
             SettingsWindow::new(
                 self.state.clone(),
                 self.global.clone(),
                 connected,
                 profile,
+                servers,
                 config.category_paths,
                 cx,
             )
@@ -1594,9 +1685,16 @@ impl Shell {
                 self.settings = None;
                 window.focus(&self.table.focus_handle(cx), cx);
             }
-            SettingsEvent::OpenConnection => {
+            SettingsEvent::EditServer(name) => {
                 self.settings = None;
-                self.show_connection_dialog(window, cx);
+                let profile = Config::load(&self.config_path)
+                    .ok()
+                    .and_then(|c| c.profiles.into_iter().find(|p| &p.name == name));
+                self.show_connection_dialog_for(profile, window, cx);
+            }
+            SettingsEvent::AddServer => {
+                self.settings = None;
+                self.show_connection_dialog_for(None, window, cx);
             }
             SettingsEvent::Edit(f) => {
                 let theme = self.state.theme;
@@ -2622,6 +2720,67 @@ fn thousands(n: i64) -> String {
     if n < 0 { format!("-{out}") } else { out }
 }
 
+/// How often the watch folder is read.
+const WATCH_EVERY: Duration = Duration::from_secs(5);
+
+/// Read the watch folder once: an add request per new `.torrent` file (with the default
+/// options), each file then trashed or renamed `*.added`; and errors to show.
+fn watch_folder_once(
+    dir: &str,
+    start: bool,
+    trash: bool,
+) -> (Vec<blackbird_core::AddRequest>, Vec<String>) {
+    let (mut requests, mut errors) = (Vec::new(), Vec::new());
+    let entries = match std::fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(e) => return (requests, vec![format!("Watch folder {dir}: {e}")]),
+    };
+    let added_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("torrent") || !path.is_file() {
+            continue;
+        }
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            // Still being written: try again next time.
+            Err(_) => continue,
+        };
+        let info = match blackbird_core::torrent::TorrentInfo::parse(&bytes) {
+            Ok(i) => i,
+            Err(e) => {
+                errors.push(format!("{} isn't a .torrent file ({e})", path.display()));
+                let _ = std::fs::rename(&path, path.with_extension("torrent.invalid"));
+                continue;
+            }
+        };
+        requests.push(blackbird_core::AddRequest {
+            source: blackbird_core::AddSource::Torrent {
+                bytes,
+                hash: info.hash,
+            },
+            start,
+            options: vec![rtorrent_rpc::cmd::LoadOption::Custom(
+                "addtime".into(),
+                added_at.to_string(),
+            )],
+            priorities: Vec::new(),
+        });
+        let done = if trash {
+            trash::delete(&path).map_err(|e| e.to_string())
+        } else {
+            std::fs::rename(&path, path.with_extension("torrent.added")).map_err(|e| e.to_string())
+        };
+        if let Err(e) = done {
+            errors.push(format!("Couldn't move {} aside: {e}", path.display()));
+        }
+    }
+    (requests, errors)
+}
+
 /// A magnet URI for copying.
 fn magnet(hash: &InfoHash, name: &str, trackers: &[blackbird_core::store::Text]) -> String {
     let enc = |s: &str| {
@@ -3040,6 +3199,39 @@ fn disk_space(path: &std::path::Path) -> Option<(u64, u64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// E25.4: the watch folder adds each new .torrent once, with the defaults, and moves
+    /// files aside (renamed `.added`, or `.invalid` for what isn't a torrent).
+    #[test]
+    fn watch_folder_adds_each_file_once() {
+        use blackbird_core::bencode::Bencode;
+        let dir = tempfile::tempdir().unwrap();
+        let info = Bencode::dict([
+            ("length", Bencode::Int(5)),
+            ("name", Bencode::str("a.iso")),
+            ("piece length", Bencode::Int(16384)),
+            ("pieces", Bencode::Bytes(vec![0; 20])),
+        ]);
+        let bytes = Bencode::dict([("info", info)]).encode();
+        std::fs::write(dir.path().join("a.torrent"), &bytes).unwrap();
+        std::fs::write(dir.path().join("broken.torrent"), b"nope").unwrap();
+        std::fs::write(dir.path().join("notes.txt"), b"ignored").unwrap();
+        let d = dir.path().to_str().unwrap();
+
+        let (requests, errors) = watch_folder_once(d, true, false);
+        assert_eq!(requests.len(), 1);
+        assert!(requests[0].start);
+        assert!(matches!(
+            &requests[0].source,
+            blackbird_core::AddSource::Torrent { bytes: b, .. } if *b == bytes
+        ));
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(dir.path().join("a.torrent.added").exists());
+        assert!(dir.path().join("broken.torrent.invalid").exists());
+        assert!(dir.path().join("notes.txt").exists());
+        let (again, _) = watch_folder_once(d, true, false);
+        assert!(again.is_empty(), "each file is added once");
+    }
 
     #[test]
     fn status_bar_words() {

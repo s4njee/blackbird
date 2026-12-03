@@ -40,7 +40,7 @@ use crate::store::{Changed, RowId, Scope, Store, StoreDelta, flag};
 pub const ACTIVE_VIEW: &str = "rstorrent_active";
 /// Its filter, in the `cmd=` syntax RPC requires (spike S2).
 pub const ACTIVE_FILTER: &str = "or={d.up.rate=,d.down.rate=,d.hashing=}";
-/// Largest batch of commands sent in one multicall (E2.4).
+/// Default largest batch of commands sent in one multicall (E2.4; `EngineConfig::batch`).
 pub const COMMAND_CHUNK: usize = 500;
 
 #[derive(Debug, Clone)]
@@ -66,6 +66,8 @@ pub struct EngineConfig {
     pub timeout: Duration,
     /// Also append the event log to this file.
     pub log_file: Option<PathBuf>,
+    /// Largest batch of commands sent in one multicall.
+    pub batch: usize,
 }
 
 impl Default for EngineConfig {
@@ -78,6 +80,7 @@ impl Default for EngineConfig {
             global_interval: Duration::from_secs(1),
             visible_interval: Duration::from_secs(1),
             detail_interval: Duration::from_secs(1),
+            batch: COMMAND_CHUNK,
             hidden_interval: Duration::from_secs(5),
             background_interval: Duration::from_secs(10),
             background_full_interval: Duration::from_secs(120),
@@ -1470,7 +1473,7 @@ impl Engine {
         };
         let mut failed: Vec<(InfoHash, String)> = Vec::new();
         let pairs: Vec<(InfoHash, bool)> = targets.iter().copied().zip(was_paused).collect();
-        for chunk in pairs.chunks(COMMAND_CHUNK) {
+        for chunk in pairs.chunks(self.config.batch.max(1)) {
             let mut owners = Vec::new();
             let mut calls = Vec::new();
             for (hash, paused) in chunk {
@@ -1959,7 +1962,7 @@ impl Engine {
         calls: Vec<Call>,
     ) -> Result<Option<String>, RpcError> {
         let mut first_error = None;
-        for chunk in calls.chunks(COMMAND_CHUNK) {
+        for chunk in calls.chunks(self.config.batch.max(1)) {
             match self.timed(client.multicall(chunk)).await {
                 Ok(results) => {
                     if first_error.is_none() {
