@@ -85,6 +85,8 @@ pub struct UiState {
     pub faceted_counts: bool,
     /// Group trackers by registrable domain (E5.3).
     pub collapse_trackers: bool,
+    /// The source list's Trackers section is expanded (E24.2).
+    pub trackers_open: bool,
     /// Ask before removing torrents (data is always confirmed), E6.5.
     pub confirm_remove: bool,
     /// Remove-with-data moves local files to the trash instead of deleting them.
@@ -279,6 +281,7 @@ impl Default for UiState {
             remember_filter: true,
             faceted_counts: true,
             collapse_trackers: true,
+            trackers_open: false,
             confirm_remove: true,
             trash_on_delete: true,
             recent_paths: Vec::new(),
@@ -295,7 +298,7 @@ impl Default for UiState {
     }
 }
 
-pub const SIDEBAR_DEFAULT: f32 = 184.0;
+pub const SIDEBAR_DEFAULT: f32 = 228.0;
 pub const SIDEBAR_MIN: f32 = 140.0;
 pub const SIDEBAR_MAX: f32 = 360.0;
 pub const DETAIL_DEFAULT: f32 = 272.0;

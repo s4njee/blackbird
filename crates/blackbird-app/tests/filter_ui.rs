@@ -99,7 +99,10 @@ fn sidebar_entries_filter_and_toggle(cx: &mut TestAppContext) {
     let all = cx.debug_bounds("st-all").unwrap();
     cx.simulate_click(all.center(), Modifiers::none());
     assert_eq!(shown(&shell, cx), 60);
-    // Trackers group by registrable domain.
+    // Trackers group by registrable domain, in a section that starts collapsed (E24.2).
+    assert!(cx.debug_bounds("tr-example.org").is_none());
+    let toggle = cx.debug_bounds("tr-toggle").expect("Trackers heading");
+    cx.simulate_click(toggle.center(), Modifiers::none());
     let tr = cx.debug_bounds("tr-example.org").expect("tracker group");
     cx.simulate_click(tr.center(), Modifiers::none());
     assert_eq!(shown(&shell, cx), 60);

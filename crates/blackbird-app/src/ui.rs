@@ -240,3 +240,55 @@ pub fn focus_ring(
 ) -> gpui::Stateful<gpui::Div> {
     tab_stop(el, Some(h), p)
 }
+
+/// A label's colour: the design's named labels, else a stable pick by name, the same as the
+/// web console's `labelTone`, so a label looks alike in both clients.
+pub fn label_color(label: &str, p: &crate::theme::Palette) -> Hsla {
+    // The web's tones, in its palette order: accent, up, warn, apps, error, neutral.
+    let tones = [
+        p.accent_bright,
+        p.rate_up,
+        p.warning,
+        p.label_apps,
+        p.danger,
+        p.text_dim,
+    ];
+    if label.is_empty() {
+        return p.text_dim;
+    }
+    let known = match label.to_lowercase().as_str() {
+        "iso" => Some(0),
+        "kernel" => Some(1),
+        "archive" => Some(2),
+        "apps" => Some(3),
+        "media" => Some(4),
+        _ => None,
+    };
+    let i = known.unwrap_or_else(|| {
+        // `(hash * 31 + charCode) | 0` over UTF-16 code units, as in JavaScript.
+        let hash = label
+            .encode_utf16()
+            .fold(0i32, |h, u| h.wrapping_mul(31).wrapping_add(i32::from(u)));
+        (i64::from(hash).unsigned_abs() % tones.len() as u64) as usize
+    });
+    tones[i]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The web console's labelTone picks the same tones (web/ui/src/lib/table/format.ts).
+    #[test]
+    fn label_colors_match_the_web() {
+        let p = crate::theme::AppTheme::resolve(crate::theme::ThemeChoice::Console, true).palette;
+        assert_eq!(label_color("ISO", &p), p.accent_bright);
+        assert_eq!(label_color("media", &p), p.danger);
+        assert_eq!(label_color("", &p), p.text_dim);
+        // JavaScript's Math.abs(hash) % 6: "Linux ISOs" 0 (accent), "Archives" 1 (up),
+        // "Software" 3 (apps).
+        assert_eq!(label_color("Linux ISOs", &p), p.accent_bright);
+        assert_eq!(label_color("Archives", &p), p.rate_up);
+        assert_eq!(label_color("Software", &p), p.label_apps);
+    }
+}

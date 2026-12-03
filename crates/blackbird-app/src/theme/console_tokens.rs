@@ -23,3 +23,7 @@ pub(super) const SEEDED: u32 = 0x3fb950;
 pub(super) const TEXT_ON_ACCENT: u32 = 0xf4f2ff;
 pub(super) const ACCENT_FILL: u32 = 0x35418f;
 pub(super) const PROGRESS: u32 = 0x2f9dff;
+pub(super) const SIDEBAR: u32 = 0x16191c;
+pub(super) const TOOLBAR: u32 = 0x131619;
+pub(super) const RATE_UP: u32 = 0x22d3ee;
+pub(super) const LABEL_APPS: u32 = 0xa78bfa;

@@ -1192,10 +1192,12 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 **E24.2 — Source list**
 `Depends:` E24.1 · `Area:` `src/shell.rs`, new `src/source_list.rs`
-- [ ] 228px full-height sidebar replacing the filter sidebar: Servers (one entry until E25.1), Library (All torrents, Downloading, Seeding, Paused, Checking, Errors with glyphs and counts, grouped per §4.5), Labels (dot + count), disk footer bar
-- [ ] Tracker filters move to a collapsible "Trackers" section at the bottom (not in the design; keeps v1 functionality)
-- [ ] Active item: accent 16% fill, bright text, accent icon
+- [x] 228px full-height sidebar replacing the filter sidebar: Servers (one entry until E25.1), Library (All torrents, Downloading, Seeding, Paused, Checking, Errors with glyphs and counts, grouped per §4.5), Labels (dot + count), disk footer bar
+- [x] Tracker filters move to a collapsible "Trackers" section at the bottom (not in the design; keeps v1 functionality)
+- [x] Active item: accent 16% fill, bright text, accent icon
 - Verify: `cargo test -p blackbird-app --test filter_ui`; screenshot side by side with frame 2a
+
+*Done 2026-12-03. `src/source_list.rs` (a child of the shell module) draws the source list full height on the left, with the toolbar, table, detail pane and status bar in the column beside it; it keeps v1's resizable width (default now 228 px) and the sidebar toggle. Servers shows the active profile with a green dot and its torrent count, or "offline". The Library replaces v1's eight status filters with the five §4.5 groups (`StatusFilter` now has Downloading, Seeding, Paused, Checking, Errored; filters saved as `stalled`, `completed` or `queued` load into their group); glyphs are new icons in the house style (`target`, `triangle-down`, `triangle-up`, `alert`, plus `pause` and `refresh`). Labels get the web console's colours, by name and by the same hash (`ui::label_color`, tested against the JavaScript). Trackers sits collapsed at the bottom and opens itself when a tracker filter is active; the state is saved. The disk footer shows the default directory's free space and a used-space bar for local profiles, as v1's free-space figure did (a remote daemon's disk isn't known to the app). The active item uses the theme's accent selection (indigo, `indigo/selection`, about 22%) rather than 16% amber, matching the web console. New tokens: `SIDEBAR`, `TOOLBAR`, `RATE_UP`, `LABEL_APPS` in the desktop palette; every theme gets them and the contrast test covers them. `cargo test -p blackbird-app`: all pass (filter_ui opens the Trackers section first). Compared with frame 2a in `scripts/desktop_shot.sh`'s screenshot: same sections, order, row height and selection treatment.*
 
 **E24.3 — Unified toolbar and status bar**
 `Depends:` E24.1 · `Area:` `src/shell.rs`, `src/ui.rs`

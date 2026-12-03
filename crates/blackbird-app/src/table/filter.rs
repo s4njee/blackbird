@@ -5,63 +5,71 @@ use serde::{Deserialize, Serialize};
 use blackbird_core::Status;
 use blackbird_core::store::{Cold, Hot, flag};
 
-/// The Status section of the sidebar. `Completed` matches every complete torrent, seeding
-/// or not (as in the design).
+/// The Library section of the source list (frame 2a), grouping the canonical statuses as
+/// plan §4.5 does: Downloading takes stalled torrents too, and Paused takes queued and
+/// finished-and-stopped ones. Filters saved under the v1 names load into their group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StatusFilter {
+    #[serde(alias = "stalled")]
     Downloading,
     Seeding,
-    Completed,
+    #[serde(alias = "completed", alias = "queued")]
     Paused,
-    Queued,
-    Stalled,
-    Errored,
     Checking,
+    Errored,
 }
 
 impl StatusFilter {
-    pub const ALL: [StatusFilter; 8] = [
+    pub const ALL: [StatusFilter; 5] = [
         StatusFilter::Downloading,
         StatusFilter::Seeding,
-        StatusFilter::Completed,
         StatusFilter::Paused,
-        StatusFilter::Queued,
-        StatusFilter::Stalled,
-        StatusFilter::Errored,
         StatusFilter::Checking,
+        StatusFilter::Errored,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
             StatusFilter::Downloading => "Downloading",
             StatusFilter::Seeding => "Seeding",
-            StatusFilter::Completed => "Completed",
             StatusFilter::Paused => "Paused",
-            StatusFilter::Queued => "Queued",
-            StatusFilter::Stalled => "Stalled",
-            StatusFilter::Errored => "Errored",
             StatusFilter::Checking => "Checking",
+            StatusFilter::Errored => "Errors",
         }
     }
 
-    /// The status whose color the sidebar dot uses.
+    /// The Library glyph (an icon in `assets/icons`).
+    pub fn icon(self) -> &'static str {
+        match self {
+            StatusFilter::Downloading => "triangle-down",
+            StatusFilter::Seeding => "triangle-up",
+            StatusFilter::Paused => "pause",
+            StatusFilter::Checking => "refresh",
+            StatusFilter::Errored => "alert",
+        }
+    }
+
+    /// The status whose color stands for the group.
     pub fn status(self) -> Status {
         match self {
             StatusFilter::Downloading => Status::Downloading,
             StatusFilter::Seeding => Status::Seeding,
-            StatusFilter::Completed => Status::Completed,
             StatusFilter::Paused => Status::Paused,
-            StatusFilter::Queued => Status::Queued,
-            StatusFilter::Stalled => Status::Stalled,
-            StatusFilter::Errored => Status::Errored,
             StatusFilter::Checking => Status::Checking,
+            StatusFilter::Errored => Status::Errored,
         }
     }
 
     pub fn matches(self, h: &Hot) -> bool {
         match self {
-            StatusFilter::Completed => h.has(flag::COMPLETE),
+            StatusFilter::Downloading => matches!(h.status, Status::Downloading | Status::Stalled),
+            StatusFilter::Paused => {
+                matches!(
+                    h.status,
+                    Status::Paused | Status::Queued | Status::Completed
+                )
+            }
             other => h.status == other.status(),
         }
     }
@@ -243,6 +251,20 @@ pub fn tracker_group(host: &str, collapse: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Filters saved under v1's finer statuses load into their Library group (E24.2).
+    #[test]
+    fn v1_status_filters_load_into_groups() {
+        for (saved, group) in [
+            ("stalled", StatusFilter::Downloading),
+            ("completed", StatusFilter::Paused),
+            ("queued", StatusFilter::Paused),
+            ("errored", StatusFilter::Errored),
+        ] {
+            let f: Filter = toml::from_str(&format!("status = \"{saved}\"")).unwrap();
+            assert_eq!(f.status, Some(group), "{saved}");
+        }
+    }
 
     #[test]
     fn query_parsing() {

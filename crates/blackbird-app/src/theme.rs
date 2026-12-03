@@ -90,6 +90,14 @@ pub struct Palette {
     pub track: Hsla,
     /// Pieces of a completed torrent in the piece map.
     pub seeded: Hsla,
+    /// The source list's background (frame 2a).
+    pub sidebar: Hsla,
+    /// The toolbar's background.
+    pub toolbar: Hsla,
+    /// Upload rates and the "up" label tone.
+    pub rate_up: Hsla,
+    /// The violet label tone.
+    pub label_apps: Hsla,
 }
 
 /// The active theme, a GPUI global.
@@ -143,6 +151,10 @@ pub fn navy() -> Palette {
         danger: h(rgb(0xf87171)),
         track: h(rgb(0x29436e)),
         seeded: h(rgb(0x2f7a4c)),
+        sidebar: h(rgb(0x152442)),
+        toolbar: h(rgb(0x162746)),
+        rate_up: h(rgb(0x67e8f9)),
+        label_apps: h(rgb(0xc4b5fd)),
     }
 }
 
@@ -174,6 +186,10 @@ fn console() -> Palette {
         danger: h(rgb(t::DANGER)),
         track: h(rgb(t::TRACK)),
         seeded: h(rgb(t::SEEDED)),
+        sidebar: h(rgb(t::SIDEBAR)),
+        toolbar: h(rgb(t::TOOLBAR)),
+        rate_up: h(rgb(t::RATE_UP)),
+        label_apps: h(rgb(t::LABEL_APPS)),
     }
 }
 
@@ -199,7 +215,8 @@ fn from_mkit(t: &Theme) -> Palette {
     let (bg, text) = (h(c.background), h(c.text));
     let light = bg.l > 0.5;
     let zebra = mix(bg, text, if light { 0.015 } else { 0.035 });
-    let grounds = [bg, h(c.surface), zebra];
+    let sidebar = mix(bg, text, if light { 0.03 } else { 0.04 });
+    let grounds = [bg, h(c.surface), zebra, sidebar];
     let fix = |c: Rgba| readable(h(c), &grounds, light);
     Palette {
         background: bg,
@@ -225,6 +242,10 @@ fn from_mkit(t: &Theme) -> Palette {
         danger: fix(c.danger),
         track: mix(bg, text, 0.15),
         seeded: h(c.success),
+        sidebar,
+        toolbar: mix(bg, text, if light { 0.015 } else { 0.02 }),
+        rate_up: readable(h(rgb(0x22d3ee)), &grounds, light),
+        label_apps: readable(h(rgb(0xa78bfa)), &grounds, light),
     }
 }
 
@@ -337,6 +358,8 @@ mod tests {
                     ("background", p.background),
                     ("surface", p.surface),
                     ("zebra", p.zebra),
+                    ("sidebar", p.sidebar),
+                    ("toolbar", p.toolbar),
                 ];
                 let texts = [
                     ("text", p.text),
@@ -346,6 +369,8 @@ mod tests {
                     ("warning", p.warning),
                     ("danger", p.danger),
                     ("accent_bright", p.accent_bright),
+                    ("rate_up", p.rate_up),
+                    ("label_apps", p.label_apps),
                 ];
                 for (gn, g) in grounds {
                     for (tn, tc) in texts {

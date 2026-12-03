@@ -1135,7 +1135,7 @@ mod filter_tests {
     }
 
     #[test]
-    fn status_filters_and_completed_superset() {
+    fn status_filters_group_the_statuses() {
         let s = store();
         let mut m = model(&s);
         m.set_filter(
@@ -1149,11 +1149,11 @@ mod filter_tests {
         m.set_filter(
             &s,
             Filter {
-                status: Some(StatusFilter::Completed),
+                status: Some(StatusFilter::Downloading),
                 ..Default::default()
             },
         );
-        assert_eq!(m.len(), 10, "only complete torrents (all seeding here)");
+        assert_eq!(m.len(), 10, "downloading and stalled (i % 3 == 1)");
         m.set_filter(
             &s,
             Filter {

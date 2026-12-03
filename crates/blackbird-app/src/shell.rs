@@ -15,9 +15,9 @@ use blackbird_core::{
     Action, Config, EngineHandle, Event, InfoHash, Profile, SecretStore, Store, engine,
 };
 use gpui::{
-    AnyElement, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, FontWeight, Hsla,
-    IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render,
-    SharedString, Styled, Subscription, Task, Window, div, prelude::*, px,
+    AnyElement, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, Hsla, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render, SharedString,
+    Styled, Subscription, Task, Window, div, prelude::*, px,
 };
 use mkit::context_menu::{ContextMenu, ItemSelected, MenuItem};
 use mkit::text_field::{InputChanged, TextField};
@@ -38,8 +38,11 @@ use crate::table::view::{
     COMPACT_ROW_HEIGHT, Phase, ROW_HEIGHT, TableEvent, TorrentDrag, TorrentTable,
 };
 use crate::theme::{self, AppTheme, Palette, ThemeChoice, palette};
-use crate::ui::{dot, icon, icon_button, label, numerals, status_color, tab_stop};
+use crate::ui::{dot, icon, icon_button, numerals, tab_stop};
 use blackbird_core::queue::QueueMove;
+
+#[path = "source_list.rs"]
+mod source_list;
 
 enum Splitter {
     Sidebar { start_x: Pixels, start_width: f32 },
@@ -1623,10 +1626,15 @@ impl Shell {
 
     /// Free space where new torrents land (local profiles only, E9.2).
     fn free_space(&self) -> Option<u64> {
+        self.disk_space().map(|(avail, _)| avail)
+    }
+
+    /// Available and total bytes on the disk where new torrents land (local profiles only).
+    fn disk_space(&self) -> Option<(u64, u64)> {
         if !self.local_files() || self.global.default_dir.is_empty() {
             return None;
         }
-        free_space(std::path::Path::new(&self.global.default_dir))
+        disk_space(std::path::Path::new(&self.global.default_dir))
     }
 
     /// Desktop notifications for finished and failed torrents (E9.3).
@@ -2317,8 +2325,9 @@ impl Shell {
         }
         let facets = self.table.read(cx).model.facets().clone();
         for s in StatusFilter::ALL {
-            self.ensure_stop(format!("st-{}", s.label()), cx);
+            self.ensure_stop(format!("st-{s:?}"), cx);
         }
+        self.ensure_stop("tr-toggle", cx);
         for (name, _) in &facets.categories {
             self.ensure_stop(format!("cat-{name}"), cx);
         }
@@ -2326,190 +2335,6 @@ impl Shell {
             self.ensure_stop(format!("tr-{group}"), cx);
         }
         self.ensure_stop("tr-failing", cx);
-    }
-
-    fn sidebar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let facets = self.table.read(cx).model.facets().clone();
-        let filter = &self.state.filter;
-        let hover = p.control_hover;
-        let entry = |id: SharedString,
-                     text: SharedString,
-                     full: SharedString,
-                     count: u32,
-                     lead: AnyElement,
-                     selected: bool| {
-            let selector = id.to_string();
-            let stop = self.stops.get(&id).cloned();
-            let ring = p.focus;
-            div()
-                .id(id)
-                .when_some(stop, move |d, h| {
-                    d.track_focus(&h)
-                        .focus_visible(move |s| s.border_2().border_color(ring))
-                })
-                .debug_selector(move || selector.clone())
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .h(px(24.))
-                .px(px(6.))
-                .rounded(px(4.))
-                .text_size(px(12.))
-                .cursor_pointer()
-                .when(selected, |d| {
-                    d.bg(p.accent)
-                        .text_color(p.accent_text)
-                        .font_weight(FontWeight::MEDIUM)
-                })
-                .when(!selected, move |d| d.hover(move |s| s.bg(hover)))
-                .tooltip(move |_, cx| cx.new(|_| crate::ui::TooltipView(full.clone())).into())
-                .child(lead)
-                .child(
-                    div()
-                        .flex_1()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .child(text),
-                )
-                .child(
-                    numerals(div())
-                        .text_size(px(11.))
-                        .text_color(if selected {
-                            p.accent_text
-                        } else {
-                            p.text_muted
-                        })
-                        .child(count.to_string()),
-                )
-        };
-        let heading = |t: &'static str| label(t, p.text_muted).px(px(6.)).pt(px(2.)).pb(px(4.));
-
-        let mut status = div().flex().flex_col().gap(px(1.)).child(heading("Status"));
-        status = status.child(
-            entry(
-                "st-all".into(),
-                "All".into(),
-                "All torrents".into(),
-                facets.all,
-                dot(p.text_muted).into_any_element(),
-                filter.status.is_none(),
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.toggle_status(None, cx))),
-        );
-        for sf in StatusFilter::ALL {
-            let n = facets.status.get(&sf).copied().unwrap_or(0);
-            if sf == StatusFilter::Checking && n == 0 && filter.status != Some(sf) {
-                continue;
-            }
-            status = status.child(
-                entry(
-                    format!("st-{sf:?}").into(),
-                    sf.label().into(),
-                    sf.label().into(),
-                    n,
-                    dot(status_color(sf.status(), p)).into_any_element(),
-                    filter.status == Some(sf),
-                )
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle_status(Some(sf), cx))),
-            );
-        }
-
-        let mut categories = div()
-            .flex()
-            .flex_col()
-            .gap(px(1.))
-            .child(heading("Categories"));
-        for (name, n) in facets.categories {
-            let text: SharedString = if name.is_empty() {
-                "Uncategorized".into()
-            } else {
-                name.clone().into()
-            };
-            let selected = filter.category.as_deref() == Some(name.as_str());
-            let key = name.clone();
-            let (menu_key, drop_key) = (name.clone(), name.clone());
-            let accent = p.accent_bright;
-            categories = categories.child(
-                entry(
-                    format!("cat-{name}").into(),
-                    text.clone(),
-                    text,
-                    n,
-                    icon("folder", 12., p.text_muted).into_any_element(),
-                    selected,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle_category(key.clone(), cx)))
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |this, ev: &MouseDownEvent, window, cx| {
-                        this.category_menu(menu_key.clone(), ev, window, cx)
-                    }),
-                )
-                .drag_over::<TorrentDrag>(move |st, _, _, _| st.border_1().border_color(accent))
-                .on_drop(cx.listener(move |this, d: &TorrentDrag, _, cx| {
-                    this.assign_category(d, drop_key.clone(), cx)
-                })),
-            );
-        }
-
-        let mut trackers = div()
-            .flex()
-            .flex_col()
-            .gap(px(1.))
-            .child(heading("Trackers"));
-        if facets.failing > 0 {
-            let selected = filter.tracker == Some(TrackerFilter::Failing);
-            trackers = trackers.child(
-                entry(
-                    "tr-failing".into(),
-                    "All trackers failing".into(),
-                    "Every enabled tracker failed its last announce".into(),
-                    facets.failing,
-                    dot(p.danger).into_any_element(),
-                    selected,
-                )
-                .on_click(
-                    cx.listener(|this, _, _, cx| this.toggle_tracker(TrackerFilter::Failing, cx)),
-                ),
-            );
-        }
-        for (group, n) in facets.trackers.into_iter().take(100) {
-            let text: SharedString = if group.is_empty() {
-                "No tracker".into()
-            } else {
-                group.clone().into()
-            };
-            let selected = filter.tracker == Some(TrackerFilter::Group(group.clone()));
-            let key = group.clone();
-            trackers = trackers.child(
-                entry(
-                    format!("tr-{group}").into(),
-                    text.clone(),
-                    text,
-                    n,
-                    icon("globe", 12., p.text_muted).into_any_element(),
-                    selected,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.toggle_tracker(TrackerFilter::Group(key.clone()), cx)
-                })),
-            );
-        }
-        div()
-            .id("sidebar")
-            .w(px(self.state.sidebar_width))
-            .flex_none()
-            .h_full()
-            .overflow_y_scroll()
-            .p(px(6.))
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .text_color(p.text)
-            .child(status)
-            .child(categories)
-            .child(trackers)
     }
 
     // ------------------------------------------------------------------ detail pane
@@ -2855,9 +2680,12 @@ impl Render for Shell {
         let p = palette(cx);
         let border = p.border;
         let accent = p.accent_bright;
-        let mut body = div().flex().flex_1().min_h_0();
+        // Frame 2a: the source list runs the full height on the left; the toolbar, table,
+        // detail pane and status bar share the column to its right.
+        let mut side = Vec::new();
         if self.state.sidebar_visible {
-            body = body.child(self.sidebar(&p, cx)).child(
+            side.push(self.source_list(&p, cx).into_any_element());
+            side.push(
                 div()
                     .id("split-sidebar")
                     .w(px(4.))
@@ -2875,10 +2703,23 @@ impl Render for Shell {
                                 start_width: this.state.sidebar_width,
                             });
                         }),
-                    ),
+                    )
+                    .into_any_element(),
             );
         }
-        body = body.child(div().flex_1().min_w_0().h_full().child(self.table.clone()));
+        let body = div()
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .child(div().flex_1().min_w_0().h_full().child(self.table.clone()));
+        let mut main = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .child(self.toolbar(&p, cx))
+            .child(body);
 
         let mut root = div()
             .id("shell")
@@ -2887,7 +2728,6 @@ impl Render for Shell {
             .size_full()
             .relative()
             .flex()
-            .flex_col()
             .font_family(SANS)
             .font_features(crate::ui::tabular())
             .text_size(px(12.))
@@ -2973,10 +2813,9 @@ impl Render for Shell {
                     }
                 }),
             )
-            .child(self.toolbar(&p, cx))
-            .child(body);
+            .children(side);
         if self.state.detail_visible {
-            root = root
+            main = main
                 .child(
                     div()
                         .id("split-details")
@@ -3007,7 +2846,8 @@ impl Render for Shell {
                     ),
                 );
         }
-        root = root.child(self.status_bar(&p, cx));
+        main = main.child(self.status_bar(&p, cx));
+        root = root.child(main);
         if let Some((text, _, error)) = &self.toast {
             root = root.child(
                 div()
@@ -3078,14 +2918,17 @@ fn storage_dir(h: &blackbird_core::store::Hot, c: &blackbird_core::store::Cold) 
     }
 }
 
-/// Bytes available to unprivileged users on the filesystem holding `path`.
-fn free_space(path: &std::path::Path) -> Option<u64> {
+/// Bytes available to unprivileged users, and the size, of the filesystem holding `path`.
+fn disk_space(path: &std::path::Path) -> Option<(u64, u64)> {
     use std::os::unix::ffi::OsStrExt;
     let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
     // SAFETY: `c` is a valid NUL-terminated path and `st` a properly sized out-parameter.
     let rc = unsafe { libc::statvfs(c.as_ptr(), &mut st) };
-    (rc == 0).then(|| st.f_bavail as u64 * st.f_frsize as u64)
+    (rc == 0).then(|| {
+        let block = st.f_frsize as u64;
+        (st.f_bavail as u64 * block, st.f_blocks as u64 * block)
+    })
 }
 
 #[cfg(test)]
