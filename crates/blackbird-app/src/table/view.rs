@@ -4,7 +4,7 @@
 use std::ops::Range;
 use std::sync::{Arc, RwLock};
 
-use blackbird_core::{InfoHash, Store, StoreDelta};
+use blackbird_core::{InfoHash, Status, Store, StoreDelta};
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
@@ -19,12 +19,16 @@ use crate::actions::*;
 use crate::assets::SANS;
 use crate::state::SortState;
 use crate::theme::{Palette, palette};
-use crate::ui::{bar_color, dot, icon, numerals, status_color};
+use crate::ui::{bar_color, dot, icon, label_color, numerals, status_color};
 
 /// Row height in the default ("comfortable") density; compact rows are 22 px.
 pub const ROW_HEIGHT: f32 = 26.0;
 pub const COMPACT_ROW_HEIGHT: f32 = 22.0;
+/// Frame 2a's header row.
+const HEADER_HEIGHT: f32 = 24.0;
 const CELL_PAD: f32 = 8.0;
+/// The leading state-dot column (a 7 px dot).
+const DOT_COLUMN: f32 = 22.0;
 
 /// What the table tells its owner.
 #[derive(Debug, Clone)]
@@ -398,7 +402,7 @@ impl TorrentTable {
         let mut row = div()
             .flex()
             .flex_none()
-            .h(px(self.row_height))
+            .h(px(HEADER_HEIGHT))
             .items_center()
             .bg(p.background)
             .border_b_1()
@@ -406,7 +410,8 @@ impl TorrentTable {
             .text_size(px(11.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(p.text_muted)
-            .on_mouse_down(MouseButton::Right, cx.listener(Self::header_right_click));
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::header_right_click))
+            .child(div().w(px(DOT_COLUMN)).flex_none());
         for c in self.layout.visible() {
             let spec = c.id.spec();
             let sorted = sort.column == c.id;
@@ -487,13 +492,8 @@ impl TorrentTable {
     fn render_row(&self, i: usize, r: &RowView, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let selected = self.model.selection.contains(&r.hash);
         let focused = self.model.selection.focus() == Some(r.hash);
-        let bg = if selected {
-            p.accent
-        } else if i % 2 == 1 {
-            p.zebra
-        } else {
-            p.background
-        };
+        // Frame 2a: flat rows; the selection is an accent fill with a 3 px inset bar.
+        let bg = if selected { p.accent } else { p.background };
         let text = if selected { p.accent_text } else { p.text };
         let hover = p.hover;
         let mut row = div()
@@ -506,8 +506,6 @@ impl TorrentTable {
             .h(px(self.row_height))
             .items_center()
             .bg(bg)
-            .border_b_1()
-            .border_color(p.divider)
             .text_size(px(12.))
             .text_color(text)
             .when(!selected, move |d| d.hover(move |s| s.bg(hover)))
@@ -560,10 +558,24 @@ impl TorrentTable {
                     .left_0()
                     .top_0()
                     .bottom_0()
-                    .w(px(2.))
+                    .w(px(3.))
                     .bg(if selected { p.accent_bright } else { p.border }),
             );
         }
+        row = row.child(
+            div()
+                .w(px(DOT_COLUMN))
+                .flex_none()
+                .flex()
+                .justify_end()
+                .pr(px(1.))
+                .child(
+                    div()
+                        .size(px(7.))
+                        .rounded_full()
+                        .bg(status_color(r.status, p)),
+                ),
+        );
         for c in self.layout.visible() {
             row = row.child(self.cell(c.id, c.width, r, selected, p));
         }
@@ -622,6 +634,7 @@ impl TorrentTable {
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .text_ellipsis()
+                                .when(!selected, |d| d.text_color(name_color(r.status, p)))
                                 .child(r.name.clone()),
                         ),
                 )
@@ -676,7 +689,7 @@ impl TorrentTable {
             }
             ColumnId::Down => div()
                 .text_color(if r.down_active && !selected {
-                    p.success
+                    p.accent_bright
                 } else if r.down_active {
                     p.accent_text
                 } else {
@@ -685,19 +698,55 @@ impl TorrentTable {
                 .child(r.down.clone())
                 .into_any_element(),
             ColumnId::Up => div()
-                .text_color(if r.up_active {
-                    if selected { p.accent_text } else { p.text }
+                .text_color(if r.up_active && !selected {
+                    p.rate_up
+                } else if r.up_active {
+                    p.accent_text
                 } else {
                     dim
                 })
                 .child(r.up.clone())
                 .into_any_element(),
+            // Frame 2a: an errored torrent says so here, and a check shows its progress.
+            ColumnId::Eta => match r.status {
+                Status::Errored => div()
+                    .text_color(if selected { p.accent_text } else { p.danger })
+                    .child("error")
+                    .into_any_element(),
+                Status::Checking => div()
+                    .text_color(muted)
+                    .child(format!("{}%", (r.progress * 100.).floor() as u32))
+                    .into_any_element(),
+                _ => div()
+                    .text_color(if r.eta.as_ref() == "—" { dim } else { text_for(selected, p) })
+                    .child(r.eta.clone())
+                    .into_any_element(),
+            },
+            ColumnId::Category if r.category.is_empty() => div().into_any_element(),
+            ColumnId::Category => {
+                let color = label_color(&r.category, p);
+                div()
+                    .min_w_0()
+                    .px(px(6.))
+                    .h(px(16.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(8.))
+                    .bg(color.opacity(0.14))
+                    .text_size(px(11.))
+                    .text_color(color)
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(r.category.clone())
+                    .into_any_element()
+            }
             ColumnId::Queue => div()
                 .text_size(px(11.))
                 .text_color(dim)
                 .child(r.queue.clone())
                 .into_any_element(),
-            ColumnId::Tracker | ColumnId::Category | ColumnId::SavePath => div()
+            ColumnId::Tracker | ColumnId::SavePath => div()
                 .text_color(muted)
                 .text_ellipsis()
                 .whitespace_nowrap()
@@ -990,4 +1039,17 @@ impl Render for TorrentTable {
             )
             .children(self.menu.as_ref().map(|(m, _)| m.clone()))
     }
+}
+
+/// A name's colour (frame 2a): errored names are tinted, stopped and queued ones dimmed.
+fn name_color(status: Status, p: &Palette) -> gpui::Hsla {
+    match status {
+        Status::Errored => crate::theme::mix(p.danger, p.text, 0.25),
+        Status::Paused | Status::Queued | Status::Completed => p.text_muted,
+        _ => p.text,
+    }
+}
+
+fn text_for(selected: bool, p: &Palette) -> gpui::Hsla {
+    if selected { p.accent_text } else { p.text }
 }

@@ -115,7 +115,8 @@ fn h(c: Rgba) -> Hsla {
     c.into()
 }
 
-fn mix(a: Hsla, b: Hsla, t: f32) -> Hsla {
+/// `a` blended towards `b` by `t` (opaque).
+pub fn mix(a: Hsla, b: Hsla, t: f32) -> Hsla {
     let (a, b) = (a.to_rgb(), b.to_rgb());
     h(Rgba {
         r: a.r + (b.r - a.r) * t,

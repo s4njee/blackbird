@@ -1,4 +1,4 @@
-//! Torrent table columns (design: 13 defaults; plan E4.4 adds optional ones).
+//! Torrent table columns: frame 2a's eight defaults (E24.4) and v1's others (E4.4).
 
 use serde::{Deserialize, Serialize};
 
@@ -69,38 +69,33 @@ const fn spec(
     }
 }
 
-/// Every column, in the design's default order.
+/// Every column: frame 2a's defaults first, in its order, then v1's others (hidden by
+/// default, from the header menu).
 pub const SPECS: &[ColumnSpec] = &[
-    spec(ColumnId::Queue, "#", 32.0, Align::Right, true, true),
     ColumnSpec {
         min_width: 120.0,
         ..spec(ColumnId::Name, "Name", 220.0, Align::Left, false, true)
     },
-    spec(ColumnId::Size, "Size", 84.0, Align::Right, true, true),
-    spec(
-        ColumnId::Progress,
-        "Progress",
-        128.0,
-        Align::Left,
-        true,
-        true,
-    ),
-    spec(ColumnId::Status, "Status", 100.0, Align::Left, false, true),
-    spec(ColumnId::Seeds, "Seeds", 80.0, Align::Right, true, true),
-    spec(ColumnId::Peers, "Peers", 72.0, Align::Right, true, true),
-    spec(ColumnId::Down, "Down", 84.0, Align::Right, true, true),
-    spec(ColumnId::Up, "Up", 84.0, Align::Right, true, true),
+    spec(ColumnId::Size, "Size", 76.0, Align::Right, true, true),
+    spec(ColumnId::Progress, "Done", 108.0, Align::Left, true, true),
+    spec(ColumnId::Down, "Down", 80.0, Align::Right, true, true),
+    spec(ColumnId::Up, "Up", 80.0, Align::Right, true, true),
     spec(ColumnId::Eta, "ETA", 64.0, Align::Right, true, true),
-    spec(ColumnId::Ratio, "Ratio", 52.0, Align::Right, true, true),
+    spec(ColumnId::Ratio, "Ratio", 50.0, Align::Right, true, true),
+    spec(ColumnId::Category, "Label", 84.0, Align::Left, false, true),
+    spec(ColumnId::Queue, "#", 32.0, Align::Right, true, false),
+    spec(ColumnId::Status, "Status", 100.0, Align::Left, false, false),
+    spec(ColumnId::Seeds, "Seeds", 80.0, Align::Right, true, false),
+    spec(ColumnId::Peers, "Peers", 72.0, Align::Right, true, false),
     spec(
         ColumnId::Tracker,
         "Tracker",
         120.0,
         Align::Left,
         false,
-        true,
+        false,
     ),
-    spec(ColumnId::Added, "Added", 104.0, Align::Left, true, true),
+    spec(ColumnId::Added, "Added", 104.0, Align::Left, true, false),
     spec(
         ColumnId::Downloaded,
         "Downloaded",
@@ -129,14 +124,6 @@ pub const SPECS: &[ColumnSpec] = &[
         ColumnId::SavePath,
         "Save path",
         200.0,
-        Align::Left,
-        false,
-        false,
-    ),
-    spec(
-        ColumnId::Category,
-        "Category",
-        110.0,
         Align::Left,
         false,
         false,
@@ -271,27 +258,39 @@ mod tests {
     fn defaults_match_the_design() {
         let l = ColumnLayout::default();
         let ids: Vec<_> = l.visible().map(|c| c.id).collect();
-        assert_eq!(ids.len(), 13);
-        assert_eq!(ids[0], ColumnId::Queue);
-        assert_eq!(*ids.last().unwrap(), ColumnId::Added);
-        // The design's grid (32 + 220 + 72 + 128 + 100 + 80 + 72 + 84 + 84 + 64 + 52 + 120 + 104),
-        // with Size widened to 84 so `13.91 KiB` fits.
-        assert_eq!(l.min_total_width(), 1224.0);
+        // Frame 2a: Name, Size, Done, Down, Up, ETA, Ratio, Label.
+        assert_eq!(
+            ids,
+            [
+                ColumnId::Name,
+                ColumnId::Size,
+                ColumnId::Progress,
+                ColumnId::Down,
+                ColumnId::Up,
+                ColumnId::Eta,
+                ColumnId::Ratio,
+                ColumnId::Category,
+            ]
+        );
+        assert_eq!(ColumnId::Progress.spec().title, "Done");
+        assert_eq!(ColumnId::Category.spec().title, "Label");
+        assert_eq!(l.0.len(), SPECS.len(), "the others stay in the header menu");
+        assert_eq!(l.min_total_width(), 762.0);
     }
 
     #[test]
     fn edits_and_repair() {
         let mut l = ColumnLayout::default();
         l.toggle(ColumnId::Name);
-        l.toggle(ColumnId::Tracker);
+        l.toggle(ColumnId::Ratio);
         assert!(l.0.iter().find(|c| c.id == ColumnId::Name).unwrap().visible);
         assert!(
             !l.0.iter()
-                .find(|c| c.id == ColumnId::Tracker)
+                .find(|c| c.id == ColumnId::Ratio)
                 .unwrap()
                 .visible
         );
-        l.move_before(ColumnId::Added, ColumnId::Name);
+        l.move_before(ColumnId::Added, ColumnId::Size);
         assert_eq!(l.0[1].id, ColumnId::Added);
         l.set_width(ColumnId::Size, 2.0);
         assert_eq!(

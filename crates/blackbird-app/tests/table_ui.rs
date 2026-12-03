@@ -138,12 +138,16 @@ fn clicking_headers_sorts_and_clicking_rows_selects(cx: &mut TestAppContext) {
 #[gpui::test]
 fn hiding_a_column_removes_its_header(cx: &mut TestAppContext) {
     let (table, cx) = setup(cx, 5);
-    assert!(cx.debug_bounds("hdr-Tracker").is_some());
+    assert!(cx.debug_bounds("hdr-Ratio").is_some());
+    // v1's other columns are hidden by default (E24.4) and come back from the header menu.
+    assert!(cx.debug_bounds("hdr-Tracker").is_none());
     table.update(cx, |t, cx| {
+        t.layout.toggle(ColumnId::Ratio);
         t.layout.toggle(ColumnId::Tracker);
         cx.notify();
     });
     cx.run_until_parked();
-    assert!(cx.debug_bounds("hdr-Tracker").is_none());
+    assert!(cx.debug_bounds("hdr-Ratio").is_none());
+    assert!(cx.debug_bounds("hdr-Tracker").is_some());
     assert!(cx.debug_bounds("hdr-Name").is_some());
 }
