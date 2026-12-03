@@ -1,4 +1,5 @@
-//! Peers tab (plan E7.3): a sortable, virtualized peer list with ban and disconnect.
+//! Peers tab (plan E7.3, frame 2a in E24.5): a sortable, virtualized list of two-line
+//! peer rows with ban and disconnect.
 
 use std::ops::Range;
 
@@ -10,24 +11,23 @@ use gpui::{
 };
 use mkit::context_menu::MenuItem;
 
-use super::{DetailPane, PeerCol, ROW, cell, head, progress};
+use super::{DetailPane, PeerCol};
 use crate::theme::{Palette, palette};
 use crate::ui::{mono, numerals};
 
-/// (column, title, width or flexible, right-aligned)
-const COLUMNS: &[(Option<PeerCol>, &str, Option<f32>, bool)] = &[
-    (Some(PeerCol::Address), "Address", Some(170.), false),
-    (None, "Conn", Some(64.), false),
-    (Some(PeerCol::Client), "Client", None, false),
-    (None, "Flags", Some(64.), false),
-    (Some(PeerCol::Progress), "Progress", Some(130.), false),
-    (Some(PeerCol::Down), "Down", Some(90.), true),
-    (Some(PeerCol::Up), "Up", Some(90.), true),
-    (Some(PeerCol::Downloaded), "Downloaded", Some(96.), true),
-    (Some(PeerCol::Uploaded), "Uploaded", Some(96.), true),
+/// The sort chips over the two-line rows.
+const SORTS: &[(PeerCol, &str)] = &[
+    (PeerCol::Down, "Down"),
+    (PeerCol::Up, "Up"),
+    (PeerCol::Progress, "Progress"),
+    (PeerCol::Client, "Client"),
+    (PeerCol::Address, "Address"),
+    (PeerCol::Downloaded, "Downloaded"),
+    (PeerCol::Uploaded, "Uploaded"),
 ];
 
-const COUNTRY_W: f32 = 72.;
+/// Frame 2a's two-line peer rows.
+const PEER_ROW: f32 = 46.;
 
 const FLAGS_HELP: &str = "E encrypted · O obfuscated · I incoming · S snubbed · P preferred · U unwanted. rtorrent doesn't report choke or interest state.";
 
@@ -98,37 +98,41 @@ impl DetailPane {
         }
         let mut header = div()
             .flex()
+            .flex_wrap()
             .flex_none()
-            .h(px(ROW))
             .items_center()
+            .gap(px(4.))
+            .px(px(16.))
+            .py(px(8.))
             .border_b_1()
-            .border_color(p.border);
-        for &(col, title, width, right) in COLUMNS {
-            let arrow = match col {
-                Some(c) if c == self.peer_sort.0 => {
-                    if self.peer_sort.1 {
-                        " ↓"
-                    } else {
-                        " ↑"
-                    }
-                }
+            .border_color(p.border)
+            .text_size(px(11.))
+            .text_color(p.text_muted)
+            .child("Sort")
+            .child(div().w(px(2.)));
+        for &(col, title) in SORTS {
+            let on = col == self.peer_sort.0;
+            let arrow = match (on, self.peer_sort.1) {
+                (true, true) => " ↓",
+                (true, false) => " ↑",
                 _ => "",
             };
-            let mut h = head(title, width, right, p)
-                .debug_selector(move || format!("peer-hdr-{title}"))
-                .id(SharedString::from(format!("peer-hdr-{title}")));
-            if title == "Flags" {
-                h = h.tooltip(|_, cx| cx.new(|_| crate::ui::TooltipView(FLAGS_HELP.into())).into());
-            }
-            if let Some(c) = col {
-                h = h
+            let hover = p.control_hover;
+            header = header.child(
+                div()
+                    .id(SharedString::from(format!("peer-hdr-{title}")))
+                    .debug_selector(move || format!("peer-hdr-{title}"))
+                    .px(px(6.))
+                    .h(px(20.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(4.))
                     .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| this.peer_header_click(c, cx)));
-            }
-            header = header.child(h.child(arrow));
-            if title == "Address" && self.geoip.is_some() {
-                header = header.child(head("Country", Some(COUNTRY_W), false, p));
-            }
+                    .when(on, |d| d.bg(p.control_hover).text_color(p.text))
+                    .when(!on, move |d| d.hover(move |s| s.bg(hover)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.peer_header_click(col, cx)))
+                    .child(format!("{title}{arrow}")),
+            );
         }
         let n = self.peer_order.len();
         let body: AnyElement = if n == 0 {
@@ -154,13 +158,15 @@ impl DetailPane {
             .child(body)
             .child(
                 div()
+                    .id("peers-footer")
                     .flex_none()
-                    .px(px(8.))
-                    .py(px(2.))
+                    .px(px(16.))
+                    .py(px(4.))
                     .border_t_1()
                     .border_color(p.border)
                     .text_size(px(11.))
                     .text_color(p.text_muted)
+                    .tooltip(|_, cx| cx.new(|_| crate::ui::TooltipView(FLAGS_HELP.into())).into())
                     .child(format!(
                         "{n} peer{}{}",
                         if n == 1 { "" } else { "s" },
@@ -186,15 +192,41 @@ impl DetailPane {
                 let peer = self.peers.get(*self.peer_order.get(i)?)?.clone();
                 let selected = self.peer_sel.contains(&peer.id);
                 let id = peer.id.clone();
-                let conn = format!("BT{}", if peer.encrypted { " · enc" } else { "" });
+                let country = self.geoip.as_ref().and_then(|g| {
+                    g.country(&peer.address)
+                        .map(|c| format!("{} {c} · ", crate::geoip::flag(&c)))
+                });
+                let tip: SharedString = format!(
+                    "Downloaded {} · Uploaded {} · {}",
+                    format::bytes(peer.down_total),
+                    format::bytes(peer.up_total),
+                    if peer.encrypted { "encrypted" } else { "plain" }
+                )
+                .into();
+                let flags = flags(&peer);
+                let right2 = if flags.is_empty() {
+                    format!("{}%", peer.progress_percent)
+                } else {
+                    format!("{}% · {flags}", peer.progress_percent)
+                };
+                let (down_c, up_c, muted) = if selected {
+                    (p.accent_text, p.accent_text, p.accent_text)
+                } else {
+                    (p.accent_bright, p.rate_up, p.text_muted)
+                };
                 let row = div()
                     .id(("peer", i))
                     .w_full()
+                    .h(px(PEER_ROW))
+                    .px(px(16.))
                     .flex()
-                    .h(px(ROW))
-                    .items_center()
-                    .when(i % 2 == 1, |d| d.bg(p.zebra))
+                    .flex_col()
+                    .justify_center()
+                    .gap(px(2.))
+                    .border_b_1()
+                    .border_color(p.divider)
                     .when(selected, |d| d.bg(p.accent).text_color(p.accent_text))
+                    .tooltip(move |_, cx| cx.new(|_| crate::ui::TooltipView(tip.clone())).into())
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener({
@@ -220,43 +252,57 @@ impl DetailPane {
                             this.peer_menu(ev, window, cx);
                         }),
                     )
-                    .child(mono(cell(address(&peer), COLUMNS[0].2, false)))
-                    .children(self.geoip.as_ref().map(|g| {
-                        let text = g
-                            .country(&peer.address)
-                            .map(|c| format!("{} {c}", crate::geoip::flag(&c)))
-                            .unwrap_or_default();
-                        cell(text, Some(COUNTRY_W), false)
-                    }))
-                    .child(cell(conn, COLUMNS[1].2, false).text_color(p.text_muted))
-                    .child(cell(peer.client.clone(), None, false))
-                    .child(mono(cell(flags(&peer), COLUMNS[3].2, false)))
-                    .child(progress(
-                        peer.progress_percent as f32 / 100.,
-                        p.accent_bright,
-                        130.,
-                        &p,
-                    ))
-                    .child(numerals(cell(
-                        format::rate(peer.down_rate),
-                        COLUMNS[5].2,
-                        true,
-                    )))
-                    .child(numerals(cell(
-                        format::rate(peer.up_rate),
-                        COLUMNS[6].2,
-                        true,
-                    )))
-                    .child(numerals(cell(
-                        format::bytes(peer.down_total),
-                        COLUMNS[7].2,
-                        true,
-                    )))
-                    .child(numerals(cell(
-                        format::bytes(peer.up_total),
-                        COLUMNS[8].2,
-                        true,
-                    )));
+                    .child(
+                        numerals(div())
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(
+                                mono(div())
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .child(address(&peer)),
+                            )
+                            .when(peer.up_rate > 0, |d| {
+                                d.child(
+                                    div()
+                                        .flex_none()
+                                        .text_color(up_c)
+                                        .child(format!("↑ {}", format::rate(peer.up_rate))),
+                                )
+                            })
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_color(if peer.down_rate > 0 { down_c } else { muted })
+                                    .child(format::rate(peer.down_rate)),
+                            ),
+                    )
+                    .child(
+                        numerals(div())
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .text_size(px(11.))
+                            .text_color(muted)
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .child(format!(
+                                        "{}{}",
+                                        country.unwrap_or_default(),
+                                        peer.client
+                                    )),
+                            )
+                            .child(div().flex_none().child(right2)),
+                    );
                 Some(row.into_any_element())
             })
             .collect()

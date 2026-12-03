@@ -31,7 +31,7 @@ use crate::limits_dialog::{LimitsDialog, LimitsEvent};
 use crate::prompt::{Prompt, PromptEvent};
 use crate::remove_dialog::{RemoveDialog, RemoveEvent, RemoveSummary};
 use crate::settings::{SettingsEvent, SettingsWindow};
-use crate::state::{self, UiState};
+use crate::state::{self, Tab, UiState};
 use crate::table::columns::ColumnId;
 use crate::table::filter::{Filter, StatusFilter, TrackerFilter};
 use crate::table::view::{
@@ -49,7 +49,7 @@ type ClickHandler = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
 
 enum Splitter {
     Sidebar { start_x: Pixels, start_width: f32 },
-    Details { start_y: Pixels, start_height: f32 },
+    Inspector { start_x: Pixels, start_width: f32 },
 }
 
 /// Frame intervals for the optional overlay (`BLACKBIRD_FRAME_STATS=1`, plan E4.1).
@@ -2080,12 +2080,12 @@ impl Shell {
                 self.state.sidebar_width = (start_width + f32::from(ev.position.x - start_x))
                     .clamp(state::SIDEBAR_MIN, state::SIDEBAR_MAX);
             }
-            Splitter::Details {
-                start_y,
-                start_height,
+            Splitter::Inspector {
+                start_x,
+                start_width,
             } => {
-                self.state.detail_height = (start_height - f32::from(ev.position.y - start_y))
-                    .clamp(state::DETAIL_MIN, state::DETAIL_MAX);
+                self.state.inspector_width = (start_width - f32::from(ev.position.x - start_x))
+                    .clamp(state::INSPECTOR_MIN, state::INSPECTOR_MAX);
             }
         }
         cx.notify();
@@ -2688,6 +2688,11 @@ impl Render for Shell {
                         s.update(cx, |s, cx| s.open_section_named(section, cx));
                     }
                 }
+                Some(("tab", name)) => {
+                    if let Some(tab) = Tab::ALL.into_iter().find(|t| t.label() == name) {
+                        self.detail.update(cx, |d, cx| d.show_tab(tab, cx));
+                    }
+                }
                 _ if what == "global-limits" => self.global_limits(window, cx),
                 _ if what == "alt" => self.set_alt(true, cx),
                 // Checks the crash reporter end to end (E11.2).
@@ -2754,11 +2759,48 @@ impl Render for Shell {
                     .into_any_element(),
             );
         }
-        let body = div()
+        let mut body = div()
             .flex()
             .flex_1()
             .min_h_0()
             .child(div().flex_1().min_w_0().h_full().child(self.table.clone()));
+        // The inspector (E24.5): right of the table, under the toolbar.
+        if self.state.detail_visible {
+            body = body
+                .child(
+                    div()
+                        .id("split-inspector")
+                        .w(px(4.))
+                        .flex_none()
+                        .h_full()
+                        .border_l_1()
+                        .border_color(border)
+                        .cursor_col_resize()
+                        .hover(move |s| s.bg(accent))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, ev: &MouseDownEvent, _, _| {
+                                this.splitter = Some(Splitter::Inspector {
+                                    start_x: ev.position.x,
+                                    start_width: this.state.inspector_width,
+                                });
+                            }),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .w(px(self.state.inspector_width))
+                        .h_full()
+                        .child(
+                            // Cached: it repaints only when notified (at most once a second
+                            // for engine updates, E7.2), not with every shell render.
+                            self.detail
+                                .clone()
+                                .cached(gpui::StyleRefinement::default().size_full()),
+                        ),
+                );
+        }
         let mut main = div()
             .flex()
             .flex_col()
@@ -2861,38 +2903,6 @@ impl Render for Shell {
                 }),
             )
             .children(side);
-        if self.state.detail_visible {
-            main = main
-                .child(
-                    div()
-                        .id("split-details")
-                        .h(px(4.))
-                        .flex_none()
-                        .w_full()
-                        .border_t_1()
-                        .border_color(border)
-                        .cursor_row_resize()
-                        .hover(move |s| s.bg(accent))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, ev: &MouseDownEvent, _, _| {
-                                this.splitter = Some(Splitter::Details {
-                                    start_y: ev.position.y,
-                                    start_height: this.state.detail_height,
-                                });
-                            }),
-                        ),
-                )
-                .child(
-                    div().flex_none().h(px(self.state.detail_height)).child(
-                        // Cached: it repaints only when notified (at most once a second
-                        // for engine updates, E7.2), not with every shell render.
-                        self.detail
-                            .clone()
-                            .cached(gpui::StyleRefinement::default().size_full()),
-                    ),
-                );
-        }
         main = main.child(self.status_bar(&p, cx));
         root = root.child(main);
         if let Some((text, _, error)) = &self.toast {

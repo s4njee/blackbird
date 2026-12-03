@@ -1,20 +1,25 @@
-//! General tab (plan E7.2): piece map, availability, key/values and the speed chart.
+//! General tab (plan E7.2, frame 2a in E24.5): progress, the piece map, the facts, the
+//! speed chart and v1's other facts.
 
 use blackbird_core::detail::{Cell, availability, piece_cells};
 use blackbird_core::history::SAMPLES;
 use blackbird_core::log::unix_now;
+use blackbird_core::store::flag;
 use blackbird_core::{Action, Status, format};
 use gpui::{
-    Bounds, Context, Hsla, IntoElement, MouseButton, ParentElement, PathBuilder, Pixels, Point,
-    SharedString, Styled, Window, canvas, div, fill, point, prelude::*, px, size,
+    AnyElement, Bounds, Context, Hsla, IntoElement, MouseButton, ParentElement, PathBuilder,
+    Pixels, Point, SharedString, Styled, Window, canvas, div, fill, point, prelude::*, px, size,
 };
 use mkit::context_menu::MenuItem;
 
 use super::DetailPane;
 use crate::theme::Palette;
-use crate::ui::{icon, mono, numerals};
+use crate::ui::{bar_color, icon, label_color, mono, numerals, status_color};
 
-const CELLS: usize = 200;
+/// Frame 2a's piece map: 48 by 4 cells.
+const COLUMNS: usize = 48;
+const ROWS: usize = 4;
+const CELLS: usize = COLUMNS * ROWS;
 
 impl DetailPane {
     pub(super) fn general_tab(
@@ -30,7 +35,7 @@ impl DetailPane {
         let (h, c) = (*store.hot(r), store.cold(r).clone());
         drop(store);
         let g = self.general.as_ref().filter(|g| g.hash == c.hash);
-        let complete = h.has(blackbird_core::store::flag::COMPLETE);
+        let complete = h.has(flag::COMPLETE);
 
         // Piece map: all present for complete torrents whose bitfield is empty (closed, F5).
         let cells: Option<Vec<Cell>> = g
@@ -45,21 +50,141 @@ impl DetailPane {
         let now = unix_now();
         let dash = || "—".to_owned();
         let seeding = h.status == Status::Seeding;
-        let kv: Vec<(&'static str, String)> = vec![
+        let progress = h.progress();
+
+        // Frame 2a: the share done and the time left, a bar, then the piece map.
+        let left = match h.status {
+            Status::Seeding => "Seeding".to_owned(),
+            _ if complete => "Complete".to_owned(),
+            _ => match h.eta_secs {
+                Some(s) => format!("{} left", format::eta(Some(s), false)),
+                None => "—".to_owned(),
+            },
+        };
+        let top = div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(
+                numerals(div())
+                    .flex()
+                    .justify_between()
+                    .child(format!("{} complete", format::percent(progress)))
+                    .child(div().text_color(p.text_muted).child(left)),
+            )
+            .child(
+                div().h(px(6.)).rounded(px(3.)).bg(p.track).child(
+                    div()
+                        .h_full()
+                        .rounded(px(3.))
+                        .w(gpui::relative(progress.clamp(0., 1.)))
+                        .bg(bar_color(h.status, p)),
+                ),
+            )
+            .child(piece_map(
+                cells,
+                if complete { p.seeded } else { p.progress },
+                p,
+            ));
+
+        // The design's facts.
+        let path = c.directory.to_string();
+        let hash = c.hash.to_string();
+        let category = c.category.to_string();
+        let rate = |v: u64, color: Hsla| {
+            numerals(div())
+                .text_color(if v > 0 { color } else { p.text_dim })
+                .child(format::rate(v))
+                .into_any_element()
+        };
+        let label_text = if category.is_empty() {
+            "—".to_owned()
+        } else {
+            category.clone()
+        };
+        let label_fg = if category.is_empty() {
+            p.text_dim
+        } else {
+            label_color(&category, p)
+        };
+        let mut facts = div()
+            .flex()
+            .flex_col()
+            .child(fact(
+                "Status",
+                div()
+                    .text_color(status_color(h.status, p))
+                    .child(h.status.label())
+                    .into_any_element(),
+                p,
+            ))
+            .child(fact_text(
+                "Downloaded",
+                format!(
+                    "{} of {}",
+                    format::bytes(h.completed),
+                    format::bytes(h.size)
+                ),
+                p,
+            ))
+            .child(fact("Down rate", rate(h.down_rate, p.accent_bright), p))
+            .child(fact("Up rate", rate(h.up_rate, p.rate_up), p))
+            .child(fact_text("Ratio", format::ratio(h.ratio_permille), p))
+            .child(
+                fact(
+                    "Label",
+                    div()
+                        .text_color(label_fg)
+                        .child(label_text)
+                        .into_any_element(),
+                    p,
+                )
+                .id("detail-category")
+                .debug_selector(|| "detail-category".into())
+                .cursor_pointer()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, ev: &gpui::MouseDownEvent, window, cx| {
+                        this.category_menu(ev.position, window, cx)
+                    }),
+                ),
+            )
+            .child(
+                copy_fact("Hash", hash.clone(), "copy-hash", p)
+                    .on_click(cx.listener(move |this, _, _, cx| this.copy(hash.clone(), cx))),
+            )
+            .child(
+                copy_fact("Location", path.clone(), "copy-path", p)
+                    .on_click(cx.listener(move |this, _, _, cx| this.copy(path.clone(), cx))),
+            )
+            .child(fact_text("Added", format::long_date(c.added), p))
+            .child(fact_text(
+                "Private",
+                if h.has(flag::PRIVATE) { "Yes" } else { "No" }.to_owned(),
+                p,
+            ));
+        if !c.message.is_empty() {
+            facts = facts.child(fact(
+                "Message",
+                div()
+                    .text_color(p.danger)
+                    .child(c.message.to_string())
+                    .into_any_element(),
+                p,
+            ));
+        }
+
+        // v1's other facts, kept under the design's.
+        let more: Vec<(&'static str, String)> = vec![
             (
                 "Time active",
-                if c.started_at > 0 && h.has(blackbird_core::store::flag::STARTED) {
+                if c.started_at > 0 && h.has(flag::STARTED) {
                     format::eta(Some((now - c.started_at).max(0) as u32), false)
                 } else {
                     dash()
                 },
             ),
-            (
-                "Downloaded",
-                format!("{} / {}", format::bytes(h.completed), format::bytes(h.size)),
-            ),
             ("Uploaded", format::bytes(h.up_total)),
-            ("Ratio", format::ratio(h.ratio_permille)),
             ("Down speed", speed(h.down_rate, avg_down)),
             ("Up speed", speed(h.up_rate, avg_up)),
             ("ETA", format::eta(h.eta_secs, seeding)),
@@ -72,6 +197,10 @@ impl DetailPane {
             (
                 "Peers",
                 format::peers(h.peers.saturating_sub(h.seeds), c.swarm_peers),
+            ),
+            (
+                "Availability",
+                avail.map(|a| format!("{a:.2}")).unwrap_or_else(dash),
             ),
             (
                 "Wasted",
@@ -99,53 +228,12 @@ impl DetailPane {
                     format::bytes(c.chunk_size as u64)
                 )
             }),
-            ("Added", format::long_date(c.added)),
             ("Completed", format::long_date(c.finished_at)),
-            (
-                "Status",
-                if c.message.is_empty() {
-                    h.status.label().to_owned()
-                } else {
-                    format!("{} — {}", h.status.label(), c.message)
-                },
-            ),
         ];
-        let mut grid = div().flex().flex_wrap().gap_x(px(20.));
-        for (k, v) in kv {
-            grid = grid.child(kv_row(k, v, p));
+        let mut details = div().flex().flex_col().child(section("More", p));
+        for (k, v) in more {
+            details = details.child(fact_text(k, v, p));
         }
-        // Copyable rows and the category menu.
-        let path = c.directory.to_string();
-        let hash = c.hash.to_string();
-        let category = c.category.to_string();
-        grid = grid
-            .child(
-                copy_row("Save path", path.clone(), "copy-path", p)
-                    .on_click(cx.listener(move |this, _, _, cx| this.copy(path.clone(), cx))),
-            )
-            .child(
-                copy_row("Info hash v1", hash.clone(), "copy-hash", p)
-                    .on_click(cx.listener(move |this, _, _, cx| this.copy(hash.clone(), cx))),
-            )
-            .child(
-                kv_row(
-                    "Category",
-                    if category.is_empty() {
-                        "—".into()
-                    } else {
-                        category.clone()
-                    },
-                    p,
-                )
-                .id("detail-category")
-                .cursor_pointer()
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, ev: &gpui::MouseDownEvent, window, cx| {
-                        this.category_menu(ev.position, window, cx)
-                    }),
-                ),
-            );
 
         let peak = series.as_ref().map(|s| s.peak()).unwrap_or(0);
         div()
@@ -154,46 +242,26 @@ impl DetailPane {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
-            .px(px(12.))
-            .py(px(8.))
+            .px(px(16.))
+            .py(px(14.))
             .flex()
             .flex_col()
-            .gap(px(10.))
+            .gap(px(16.))
+            .child(top)
+            .child(facts)
             .child(
                 div()
                     .flex()
-                    .gap(px(16.))
-                    .items_center()
-                    .child(
-                        div()
-                            .w(px(84.))
-                            .flex_none()
-                            .text_color(p.text_muted)
-                            .text_size(px(11.))
-                            .child("Pieces"),
-                    )
-                    .child(piece_map(cells, p).flex_1())
-                    .child(
-                        div()
-                            .w(px(84.))
-                            .flex_none()
-                            .text_color(p.text_muted)
-                            .text_size(px(11.))
-                            .child("Availability"),
-                    )
-                    .child(availability_bar(avail, p)),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(16.))
-                    .child(grid.flex_1().min_w_0())
+                    .flex_col()
+                    .gap(px(6.))
+                    .child(section("Speed", p))
                     .child(speed_chart(
                         series.map(|s| s.samples().collect()).unwrap_or_default(),
                         peak,
                         p,
                     )),
             )
+            .child(details)
     }
 
     /// Set the category from the General tab (E6.7).
@@ -237,17 +305,15 @@ fn speed(now: u64, avg: u64) -> String {
     }
 }
 
-fn kv_row(k: &'static str, v: String, p: &Palette) -> gpui::Div {
+/// A fact: the name on the left, the value on the right (frame 2a).
+fn fact(k: &'static str, v: AnyElement, p: &Palette) -> gpui::Div {
     div()
-        .w(px(300.))
         .flex()
         .justify_between()
-        .gap(px(8.))
-        .h(px(20.))
         .items_center()
-        .border_b_1()
-        .border_color(p.divider)
-        .child(div().text_color(p.text_muted).whitespace_nowrap().child(k))
+        .gap(px(12.))
+        .h(px(23.))
+        .child(div().flex_none().text_color(p.text_muted).child(k))
         .child(
             numerals(div())
                 .min_w_0()
@@ -258,7 +324,12 @@ fn kv_row(k: &'static str, v: String, p: &Palette) -> gpui::Div {
         )
 }
 
-fn copy_row(
+fn fact_text(k: &'static str, v: String, p: &Palette) -> gpui::Div {
+    fact(k, div().child(v).into_any_element(), p)
+}
+
+/// A fact copied on click: a hash or a path, in Plex Mono.
+fn copy_fact(
     k: &'static str,
     v: String,
     id: &'static str,
@@ -267,69 +338,76 @@ fn copy_row(
     let hover = p.control_hover;
     div()
         .id(id)
-        .w(px(300.))
+        .debug_selector(move || id.into())
         .flex()
-        .gap(px(8.))
-        .h(px(20.))
         .items_center()
-        .border_b_1()
-        .border_color(p.divider)
+        .gap(px(8.))
+        .h(px(23.))
+        .mx(px(-4.))
+        .px(px(4.))
+        .rounded(px(4.))
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
-        .child(div().text_color(p.text_muted).whitespace_nowrap().child(k))
+        .tooltip(|_, cx| {
+            cx.new(|_| crate::ui::TooltipView("Click to copy".into()))
+                .into()
+        })
+        .child(div().flex_none().text_color(p.text_muted).child(k))
         .child(div().flex_1())
         .child(
             mono(div())
                 .min_w_0()
+                .text_size(px(11.))
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
                 .child(v),
         )
-        .child(icon("copy", 12., p.text_muted))
+        .child(icon("copy", 11., p.text_muted))
 }
 
-/// The piece map as one canvas (E7.2): a quad per run of equal cells.
-fn piece_map(cells: Option<Vec<Cell>>, p: &Palette) -> gpui::Div {
-    let (have, missing) = (p.seeded, p.track);
+/// A small section heading.
+fn section(title: &'static str, p: &Palette) -> gpui::Div {
+    div()
+        .pb(px(4.))
+        .text_size(px(11.))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_color(p.text_muted)
+        .child(title)
+}
+
+/// The piece map (E24.5): 192 cells in 48 columns by 4 rows, painted on one canvas.
+fn piece_map(cells: Option<Vec<Cell>>, have: Hsla, p: &Palette) -> gpui::Stateful<gpui::Div> {
+    let missing = p.track;
     let unknown = cells.is_none();
     div()
-        .h(px(14.))
-        .rounded(px(2.))
-        .overflow_hidden()
-        .bg(missing)
+        .id("piece-map")
+        .debug_selector(|| "piece-map".into())
+        .h(px(26.))
         .child(
             canvas(
                 move |_, _, _| cells,
                 move |bounds: Bounds<Pixels>, cells, window, _| {
-                    let Some(cells) = cells else { return };
-                    let w = f32::from(bounds.size.width) / cells.len() as f32;
-                    let mut i = 0;
-                    while i < cells.len() {
-                        let mut j = i + 1;
-                        while j < cells.len() && cells[j] == cells[i] {
-                            j += 1;
-                        }
+                    let gap = 1.;
+                    let w = (f32::from(bounds.size.width) - gap * (COLUMNS - 1) as f32)
+                        / COLUMNS as f32;
+                    let h = (f32::from(bounds.size.height) - gap * (ROWS - 1) as f32) / ROWS as f32;
+                    for k in 0..CELLS {
                         // Partial cells fade in with the share of their chunks present.
-                        let color = match cells[i] {
-                            Cell::Have => Some(have),
-                            Cell::Partial(pct) => Some(Hsla {
-                                a: 0.2 + 0.6 * pct as f32 / 100.,
+                        let color = match cells.as_ref().map(|c| c[k]) {
+                            Some(Cell::Have) => have,
+                            Some(Cell::Partial(pct)) => Hsla {
+                                a: 0.25 + 0.6 * pct as f32 / 100.,
                                 ..have
-                            }),
-                            Cell::Missing => None,
+                            },
+                            _ => missing,
                         };
-                        if let Some(color) = color {
-                            let origin = point(bounds.origin.x + px(i as f32 * w), bounds.origin.y);
-                            window.paint_quad(fill(
-                                Bounds::new(
-                                    origin,
-                                    size(px((j - i) as f32 * w), bounds.size.height),
-                                ),
-                                color,
-                            ));
-                        }
-                        i = j;
+                        let (col, row) = (k % COLUMNS, k / COLUMNS);
+                        let origin = point(
+                            bounds.origin.x + px(col as f32 * (w + gap)),
+                            bounds.origin.y + px(row as f32 * (h + gap)),
+                        );
+                        window.paint_quad(fill(Bounds::new(origin, size(px(w), px(h))), color));
                     }
                 },
             )
@@ -338,35 +416,9 @@ fn piece_map(cells: Option<Vec<Cell>>, p: &Palette) -> gpui::Div {
         .when(unknown, |d| d.opacity(0.5))
 }
 
-fn availability_bar(avail: Option<f64>, p: &Palette) -> gpui::Div {
-    let frac = avail.map(|a| a.min(1.0) as f32).unwrap_or(0.);
-    div()
-        .w(px(220.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .child(
-            div().flex_1().h(px(6.)).rounded(px(3.)).bg(p.track).child(
-                div()
-                    .h_full()
-                    .rounded(px(3.))
-                    .w(gpui::relative(frac))
-                    .bg(p.accent_bright),
-            ),
-        )
-        .child(
-            numerals(div()).w(px(44.)).flex().justify_end().child(
-                avail
-                    .map(|a| format!("{a:.2}"))
-                    .unwrap_or_else(|| "—".into()),
-            ),
-        )
-}
-
 /// 5-minute down/up lines with an area under down, gridlines, legend and peak (E7.2).
 fn speed_chart(samples: Vec<(u32, u32)>, peak: u32, p: &Palette) -> gpui::Div {
-    let (down, up, grid, muted) = (p.accent_bright, p.seeded, p.divider, p.text_muted);
+    let (down, up, grid, muted) = (p.accent_bright, p.rate_up, p.divider, p.text_muted);
     let area = Hsla { a: 0.18, ..down };
     let legend = |color: Hsla, text: &'static str| {
         div()
@@ -382,8 +434,7 @@ fn speed_chart(samples: Vec<(u32, u32)>, peak: u32, p: &Palette) -> gpui::Div {
         "no traffic in the last 5 minutes".into()
     };
     div()
-        .w(px(360.))
-        .flex_none()
+        .w_full()
         .flex()
         .flex_col()
         .gap(px(4.))
@@ -400,7 +451,7 @@ fn speed_chart(samples: Vec<(u32, u32)>, peak: u32, p: &Palette) -> gpui::Div {
         )
         .child(
             div()
-                .h(px(110.))
+                .h(px(90.))
                 .border_1()
                 .border_color(grid)
                 .rounded(px(4.))

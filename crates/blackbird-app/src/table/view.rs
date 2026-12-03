@@ -718,7 +718,11 @@ impl TorrentTable {
                     .child(format!("{}%", (r.progress * 100.).floor() as u32))
                     .into_any_element(),
                 _ => div()
-                    .text_color(if r.eta.as_ref() == "—" { dim } else { text_for(selected, p) })
+                    .text_color(if r.eta.as_ref() == "—" {
+                        dim
+                    } else {
+                        text_for(selected, p)
+                    })
                     .child(r.eta.clone())
                     .into_any_element(),
             },

@@ -1,4 +1,5 @@
-//! Files tab (plan E7.4): a virtualized tree with priorities, bulk changes and open/reveal.
+//! Files tab (plan E7.4, frame 2a in E24.5): a virtualized checkbox tree (checked
+//! downloads, unchecked skips), priorities from the context menu, and open/reveal.
 
 use std::ops::Range;
 
@@ -10,15 +11,21 @@ use gpui::{
 use mkit::context_menu::MenuItem;
 use rtorrent_rpc::cmd::FilePriority;
 
+use super::DetailPane;
 use super::tree::Kind;
-use super::{DetailPane, ROW, cell, head, progress};
 use crate::theme::{Palette, palette};
 use crate::ui::{icon, numerals};
 
-const SIZE_W: f32 = 90.;
-const PROGRESS_W: f32 = 140.;
-const PRIORITY_W: f32 = 80.;
-const REMAINING_W: f32 = 90.;
+/// Frame 2a's file rows.
+const FILE_ROW: f32 = 30.;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Check {
+    On,
+    Off,
+    /// A folder whose files differ.
+    Mixed,
+}
 
 fn priority_label(p: Option<FilePriority>) -> &'static str {
     match p {
@@ -38,18 +45,6 @@ impl DetailPane {
                 .child("Loading files…")
                 .into_any_element();
         }
-        let header = div()
-            .flex()
-            .flex_none()
-            .h(px(ROW))
-            .items_center()
-            .border_b_1()
-            .border_color(p.border)
-            .child(head("Name", None, false, p))
-            .child(head("Size", Some(SIZE_W), true, p))
-            .child(head("Progress", Some(PROGRESS_W), false, p))
-            .child(head("Priority", Some(PRIORITY_W), false, p))
-            .child(head("Remaining", Some(REMAINING_W), true, p));
         let n = self.tree.len();
         div()
             .flex_1()
@@ -57,7 +52,7 @@ impl DetailPane {
             .flex()
             .flex_col()
             .text_size(px(12.))
-            .child(header)
+            .pt(px(6.))
             .child(
                 uniform_list("files", n, cx.processor(Self::file_rows))
                     .flex_1()
@@ -123,7 +118,6 @@ impl DetailPane {
                 let (index, node) = self.tree.row(row)?;
                 let node = node.clone();
                 let selected = self.file_sel.contains(&node.path);
-                let skip = node.priority == Some(FilePriority::Skip);
                 let expanded = self.tree.is_expanded(index);
                 let toggle: AnyElement = if node.is_folder() {
                     div()
@@ -153,27 +147,64 @@ impl DetailPane {
                         ))
                         .into_any_element()
                 } else {
-                    div().w(px(16.)).into_any_element()
+                    div().into_any_element()
                 };
-                let color = if node.progress() >= 1.0 {
-                    p.seeded
-                } else {
-                    p.accent_bright
+                // Frame 2a: a checkbox per file or folder. Checked downloads (Normal or
+                // High), unchecked skips; High is in the context menu.
+                let state = match node.priority {
+                    Some(FilePriority::Skip) => Check::Off,
+                    None => Check::Mixed,
+                    _ => Check::On,
                 };
-                let name = div()
-                    .flex_1()
-                    .min_w(px(120.))
-                    .px(px(6.))
+                let high = node.priority == Some(FilePriority::High);
+                let check = div()
+                    .id(("file-check", row))
+                    .debug_selector(move || format!("file-check-{row}"))
+                    .size(px(15.))
+                    .flex_none()
                     .flex()
                     .items_center()
-                    .gap(px(4.))
-                    .pl(px(6. + node.depth as f32 * 16.))
+                    .justify_center()
+                    .rounded(px(4.))
+                    .cursor_pointer()
+                    .map(|d| match state {
+                        Check::On => {
+                            d.bg(p.accent_fill)
+                                .child(icon("check", 11., p.text_on_accent))
+                        }
+                        Check::Mixed => d
+                            .bg(p.accent_fill)
+                            .child(div().w(px(7.)).h(px(2.)).bg(p.text_on_accent)),
+                        Check::Off => d.border_1().border_color(p.input_border),
+                    })
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            let to = if state == Check::Off {
+                                FilePriority::Normal
+                            } else {
+                                FilePriority::Skip
+                            };
+                            this.set_priority(&[index], to, cx);
+                        }),
+                    );
+                let tip: gpui::SharedString = format!(
+                    "{} done · {} left · {}",
+                    format::percent(self.tree.nodes[index].progress()),
+                    format::bytes(self.tree.nodes[index].remaining()),
+                    priority_label(node.priority)
+                )
+                .into();
+                let name = div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .pl(px(node.depth as f32 * 16.))
+                    .child(check)
                     .child(toggle)
-                    .child(icon(
-                        if node.is_folder() { "folder" } else { "file" },
-                        13.,
-                        p.text_muted,
-                    ))
                     .child(
                         div()
                             .min_w_0()
@@ -181,16 +212,32 @@ impl DetailPane {
                             .whitespace_nowrap()
                             .text_ellipsis()
                             .child(node.name.clone()),
-                    );
+                    )
+                    .when(high, |d| {
+                        d.child(
+                            div()
+                                .flex_none()
+                                .px(px(5.))
+                                .rounded(px(6.))
+                                .bg(p.accent)
+                                .text_size(px(10.))
+                                .text_color(p.accent_text)
+                                .child("High"),
+                        )
+                    });
                 let r = div()
                     .id(("file", row))
                     .w_full()
                     .flex()
-                    .h(px(ROW))
+                    .h(px(FILE_ROW))
                     .items_center()
-                    .when(row % 2 == 1, |d| d.bg(p.zebra))
-                    .when(skip, |d| d.text_color(p.text_dim))
+                    .gap(px(8.))
+                    .px(px(16.))
+                    .border_b_1()
+                    .border_color(p.divider)
+                    .when(state == Check::Off, |d| d.text_color(p.text_dim))
                     .when(selected, |d| d.bg(p.accent).text_color(p.accent_text))
+                    .tooltip(move |_, cx| cx.new(|_| crate::ui::TooltipView(tip.clone())).into())
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
@@ -214,30 +261,35 @@ impl DetailPane {
                         }
                     }))
                     .child(name)
-                    .child(numerals(cell(
-                        format::bytes(self.tree.nodes[index].size),
-                        Some(SIZE_W),
-                        true,
-                    )))
-                    .child(progress(
-                        self.tree.nodes[index].progress(),
-                        color,
-                        PROGRESS_W,
-                        &p,
-                    ))
-                    .child(cell(
-                        priority_label(self.tree.nodes[index].priority),
-                        Some(PRIORITY_W),
-                        false,
-                    ))
-                    .child(numerals(cell(
-                        format::bytes(self.tree.nodes[index].remaining()),
-                        Some(REMAINING_W),
-                        true,
-                    )));
+                    .child(
+                        numerals(div())
+                            .flex_none()
+                            .text_color(p.text_muted)
+                            .child(format::bytes(self.tree.nodes[index].size)),
+                    );
                 Some(r.into_any_element())
             })
             .collect()
+    }
+
+    /// Set the priority of every file under `nodes` (the checkbox).
+    fn set_priority(&mut self, nodes: &[usize], to: FilePriority, cx: &mut Context<Self>) {
+        let files = self.tree.file_indices(nodes);
+        self.set_files_priority(&files, to);
+        cx.notify();
+    }
+
+    fn set_files_priority(&mut self, files: &[usize], to: FilePriority) {
+        self.send(Action::FilePriorities(
+            files.iter().map(|&i| (i, to)).collect(),
+        ));
+        // Optimistic: show the change until the next poll.
+        for &i in files {
+            if let Some(f) = self.files.get_mut(i) {
+                f.priority = to as i64;
+            }
+        }
+        self.tree = super::tree::FileTree::build(&self.files, Some(&self.tree));
     }
 
     /// Selected nodes (by index in the current tree).
@@ -278,16 +330,8 @@ impl DetailPane {
                 _ => None,
             };
             if let Some(pr) = prio {
-                this.send(Action::FilePriorities(
-                    files.iter().map(|&i| (i, pr)).collect(),
-                ));
-                // Optimistic: show the change until the next poll.
-                for &i in &files {
-                    if let Some(f) = this.files.get_mut(i) {
-                        f.priority = pr as i64;
-                    }
-                }
-                this.tree = super::tree::FileTree::build(&this.files, Some(&this.tree));
+                this.set_files_priority(&files, pr);
+                cx.notify();
                 return;
             }
             let Some(&node) = nodes.first() else { return };

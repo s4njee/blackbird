@@ -30,10 +30,11 @@ pub enum Tab {
 }
 
 impl Tab {
+    /// In frame 2a's order, with Log kept as a fifth tab.
     pub const ALL: [Tab; 5] = [
         Tab::General,
-        Tab::Peers,
         Tab::Files,
+        Tab::Peers,
         Tab::Trackers,
         Tab::Log,
     ];
@@ -69,7 +70,8 @@ impl Default for SortState {
 pub struct UiState {
     pub window: Option<WindowState>,
     pub sidebar_width: f32,
-    pub detail_height: f32,
+    /// The inspector's width (E24.5).
+    pub inspector_width: f32,
     pub sidebar_visible: bool,
     pub detail_visible: bool,
     pub theme: ThemeChoice,
@@ -269,7 +271,7 @@ impl Default for UiState {
         UiState {
             window: None,
             sidebar_width: SIDEBAR_DEFAULT,
-            detail_height: DETAIL_DEFAULT,
+            inspector_width: INSPECTOR_DEFAULT,
             sidebar_visible: true,
             detail_visible: true,
             theme: ThemeChoice::default(),
@@ -301,9 +303,9 @@ impl Default for UiState {
 pub const SIDEBAR_DEFAULT: f32 = 228.0;
 pub const SIDEBAR_MIN: f32 = 140.0;
 pub const SIDEBAR_MAX: f32 = 360.0;
-pub const DETAIL_DEFAULT: f32 = 272.0;
-pub const DETAIL_MIN: f32 = 120.0;
-pub const DETAIL_MAX: f32 = 640.0;
+pub const INSPECTOR_DEFAULT: f32 = 340.0;
+pub const INSPECTOR_MIN: f32 = 280.0;
+pub const INSPECTOR_MAX: f32 = 640.0;
 
 impl UiState {
     /// `$XDG_STATE_HOME/blackbird/desktop/state.toml`.
@@ -327,7 +329,7 @@ impl UiState {
             })
             .unwrap_or_default();
         s.sidebar_width = s.sidebar_width.clamp(SIDEBAR_MIN, SIDEBAR_MAX);
-        s.detail_height = s.detail_height.clamp(DETAIL_MIN, DETAIL_MAX);
+        s.inspector_width = s.inspector_width.clamp(INSPECTOR_MIN, INSPECTOR_MAX);
         s.columns.repair();
         s
     }

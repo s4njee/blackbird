@@ -58,7 +58,7 @@ fn setup(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     });
     let store = Arc::new(RwLock::new(store()));
     let state = UiState {
-        detail_height: 300.0,
+        inspector_width: 340.0,
         ..Default::default()
     };
     let (shell, cx) =
@@ -167,6 +167,27 @@ fn files_tab_collapses_folders(cx: &mut TestAppContext) {
         names(&shell, cx),
         vec!["disc1", "a.flac", "b.flac", "cover.jpg"]
     );
+    // Frame 2a's checkboxes (E24.5): unchecking skips a file, checking downloads it again,
+    // and a folder's box covers its files.
+    let prios = |shell: &Entity<Shell>, cx: &mut VisualTestContext| {
+        shell.read_with(cx, |s, cx| s.detail.read(cx).debug_priorities())
+    };
+    let check = cx
+        .debug_bounds("file-check-3")
+        .expect("cover.jpg's checkbox");
+    cx.simulate_click(check.center(), Modifiers::none());
+    assert_eq!(prios(&shell, cx), vec![1, 1, 0], "cover.jpg skipped");
+    let check = cx.debug_bounds("file-check-3").unwrap();
+    cx.simulate_click(check.center(), Modifiers::none());
+    assert_eq!(prios(&shell, cx), vec![1, 1, 1], "and back to normal");
+    let folder = cx.debug_bounds("file-check-0").expect("disc1's checkbox");
+    cx.simulate_click(folder.center(), Modifiers::none());
+    assert_eq!(
+        prios(&shell, cx),
+        vec![0, 0, 1],
+        "both files in disc1 skipped"
+    );
+
     let toggle = cx.debug_bounds("file-toggle-0").expect("folder toggle");
     cx.simulate_click(toggle.center(), Modifiers::none());
     assert_eq!(names(&shell, cx), vec!["disc1", "cover.jpg"]);
@@ -177,13 +198,13 @@ fn tab_reaches_the_detail_tabs_and_enter_opens_one(cx: &mut TestAppContext) {
     let (shell, cx) = setup(cx);
     let row = cx.debug_bounds("row-0").unwrap();
     cx.simulate_click(row.center(), Modifiers::none());
-    // Table → General tab → Peers tab.
+    // Table → General tab → Files tab (frame 2a's order, E24.5).
     cx.simulate_keystrokes("tab tab");
     cx.run_until_parked();
-    let on_peers = shell.update_in(cx, |s, window, cx| {
+    let on_files = shell.update_in(cx, |s, window, cx| {
         s.detail.read(cx).tab_focus(1).is_focused(window)
     });
-    assert!(on_peers, "Tab walks from the table into the tab bar");
+    assert!(on_files, "Tab walks from the table into the tab bar");
     // GPUI clicks a focused element when Enter is released.
     cx.simulate_keystrokes("enter");
     cx.simulate_event(gpui::KeyUpEvent {
@@ -192,7 +213,7 @@ fn tab_reaches_the_detail_tabs_and_enter_opens_one(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         shell.read_with(cx, |s, _| s.state.tab),
-        Tab::Peers,
+        Tab::Files,
         "Enter activates the focused tab"
     );
     cx.simulate_keystrokes("shift-tab shift-tab");

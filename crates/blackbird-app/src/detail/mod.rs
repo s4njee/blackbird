@@ -1,5 +1,6 @@
-//! The detail pane (plan E7): General, Peers, Files, Trackers and Log tabs for the focused
-//! torrent. Only the open tab is polled; switching tabs shows what was cached, then refreshes.
+//! The inspector (plan E7, restyled in E24.5): General, Files, Peers, Trackers and Log tabs
+//! for the focused torrent, right of the table. Only the open tab is polled; switching tabs
+//! shows what was cached, then refreshes.
 
 mod files;
 mod general;
@@ -26,9 +27,6 @@ use mkit::context_menu::{ContextMenu, ItemSelected, MenuItem};
 use crate::state::Tab;
 use crate::theme::{Palette, palette};
 use tree::FileTree;
-
-/// Row height inside the tabs' lists.
-pub const ROW: f32 = 22.0;
 
 pub enum DetailEvent {
     TabChanged(Tab),
@@ -170,6 +168,12 @@ impl DetailPane {
         (peers, files)
     }
 
+    /// The files' priorities as last sent or polled (tests).
+    #[doc(hidden)]
+    pub fn debug_priorities(&self) -> Vec<i64> {
+        self.files.iter().map(|f| f.priority).collect()
+    }
+
     /// The tier after the focused torrent's last one, for added trackers.
     pub fn next_tier(&self) -> i64 {
         self.trackers
@@ -242,6 +246,11 @@ impl DetailPane {
         cx.notify();
     }
 
+    /// Open `tab` (the screenshot hook's `app:tab:<name>`).
+    pub fn show_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        self.set_tab(tab, cx);
+    }
+
     fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if self.tab != tab {
             self.tab = tab;
@@ -281,25 +290,44 @@ impl DetailPane {
         cx.notify();
     }
 
-    fn tab_bar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let name: SharedString = if self.selected > 1 {
-            format!("{} selected", self.selected).into()
-        } else {
+    /// The inspector's head (E24.5, frame 2a): a 40×40 file-kind badge, the name, `size ·
+    /// status`, and the tabs as a segmented control.
+    fn head(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let (badge, name, sub): (SharedString, SharedString, SharedString) = {
             let store = self.store.read().unwrap();
-            self.focused
-                .and_then(|h| store.id(&h))
-                .map(|r| store.cold(r).name.to_string().into())
-                .unwrap_or_default()
+            match self.focused.and_then(|h| store.id(&h)) {
+                _ if self.selected > 1 => (
+                    format!("{}", self.selected).into(),
+                    format!("{} torrents selected", self.selected).into(),
+                    "Actions apply to all of them".into(),
+                ),
+                Some(r) => {
+                    let (h, c) = (store.hot(r), store.cold(r));
+                    let multi = h.has(blackbird_core::store::flag::MULTI_FILE);
+                    (
+                        kind_badge(&c.name, multi).into(),
+                        c.name.to_string().into(),
+                        format!(
+                            "{} · {}",
+                            blackbird_core::format::bytes(h.size),
+                            h.status.label()
+                        )
+                        .into(),
+                    )
+                }
+                None => ("".into(), "No torrent selected".into(), "".into()),
+            }
         };
         let mut tabs = div()
             .flex()
             .flex_none()
             .items_center()
             .gap(px(2.))
-            .px(px(8.))
-            .py(px(4.))
-            .border_b_1()
-            .border_color(p.border);
+            .p(px(2.))
+            .rounded(px(7.))
+            .border_1()
+            .border_color(p.border)
+            .bg(p.background);
         for (k, tab) in Tab::ALL.into_iter().enumerate() {
             let on = self.tab == tab;
             let hover = p.control_hover;
@@ -310,36 +338,101 @@ impl DetailPane {
                     .focus_visible(move |s| s.border_2().border_color(ring))
                     .id(SharedString::from(format!("tab-{tab:?}")))
                     .debug_selector(move || format!("tab-{tab:?}"))
-                    .h(px(24.))
-                    .px(px(10.))
+                    .flex_1()
+                    .h(px(26.))
                     .flex()
-                    .flex_none()
                     .items_center()
-                    .rounded(px(4.))
+                    .justify_center()
+                    .rounded(px(5.))
                     .text_size(px(12.))
-                    .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
-                    .bg(if on {
-                        p.accent
-                    } else {
-                        gpui::transparent_black()
+                    .when(on, |d| {
+                        d.bg(p.control_hover)
+                            .text_color(p.text)
+                            .font_weight(FontWeight::MEDIUM)
                     })
-                    .text_color(if on { p.accent_text } else { p.text_muted })
-                    .when(!on, move |d| d.hover(move |s| s.bg(hover)))
+                    .when(!on, move |d| {
+                        d.text_color(p.text_muted).hover(move |s| s.bg(hover))
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| this.set_tab(tab, cx)))
                     .child(tab.label()),
             );
         }
-        tabs.child(div().flex_1().min_w(px(8.))).child(
-            div()
-                .min_w_0()
-                .max_w(px(560.))
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_color(p.text_muted)
-                .child(name),
-        )
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap(px(14.))
+            .px(px(16.))
+            .pt(px(16.))
+            .pb(px(12.))
+            .border_b_1()
+            .border_color(p.border)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .id("inspector-badge")
+                            .debug_selector(|| "inspector-badge".into())
+                            .size(px(40.))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(8.))
+                            .border_1()
+                            .border_color(p.border)
+                            .bg(p.background)
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(p.accent_bright)
+                            .child(badge),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.))
+                            .child(
+                                div()
+                                    .text_size(px(13.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .child(name),
+                            )
+                            .child(
+                                crate::ui::numerals(div())
+                                    .text_size(px(11.))
+                                    .text_color(p.text_muted)
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .child(sub),
+                            ),
+                    ),
+            )
+            .child(tabs)
+    }
+}
+
+/// The badge's text: the file's extension ("ISO"), or "DIR" for a multi-file torrent.
+pub fn kind_badge(name: &str, multi_file: bool) -> String {
+    if multi_file {
+        return "DIR".into();
+    }
+    match name.rsplit_once('.') {
+        Some((_, ext))
+            if (1..=4).contains(&ext.len()) && ext.chars().all(|c| c.is_ascii_alphanumeric()) =>
+        {
+            ext.to_ascii_uppercase()
+        }
+        _ => "FILE".into(),
     }
 }
 
@@ -372,7 +465,8 @@ impl Render for DetailPane {
             .flex()
             .flex_col()
             .bg(p.surface)
-            .child(self.tab_bar(&p, cx))
+            .text_color(p.text)
+            .child(self.head(&p, cx))
             .child(div().flex_1().min_h_0().flex().flex_col().child(body))
             .children(self.menu.as_ref().map(|(m, _)| m.clone()))
     }
@@ -386,69 +480,6 @@ pub fn detail_tab(t: Tab) -> DetailTab {
         Tab::Trackers => DetailTab::Trackers,
         Tab::Log => DetailTab::Log,
     }
-}
-
-/// A list header cell.
-fn head(text: &'static str, width: Option<f32>, right: bool, p: &Palette) -> gpui::Div {
-    let d = div()
-        .px(px(6.))
-        .flex()
-        .items_center()
-        .overflow_hidden()
-        .whitespace_nowrap()
-        .text_color(p.text_muted)
-        .text_size(px(11.))
-        .font_weight(FontWeight::MEDIUM)
-        .when(right, |d| d.justify_end());
-    match width {
-        Some(w) => d.w(px(w)).flex_none(),
-        None => d.flex_1().min_w(px(120.)),
-    }
-    .child(text)
-}
-
-/// A list body cell.
-fn cell(text: impl Into<SharedString>, width: Option<f32>, right: bool) -> gpui::Div {
-    let d = div()
-        .px(px(6.))
-        .overflow_hidden()
-        .whitespace_nowrap()
-        .text_ellipsis()
-        .when(right, |d| d.flex().justify_end());
-    match width {
-        Some(w) => d.w(px(w)).flex_none(),
-        None => d.flex_1().min_w(px(120.)),
-    }
-    .child(text.into())
-}
-
-/// A slim progress bar with a percentage.
-fn progress(frac: f32, color: gpui::Hsla, width: f32, p: &Palette) -> gpui::Div {
-    let frac = frac.clamp(0., 1.);
-    div()
-        .w(px(width))
-        .flex_none()
-        .px(px(6.))
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .child(
-            div().flex_1().h(px(4.)).rounded(px(2.)).bg(p.track).child(
-                div()
-                    .h_full()
-                    .rounded(px(2.))
-                    .w(gpui::relative(frac))
-                    .bg(color),
-            ),
-        )
-        .child(
-            crate::ui::numerals(div())
-                .w(px(40.))
-                .flex()
-                .justify_end()
-                .text_size(px(11.))
-                .child(format!("{:.1}%", frac * 100.)),
-        )
 }
 
 /// A small text button used in tab toolbars.
@@ -473,4 +504,17 @@ fn small_button(
         .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
         .when(!on, move |d| d.hover(move |s| s.bg(hover)))
         .child(text.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::kind_badge;
+
+    #[test]
+    fn badges_name_the_file_kind() {
+        assert_eq!(kind_badge("debian-13.1.0-amd64-DVD-1.iso", false), "ISO");
+        assert_eq!(kind_badge("linux-6.14.9.tar.xz", false), "XZ");
+        assert_eq!(kind_badge("Big Buck Bunny (2008) 1080p", false), "FILE");
+        assert_eq!(kind_badge("some.release.name", true), "DIR");
+    }
 }
