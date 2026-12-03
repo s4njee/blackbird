@@ -8,6 +8,12 @@ use blackbird_core::format;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCommand {
     Show,
+    /// The icon was clicked at this screen position (0, 0 when the tray doesn't say):
+    /// open or close the popover (E25.5).
+    Popover {
+        x: i32,
+        y: i32,
+    },
     PauseAll,
     ResumeAll,
     ToggleAlt,
@@ -15,7 +21,7 @@ pub enum TrayCommand {
 }
 
 /// What the tray shows.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct TrayState {
     pub down: u64,
     pub up: u64,
@@ -23,6 +29,8 @@ pub struct TrayState {
     pub connected: bool,
     /// Show the rates in the tooltip (Preferences › General, E25.4).
     pub rates: bool,
+    /// The busiest torrents, for the menu (E25.5): name, progress, time left or rate.
+    pub active: Vec<(String, f32, String)>,
 }
 
 impl TrayState {
@@ -88,8 +96,8 @@ impl ksni::Tray for RsTray {
         }
     }
 
-    fn activate(&mut self, _x: i32, _y: i32) {
-        self.send(TrayCommand::Show);
+    fn activate(&mut self, x: i32, y: i32) {
+        self.send(TrayCommand::Popover { x, y });
     }
 
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
@@ -104,7 +112,33 @@ impl ksni::Tray for RsTray {
             .into()
         };
         let on = self.state.connected;
-        vec![
+        // Richer menu (E25.5): the rates and the busiest torrents, for trays where the
+        // popover can't open (GNOME's AppIndicator, or no layer shell).
+        let info = |label: String| -> ksni::MenuItem<Self> {
+            StandardItem {
+                label,
+                enabled: false,
+                ..Default::default()
+            }
+            .into()
+        };
+        let mut items = Vec::new();
+        if on {
+            items.push(info(format!(
+                "↓ {}   ↑ {}",
+                format::rate(self.state.down),
+                format::rate(self.state.up)
+            )));
+            for (name, progress, detail) in self.state.active.iter().take(4) {
+                let name: String = name.chars().take(40).collect();
+                items.push(info(format!(
+                    "{name} · {} · {detail}",
+                    format::percent(*progress)
+                )));
+            }
+            items.push(ksni::MenuItem::Separator);
+        }
+        items.extend([
             item("Show Blackbird", TrayCommand::Show, true),
             ksni::MenuItem::Separator,
             item("Pause all", TrayCommand::PauseAll, on),
@@ -119,7 +153,8 @@ impl ksni::Tray for RsTray {
             .into(),
             ksni::MenuItem::Separator,
             item("Quit", TrayCommand::Quit, true),
-        ]
+        ]);
+        items
     }
 }
 
@@ -235,6 +270,7 @@ mod tests {
             alt: true,
             connected: true,
             rates: true,
+            active: Vec::new(),
         };
         assert!(
             s.tooltip().contains("2.0 MiB/s") && s.tooltip().ends_with("alternative limits on"),

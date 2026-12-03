@@ -7,7 +7,8 @@
 # The window is 1440×880 like frame 2a, with 412 torrents on a frozen clock. DEMO_COMMAND is
 # passed as BLACKBIRD_DEMO_COMMAND (a row command run on the first row once loaded, or
 # app:<command>). BLACKBIRD_SHOT_SERVERS=2 adds a second server ("mars.local", 38 torrents,
-# connected at launch). Needs kwin_wayland and spectacle (KDE); builds the release binaries.
+# connected at launch); BLACKBIRD_SHOT_FULL=1 captures the whole screen (for the tray popover,
+# a layer-shell surface). Needs kwin_wayland and spectacle (KDE); builds the release binaries.
 set -eu
 out=$(realpath -m "$1")
 demo=${2:-select}
@@ -34,6 +35,8 @@ if [ "${BLACKBIRD_SHOT_SERVERS:-1}" -ge 2 ]; then
 fi
 # A saved window: 1440×880 at the top left of the virtual screen.
 printf '[window]\nx = 0.0\ny = 0.0\nwidth = 1440.0\nheight = 880.0\nmaximized = false\n' >"$tmp/state.toml"
+shot=a
+[ -n "${BLACKBIRD_SHOT_FULL:-}" ] && shot=f
 cat >"$tmp/session.sh" <<EOF
 #!/bin/sh
 BLACKBIRD_MULTI_INSTANCE=1 BLACKBIRD_CONFIG="$tmp/config.toml" BLACKBIRD_STATE="$tmp/state.toml" \
@@ -41,7 +44,7 @@ BLACKBIRD_MULTI_INSTANCE=1 BLACKBIRD_CONFIG="$tmp/config.toml" BLACKBIRD_STATE="
   "$root/target/release/blackbird-desktop" >"$tmp/app.log" 2>&1 &
 app=\$!
 sleep "${BLACKBIRD_SHOT_WAIT:-6}"
-spectacle -b -n -a -o "$out" >"$tmp/spectacle.log" 2>&1
+spectacle -b -n -$shot -o "$out" >"$tmp/spectacle.log" 2>&1
 kill \$app
 EOF
 chmod +x "$tmp/session.sh"

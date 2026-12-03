@@ -149,6 +149,12 @@ pub struct Shell {
     limits: Option<(Entity<LimitsDialog>, Subscription)>,
     crash: Option<(Entity<crate::crash::CrashNotice>, Subscription)>,
     tray: Option<crate::tray::Tray>,
+    /// The tray popover's window, while it is open (E25.5).
+    popover: Option<(
+        gpui::WindowHandle<crate::tray_popover::TrayPopover>,
+        Entity<crate::tray_popover::TrayPopover>,
+        Subscription,
+    )>,
     /// The country database currently open.
     geoip_loaded: Option<String>,
     tray_tx: async_channel::Sender<crate::tray::TrayCommand>,
@@ -299,6 +305,7 @@ impl Shell {
             limits: None,
             crash: None,
             tray: None,
+            popover: None,
             geoip_loaded: None,
             tray_tx,
             alt_reconcile: false,
@@ -475,6 +482,7 @@ impl Shell {
                 self.global = g;
                 self.reconcile_alt();
                 self.update_tray();
+                self.refresh_popover(cx);
             }
             Event::Stats(s) => {
                 self.check_schedule();
@@ -1282,13 +1290,163 @@ impl Shell {
         }
     }
 
+    /// The busiest torrents now: name, progress, time left (or the upload rate), down rate.
+    fn busiest(&self, n: usize) -> Vec<crate::tray_popover::ActiveRow> {
+        let store = self.store.read().unwrap();
+        let mut rows: Vec<_> = store
+            .ids()
+            .map(|id| (id, store.hot(id)))
+            .filter(|(_, h)| h.down_rate > 0 || h.up_rate > 0)
+            .collect();
+        rows.sort_by_key(|(_, h)| std::cmp::Reverse(h.down_rate + h.up_rate));
+        rows.into_iter()
+            .take(n)
+            .map(|(id, h)| crate::tray_popover::ActiveRow {
+                name: store.cold(id).name.to_string(),
+                progress: h.progress(),
+                detail: if h.has(blackbird_core::store::flag::COMPLETE) {
+                    format!("↑ {}", format::rate(h.up_rate))
+                } else {
+                    match h.eta_secs {
+                        Some(s) => format!("{} left", format::eta(Some(s), false)),
+                        None => format!("↓ {}", format::rate(h.down_rate)),
+                    }
+                },
+                down: h.down_rate,
+            })
+            .collect()
+    }
+
+    fn popover_data(&self) -> crate::tray_popover::PopoverData {
+        crate::tray_popover::PopoverData {
+            server: self
+                .profile
+                .as_ref()
+                .map(|p| p.name.clone())
+                .unwrap_or_else(|| "Not connected".into()),
+            connected: matches!(self.connection, Some(ConnectionState::Connected(_))),
+            down: self.global.down_rate,
+            up: self.global.up_rate,
+            samples: self
+                .engine
+                .as_ref()
+                .map(|e| e.history.lock().unwrap().global.samples().collect())
+                .unwrap_or_default(),
+            active: self.busiest(4),
+            alt: self.state.alt.on,
+        }
+    }
+
+    /// Open the popover by the tray icon, or close it if it is open (E25.5). Where the
+    /// platform can't place it (no layer shell), show the main window instead.
+    fn toggle_popover(&mut self, x: i32, y: i32, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::tray_popover::{HEIGHT, PopoverEvent, TrayPopover, WIDTH, placement};
+        use gpui::{Bounds, WindowBounds, WindowOptions, point, size};
+        if let Some((handle, _, _)) = self.popover.take() {
+            let _ = handle.update(cx, |_, w, _| w.remove_window());
+            return;
+        }
+        let screen = cx
+            .primary_display()
+            .map(|d| d.bounds())
+            .unwrap_or(Bounds::new(
+                point(px(0.), px(0.)),
+                size(px(1920.), px(1080.)),
+            ));
+        let (sw, sh) = (f32::from(screen.size.width), f32::from(screen.size.height));
+        let (top, right, m) = placement(x, y, sw, sh);
+        let popover_size = size(px(WIDTH), px(HEIGHT));
+        let wayland = cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some();
+        let kind = if wayland {
+            #[cfg(target_os = "linux")]
+            {
+                use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
+                let mut anchor = if top { Anchor::TOP } else { Anchor::BOTTOM };
+                anchor |= if right { Anchor::RIGHT } else { Anchor::LEFT };
+                gpui::WindowKind::LayerShell(LayerShellOptions {
+                    namespace: "blackbird-popover".into(),
+                    layer: Layer::Overlay,
+                    anchor,
+                    exclusive_zone: None,
+                    exclusive_edge: None,
+                    margin: Some((px(m[0]), px(m[1]), px(m[2]), px(m[3]))),
+                    keyboard_interactivity: KeyboardInteractivity::OnDemand,
+                })
+            }
+            #[cfg(not(target_os = "linux"))]
+            gpui::WindowKind::PopUp
+        } else {
+            gpui::WindowKind::PopUp
+        };
+        // X11 (and other platforms): an absolute position by the click.
+        let origin = point(
+            px(if right { sw - m[1] - WIDTH } else { m[3] }),
+            px(if top { m[0] } else { sh - m[2] - HEIGHT }),
+        );
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds::new(origin, popover_size))),
+            titlebar: None,
+            focus: true,
+            show: true,
+            kind,
+            is_movable: false,
+            is_resizable: false,
+            is_minimizable: false,
+            window_background: gpui::WindowBackgroundAppearance::Transparent,
+            app_id: Some("blackbird".into()),
+            ..Default::default()
+        };
+        let data = self.popover_data();
+        let opened = cx.open_window(options, |w, cx| cx.new(|cx| TrayPopover::new(data, w, cx)));
+        match opened {
+            Ok(handle) => {
+                let Ok(view) = handle.entity(cx) else { return };
+                let sub =
+                    cx.subscribe_in(&view, window, |this, _, ev: &PopoverEvent, window, cx| {
+                        match ev {
+                            PopoverEvent::ToggleAlt => {
+                                let on = !this.state.alt.on;
+                                this.set_alt(on, cx);
+                                this.update_tray();
+                                return;
+                            }
+                            PopoverEvent::PauseAll => this.send_all(Action::Pause, cx),
+                            PopoverEvent::Open => window.activate_window(),
+                            PopoverEvent::Close => {}
+                        }
+                        if let Some((h, _, _)) = this.popover.take() {
+                            let _ = h.update(cx, |_, w, _| w.remove_window());
+                        }
+                    });
+                self.popover = Some((handle, view, sub));
+            }
+            Err(e) => {
+                tracing::info!("tray popover unavailable ({e}); showing the window instead");
+                window.activate_window();
+            }
+        }
+    }
+
+    /// Push fresh numbers into the open popover.
+    fn refresh_popover(&self, cx: &mut Context<Self>) {
+        if let Some((_, view, _)) = &self.popover {
+            let data = self.popover_data();
+            view.update(cx, |p, cx| p.set(data, cx));
+        }
+    }
+
     fn update_tray(&mut self) {
+        let busiest = self.busiest(4);
         let state = crate::tray::TrayState {
             down: self.global.down_rate,
             up: self.global.up_rate,
             alt: self.state.alt.on,
             connected: matches!(self.connection, Some(ConnectionState::Connected(_))),
             rates: self.state.tray_rates,
+            active: busiest
+                .into_iter()
+                .map(|r| (r.name, r.progress, r.detail))
+                .collect(),
         };
         if let Some(t) = &mut self.tray {
             t.set(state);
@@ -1304,6 +1462,7 @@ impl Shell {
         use crate::tray::TrayCommand;
         match c {
             TrayCommand::Show => window.activate_window(),
+            TrayCommand::Popover { x, y } => self.toggle_popover(x, y, window, cx),
             TrayCommand::PauseAll => self.send_all(Action::Pause, cx),
             TrayCommand::ResumeAll => self.send_all(Action::Start, cx),
             TrayCommand::ToggleAlt => {
@@ -2882,6 +3041,11 @@ impl Render for Shell {
                     }
                 }
                 Some(("server", name)) => self.switch_server(name, cx),
+                Some(("popover", at)) => {
+                    let (x, y) = at.split_once(',').unwrap_or(("0", "0"));
+                    let (x, y) = (x.parse().unwrap_or(0), y.parse().unwrap_or(0));
+                    self.toggle_popover(x, y, window, cx);
+                }
                 Some(("connection", t)) => {
                     self.show_connection_dialog(window, cx);
                     let t = match t {

@@ -19,4 +19,5 @@ pub mod state;
 pub mod table;
 pub mod theme;
 pub mod tray;
+pub mod tray_popover;
 pub mod ui;
