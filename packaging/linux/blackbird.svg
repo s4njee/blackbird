@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect x="8" y="8" width="240" height="240" rx="52" fill="#182a4b"/>
-  <rect x="8" y="8" width="240" height="240" rx="52" fill="none" stroke="#2c4370" stroke-width="4"/>
-  <!-- a download arrow over a swarm of three pieces -->
-  <path d="M128 52 V150 M88 112 L128 152 L168 112" fill="none" stroke="#7fa8ff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="58" y="176" width="40" height="24" rx="6" fill="#2f7a4c"/>
-  <rect x="108" y="176" width="40" height="24" rx="6" fill="#7fa8ff"/>
-  <rect x="158" y="176" width="40" height="24" rx="6" fill="#2f7a4c" opacity="0.55"/>
-</svg>

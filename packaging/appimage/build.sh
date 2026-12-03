@@ -17,7 +17,7 @@ app="$out/Blackbird.AppDir"
 rm -rf "$app"
 packaging/linux/install.sh "$app/usr" "$bin"
 cp packaging/linux/blackbird.desktop "$app/blackbird.desktop"
-cp packaging/linux/blackbird.svg "$app/blackbird.svg"
+cp packaging/linux/icons/blackbird-256.png "$app/blackbird.png"
 cat > "$app/AppRun" <<'RUN'
 #!/bin/sh
 here=$(dirname "$(readlink -f "$0")")

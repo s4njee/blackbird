@@ -53,6 +53,11 @@ fn main() {
         tracing::warn!("listening on {}: {e}", socket.display());
     }
 
+    // The window's icon on Wayland comes from an installed blackbird.desktop.
+    if cfg!(target_os = "linux") {
+        blackbird_app::desktop_entry::ensure();
+    }
+
     gpui_platform::application()
         .with_assets(Assets)
         .run(move |cx: &mut App| {

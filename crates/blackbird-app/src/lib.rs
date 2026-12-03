@@ -6,6 +6,7 @@ pub mod add_dialog;
 pub mod assets;
 pub mod connect_dialog;
 pub mod crash;
+pub mod desktop_entry;
 pub mod detail;
 pub mod geoip;
 pub mod instance;
