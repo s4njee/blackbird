@@ -43,6 +43,10 @@ pub struct Profile {
     /// remote daemon (plan E6.5). Empty: remote data deletion is refused.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub download_roots: Vec<String>,
+    /// Connect when the app starts, beside the default profile (E25.1): the desktop app
+    /// keeps every such server connected and shows them in its source list.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub connect_at_launch: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -69,6 +73,7 @@ impl Profile {
             local_filesystem: false,
             tls_fingerprint: None,
             download_roots: Vec::new(),
+            connect_at_launch: false,
         }
     }
 

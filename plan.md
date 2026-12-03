@@ -1238,15 +1238,17 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 
 ### M20 — Desktop v2 features
 
-#### Epic E25: Servers, connectivity and desktop integration
+#### Epic E25: Servers, connectivity and desktop integration — in progress (main)
 
 **E25.1 — Several servers at once**
 `Depends:` E24.2 · `Area:` `blackbird-core/src/engine.rs` (one engine per profile), `src/instance.rs`, `src/source_list.rs`
 *As a user with a seedbox and a home server, I want both in one window, so that I don't switch profiles.*
-- [ ] Every profile marked "connect at launch" gets its own engine; Servers list shows a status dot, name and torrent count or "offline"; selecting one switches the table, toolbar subtitle and status bar
-- [ ] Optional background polling of other servers (Global + T1 at 10 s) for notifications only
-- [ ] Memory and CPU scale per server; the idle servers cost ≤ 1% CPU together
+- [x] Every profile marked "connect at launch" gets its own engine; Servers list shows a status dot, name and torrent count or "offline"; selecting one switches the table, toolbar subtitle and status bar
+- [x] Optional background polling of other servers (Global + T1 at 10 s) for notifications only
+- [x] Memory and CPU scale per server; the idle servers cost ≤ 1% CPU together
 - Verify: `cargo test -p blackbird-core --test engine`; manual: two mock daemons on different ports
+
+*Done 2026-12-03. Profiles gain `connect_at_launch` (core `Profile`, saved only when true). At startup the default profile connects in front and every other "connect at launch" profile gets its own engine and store in the background (`src/servers.rs`, a child of the shell module). The server in front keeps using the shell's own fields, so the rest of the shell is unchanged; switching (click a server in the source list, or connecting a profile that is already in the background) swaps the two without restarting either engine, rebinds the table and inspector to the new store, and keeps the list in first-connected order. Engine events are tagged with their profile's name: the front server's are handled as before, a background server's update only its connection, global stats and poll stats. The engine has a new background mode (`EngineHandle::set_background`, `EngineConfig::background_interval` 10 s and `background_full_interval` 120 s): Global and Active only at 10 s, the full list every 2 minutes, no visible, detail or swarm polls; coming back to the front resets every timer and polls in full at once. Notifications from background servers come with E25.6. Tests: `background_servers_poll_rarely_and_resync` in tests/engine.rs (background requests under a fifth of the front's; a poll within 400 ms of returning). Manual, with two mocks (`BLACKBIRD_SHOT_SERVERS=2 scripts/desktop_shot.sh`, plus `app:server:<name>`): both servers listed with counts 412 and 38; switching moves the table, title, subtitle and status bar to mars.local. CPU over 60 s in the headless session: one server (412 torrents) 1.50%, the same plus a background server with 10,000 torrents 1.37% — the background server is within noise, far under 1%. Each server's memory is its own store, so it scales with that server's torrents.*
 
 **E25.2 — SCGI over SSH → ADR-0011**
 `Depends:` — · `Area:` `crates/rtorrent-rpc/src/ssh.rs`, `endpoint.rs`

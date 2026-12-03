@@ -11,9 +11,7 @@ use blackbird_core::engine::{ConnectionState, GlobalStats, MoveData, PollStats};
 use blackbird_core::format;
 use blackbird_core::profile::KeyringStore;
 use blackbird_core::store::flag;
-use blackbird_core::{
-    Action, Config, EngineHandle, Event, InfoHash, Profile, SecretStore, Store, engine,
-};
+use blackbird_core::{Action, Config, EngineHandle, Event, InfoHash, Profile, SecretStore, Store};
 use gpui::{
     AnyElement, App, ClipboardItem, Context, Entity, FocusHandle, Focusable, FontWeight, Hsla,
     IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render,
@@ -41,6 +39,8 @@ use crate::theme::{self, Palette, ThemeChoice, palette};
 use crate::ui::{dot, icon, icon_button, numerals, tab_stop};
 use blackbird_core::queue::QueueMove;
 
+#[path = "servers.rs"]
+mod servers;
 #[path = "source_list.rs"]
 mod source_list;
 
@@ -124,7 +124,12 @@ pub struct Shell {
     pub state: UiState,
     profile: Option<Profile>,
     engine: Option<EngineHandle>,
-    events_task: Option<Task<()>>,
+    /// Each engine's event forwarding, by profile name (E25.1).
+    tasks: std::collections::HashMap<String, Task<()>>,
+    /// Servers connected in the background (E25.1).
+    others: Vec<servers::Server>,
+    /// Servers in the order they were first connected (the Servers section's order).
+    server_order: Vec<String>,
     connection: Option<ConnectionState>,
     global: GlobalStats,
     stats: Option<PollStats>,
@@ -269,7 +274,9 @@ impl Shell {
             state,
             profile: None,
             engine: None,
-            events_task: None,
+            tasks: Default::default(),
+            others: Vec::new(),
+            server_order: Vec::new(),
             connection: None,
             global: GlobalStats::default(),
             stats: None,
@@ -350,16 +357,23 @@ impl Shell {
             shell.toast(format!("Could not read the config: {e}"), true);
             Config::default()
         });
+        let password = |p: &Profile| {
+            p.user
+                .as_ref()
+                .and_then(|_| KeyringStore.get(&p.name).ok().flatten())
+        };
         match config.active_profile().cloned() {
             Some(p) => {
-                let password = p
-                    .user
-                    .as_ref()
-                    .and_then(|_| KeyringStore.get(&p.name).ok().flatten());
-                shell.connect(p, password, cx);
+                let pw = password(&p);
+                shell.connect(p, pw, cx);
             }
             // First run (plan E1.6 → E3.1): ask how to reach rtorrent.
             None => shell.show_connection_dialog(window, cx),
+        }
+        // The other servers marked "connect at launch" join in the background (E25.1).
+        for p in config.profiles.iter().filter(|p| p.connect_at_launch) {
+            let pw = password(p);
+            shell.connect_background(p.clone(), pw, cx);
         }
     }
 
@@ -367,31 +381,28 @@ impl Shell {
         self.toast = Some((text.into(), Instant::now(), error));
     }
 
-    /// Start (or restart) the engine for `profile`.
+    /// Put `profile` in front: switch to it if it is already connected in the background,
+    /// otherwise start (or restart) its engine. The server that was in front stays connected
+    /// in the background if it connects at launch (E25.1).
     pub fn connect(&mut self, profile: Profile, password: Option<String>, cx: &mut Context<Self>) {
-        self.events_task = None;
-        self.engine = None;
-        let (eng, handle, events) = engine(
-            profile.clone(),
-            password,
-            self.state.polling.engine_config(),
-        );
+        if self.others.iter().any(|s| s.profile.name == profile.name) {
+            self.switch_server(&profile.name, cx);
+            return;
+        }
+        if let Some(old) = self.take_active() {
+            if old.profile.connect_at_launch && old.profile.name != profile.name {
+                old.engine.set_background(true);
+                self.others.push(old);
+            } else {
+                self.tasks.remove(&old.profile.name);
+            }
+        }
+        let handle = self.spawn_engine(&profile, password, cx);
         self.store = handle.store.clone();
         self.table.update(cx, |t, cx| {
             t.phase = Phase::Disconnected;
             t.set_store(handle.store.clone(), cx);
         });
-        cx.background_executor().spawn(eng.run()).detach();
-        self.events_task = Some(cx.spawn(async move |this, cx| {
-            while let Ok(ev) = events.recv().await {
-                if this
-                    .update(cx, |this, cx| this.on_engine_event(ev, cx))
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        }));
         let local = profile.local_filesystem;
         self.table.update(cx, |t, _| t.local_files = local);
         self.detail.update(cx, |d, _| {
@@ -399,7 +410,8 @@ impl Shell {
             d.engine = Some(handle.clone());
             d.local_files = local;
         });
-        handle.set_queue(self.state.queue.config());
+        self.global = GlobalStats::default();
+        self.stats = None;
         self.profile = Some(profile);
         self.engine = Some(handle);
         self.connection = Some(ConnectionState::Connecting);
@@ -2386,6 +2398,10 @@ impl Shell {
             self.ensure_stop(format!("st-{s:?}"), cx);
         }
         self.ensure_stop("tr-toggle", cx);
+        let others: Vec<String> = self.others.iter().map(|s| s.profile.name.clone()).collect();
+        for name in others {
+            self.ensure_stop(format!("srv-{name}"), cx);
+        }
         for (name, _) in &facets.categories {
             self.ensure_stop(format!("cat-{name}"), cx);
         }
@@ -2688,6 +2704,7 @@ impl Render for Shell {
                         s.update(cx, |s, cx| s.open_section_named(section, cx));
                     }
                 }
+                Some(("server", name)) => self.switch_server(name, cx),
                 Some(("tab", name)) => {
                     if let Some(tab) = Tab::ALL.into_iter().find(|t| t.label() == name) {
                         self.detail.update(cx, |d, cx| d.show_tab(tab, cx));

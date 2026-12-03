@@ -7,7 +7,7 @@ use gpui::{
     relative,
 };
 
-use super::{ConnectionState, Shell, TorrentDrag};
+use super::{Shell, TorrentDrag};
 use crate::table::filter::{StatusFilter, TrackerFilter};
 use crate::theme::Palette;
 use crate::ui::{dot, icon, label_color, numerals};
@@ -20,29 +20,43 @@ impl Shell {
         let facets = self.table.read(cx).model.facets().clone();
         let filter = self.state.filter.clone();
 
-        // Servers: one entry until E25.1 connects several.
-        let connected = matches!(self.connection, Some(ConnectionState::Connected(_)));
-        let total = self.store.read().unwrap().len() as u32;
-        let server_name: SharedString = self
-            .profile
-            .as_ref()
-            .map(|pr| pr.name.clone())
-            .unwrap_or_else(|| "Not connected".into())
-            .into();
-        let servers = section(p, "Servers").child(
-            row(p, "srv-0", false)
-                .child(dot(if connected { p.success } else { p.text_dim }))
-                .child(name(server_name))
-                .child(if connected {
-                    count(total, false, p).into_any_element()
+        // Servers (E25.1): the one in front, then those connected in the background; click
+        // one to bring it to the front.
+        let mut servers = section(p, "Servers");
+        let rows = self.server_rows();
+        if rows.is_empty() {
+            servers = servers.child(
+                row(p, "srv-none", false)
+                    .child(dot(p.text_dim))
+                    .child(name("Not connected"))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.show_connection_dialog(window, cx)),
+                    ),
+            );
+        }
+        for r in rows {
+            let id = format!("srv-{}", r.name);
+            let key = r.name.clone();
+            let mut entry = if r.active {
+                row(p, &id, true)
+            } else {
+                self.entry(p, &id, false)
+                    .on_click(cx.listener(move |this, _, _, cx| this.switch_server(&key, cx)))
+            };
+            entry = entry
+                .child(dot(if r.connected { p.success } else { p.text_dim }))
+                .child(name(r.name.clone()))
+                .child(if r.connected {
+                    count(r.torrents as u32, r.active, p).into_any_element()
                 } else {
                     div()
                         .text_size(px(11.))
                         .text_color(p.text_dim)
                         .child("offline")
                         .into_any_element()
-                }),
-        );
+                });
+            servers = servers.child(entry);
+        }
 
         // Library: the canonical statuses grouped as plan §4.5 does.
         let all_selected = filter.status.is_none();

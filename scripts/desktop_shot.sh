@@ -6,7 +6,8 @@
 #
 # The window is 1440×880 like frame 2a, with 412 torrents on a frozen clock. DEMO_COMMAND is
 # passed as BLACKBIRD_DEMO_COMMAND (a row command run on the first row once loaded, or
-# app:<command>). Needs kwin_wayland and spectacle (KDE); builds the release binaries.
+# app:<command>). BLACKBIRD_SHOT_SERVERS=2 adds a second server ("mars.local", 38 torrents,
+# connected at launch). Needs kwin_wayland and spectacle (KDE); builds the release binaries.
 set -eu
 out=$(realpath -m "$1")
 demo=${2:-select}
@@ -21,6 +22,15 @@ mock=$!
 trap 'kill $mock 2>/dev/null || true; rm -rf "$tmp"' EXIT
 printf 'default_profile = "seedbox.local"\n\n[[profile]]\nname = "seedbox.local"\nurl = "scgi://127.0.0.1:%s"\n' \
   "$port" >"$tmp/config.toml"
+# BLACKBIRD_SHOT_SERVERS=2: a second server, connected at launch (E25.1).
+if [ "${BLACKBIRD_SHOT_SERVERS:-1}" -ge 2 ]; then
+  target/release/blackbird-testkit mock --torrents 38 --tcp "127.0.0.1:$((port + 1))" --frozen 1764000000 \
+    >"$tmp/mock2.log" 2>&1 &
+  mock2=$!
+  trap 'kill $mock $mock2 2>/dev/null || true; rm -rf "$tmp"' EXIT
+  printf '\n[[profile]]\nname = "mars.local"\nurl = "scgi://127.0.0.1:%s"\nconnect_at_launch = true\n' \
+    "$((port + 1))" >>"$tmp/config.toml"
+fi
 # A saved window: 1440×880 at the top left of the virtual screen.
 printf '[window]\nx = 0.0\ny = 0.0\nwidth = 1440.0\nheight = 880.0\nmaximized = false\n' >"$tmp/state.toml"
 cat >"$tmp/session.sh" <<EOF

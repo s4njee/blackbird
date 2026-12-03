@@ -694,6 +694,43 @@ fn hidden_windows_poll_less() {
     );
 }
 
+/// E25.1: a server in the background polls a fraction as often, and catches up at once
+/// when it comes back to the front.
+#[test]
+fn background_servers_poll_rarely_and_resync() {
+    let mock = MockServer::start(MockConfig::default().with_torrents(100)).unwrap();
+    let (h, ev) = start(
+        Profile::new("mock", mock.endpoint().to_string()),
+        EngineConfig {
+            background_interval: Duration::from_secs(3),
+            background_full_interval: Duration::from_secs(30),
+            ..fast()
+        },
+    );
+    wait_for(&ev, 10, |_| h.store.read().unwrap().len() == 100);
+    let measure = |secs: u64| {
+        let before = mock.request_count();
+        std::thread::sleep(Duration::from_secs(secs));
+        mock.request_count() - before
+    };
+    let front = measure(2);
+    h.set_background(true);
+    std::thread::sleep(Duration::from_millis(300));
+    let back = measure(2);
+    assert!(
+        back * 5 < front,
+        "background {back} vs front {front} requests"
+    );
+    // Back in front: a full poll follows straight away, not after the 30 s background one.
+    let before = mock.request_count();
+    h.set_background(false);
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(
+        mock.request_count() - before >= 2,
+        "it polls again as soon as it is in front"
+    );
+}
+
 #[test]
 fn reconnects_and_resyncs_after_the_daemon_restarts() {
     let sock: PathBuf =

@@ -56,6 +56,10 @@ pub struct EngineConfig {
     pub detail_interval: Duration,
     /// While the window is hidden only Global and Active run, this often.
     pub hidden_interval: Duration,
+    /// A server in the background (E25.1): Global and Active this often, nothing per row.
+    pub background_interval: Duration,
+    /// ...and the full list this often.
+    pub background_full_interval: Duration,
     /// Share of wall time RPC may take before Full/Swarm back off (NFR-7).
     pub busy_budget: f64,
     pub reconnect_max: Duration,
@@ -75,6 +79,8 @@ impl Default for EngineConfig {
             visible_interval: Duration::from_secs(1),
             detail_interval: Duration::from_secs(1),
             hidden_interval: Duration::from_secs(5),
+            background_interval: Duration::from_secs(10),
+            background_full_interval: Duration::from_secs(120),
             busy_budget: 0.10,
             reconnect_max: Duration::from_secs(30),
             timeout: Duration::from_secs(10),
@@ -118,6 +124,10 @@ struct Inputs {
     selected: Option<InfoHash>,
     tab: DetailTab,
     hidden: bool,
+    /// Another server is in front (E25.1): poll only for the source list and notifications.
+    background: bool,
+    /// Brought to the front: refresh everything once.
+    resync: bool,
     /// The client-managed queue (E10); `None` when off.
     queue: Option<crate::queue::QueueConfig>,
 }
@@ -438,6 +448,18 @@ impl EngineHandle {
         let _ = self.wake.try_send(());
     }
 
+    /// Another server's view is in front (E25.1): poll Global and Active only, slowly, so
+    /// the source list and notifications stay current. Bringing it back refreshes it fully.
+    pub fn set_background(&self, background: bool) {
+        let mut i = self.inputs.lock().unwrap();
+        if i.background && !background {
+            i.resync = true;
+        }
+        i.background = background;
+        drop(i);
+        let _ = self.wake.try_send(());
+    }
+
     /// Queue a command; returns its id (reported back in [`Event::CommandDone`]).
     pub fn send(&self, action: Action, targets: Vec<InfoHash>) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
@@ -739,17 +761,42 @@ impl Engine {
                 }
             }
             let now = Instant::now();
-            let (hidden, visible, selected, tab, queue) = {
-                let i = self.inputs.lock().unwrap();
-                (i.hidden, i.visible.clone(), i.selected, i.tab, i.queue)
+            let (hidden, background, visible, selected, tab, queue) = {
+                let mut i = self.inputs.lock().unwrap();
+                if std::mem::take(&mut i.resync) {
+                    // Back in front: catch up now rather than at the slow timers.
+                    self.full_soon = true;
+                    due_global = now;
+                    due_active = now;
+                    due_visible = now;
+                    due_detail = now;
+                    due_swarm = now;
+                }
+                (
+                    i.hidden || i.background,
+                    i.background,
+                    i.visible.clone(),
+                    i.selected,
+                    i.tab,
+                    i.queue,
+                )
             };
             let n = self.torrents();
-            let active_every = if hidden {
+            let slow = if background {
+                self.config.background_interval
+            } else {
                 self.config.hidden_interval
+            };
+            let active_every = if hidden {
+                slow
             } else {
                 self.config.active_interval_for(n)
             };
-            let full_every = self.backoff(self.config.full_interval_for(n));
+            let full_every = if background {
+                self.config.background_full_interval
+            } else {
+                self.backoff(self.config.full_interval_for(n))
+            };
 
             if self.full_refresh || self.full_soon || now >= due_full {
                 self.full_soon = false;
@@ -773,7 +820,7 @@ impl Engine {
                 self.soft("global", r)?;
                 due_global = now
                     + if hidden {
-                        self.config.hidden_interval
+                        slow
                     } else {
                         self.config.global_interval
                     };
