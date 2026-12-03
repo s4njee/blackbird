@@ -17,7 +17,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$out" "$stage/$name"
 
-for part in bin libexec share; do
+for part in bin libexec share Blackbird.app; do
   [ -d "$dist/$part" ] && cp -R "$dist/$part" "$stage/$name/"
 done
 [ -x "$stage/$name/bin/blackbird" ] || { echo "archive.sh: $dist has no bin/blackbird" >&2; exit 1; }
@@ -38,6 +38,13 @@ Blackbird is MIT-licensed (LICENSE). It bundles rtorrent, a separate program und
 licence. rtorrent's complete source is published with this release as
 rtorrent-source-$version.tar.gz.
 TEXT
+if [ -d "$stage/$name/Blackbird.app" ]; then
+  cat >> "$stage/$name/README.txt" <<TEXT
+
+The desktop app is Blackbird.app: drag it to Applications. It isn't notarized, so the first
+time, open it with Open from the Finder's context menu.
+TEXT
+fi
 
 # Reproducible archives: fixed order, owner and times.
 mtime=${SOURCE_DATE_EPOCH:-0}

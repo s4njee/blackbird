@@ -21,6 +21,8 @@ export PATH="$HOME/.local/opt/blackbird/bin:$PATH"   # add this to your shell's 
 
 Check the download against `SHA256SUMS` from the same release (`sha256sum -c SHA256SUMS --ignore-missing`). Then go on to the [first run](./first-run).
 
+On macOS the desktop app is `Blackbird.app` in the archive: drag it to Applications. It carries its own rtorrent, opens `magnet:` links and `.torrent` files, and isn't notarized, so the first time, open it with **Open** from the Finder's context menu (or run `xattr -dr com.apple.quarantine Blackbird.app`).
+
 The Linux rtorrent is built fully static, so it runs on any distribution. The desktop app also comes as an AppImage (`Blackbird-<version>-x86_64.AppImage`); it needs Vulkan, Wayland or X11 and fontconfig from your system. When no package has installed Blackbird's menu entry, the desktop app adds one for itself on first start (`~/.local/share/applications/blackbird.desktop`, with its icons), so the window and taskbar show the Blackbird icon on Wayland. It leaves an entry from a package or `make install` alone.
 
 ## In a container
@@ -58,7 +60,8 @@ This builds:
 | Program | What it is |
 |---|---|
 | `bin/blackbird` | The web console's server, with the console built in |
-| `bin/blackbird-desktop` | The desktop app |
+| `bin/blackbird-desktop` | The desktop app (Linux) |
+| `Blackbird.app` | The desktop app (macOS), which `make install` puts in `/Applications` (`APPDIR=~/Applications` for your own) |
 | `bin/blackbird-cli` | The command-line client |
 | `libexec/blackbird/rtorrent` | rtorrent 0.15.7, built from its official release |
 

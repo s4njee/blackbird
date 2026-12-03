@@ -108,7 +108,7 @@ fn sidebar_entries_filter_and_toggle(cx: &mut TestAppContext) {
 #[gpui::test]
 fn typing_filters_and_escape_clears(cx: &mut TestAppContext) {
     let (shell, cx) = setup(cx);
-    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_keystrokes("secondary-f");
     cx.simulate_input("ubuntu");
     cx.run_until_parked();
     assert_eq!(shell.read_with(cx, |s, cx| s.search_text(cx)), "ubuntu");

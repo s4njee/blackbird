@@ -1,6 +1,6 @@
 # Connecting
 
-The desktop app (`blackbird-desktop`) connects to rtorrent directly. On first launch it opens the connection dialog:
+The desktop app (`blackbird-desktop`, or `Blackbird.app` on macOS) connects to rtorrent directly. On first launch it opens the connection dialog:
 
 - **Found on this machine** lists the rtorrent sockets it finds, Blackbird's own first. Pick one, or type an address: `unix:///path/rpc.socket`, `scgi://host:port` or `https://host/RPC2`.
 - **No rtorrent running?** If the bundled rtorrent is installed, the dialog offers **Start Blackbird's rtorrent**: it starts the same rtorrent the web console runs, downloading to `~/Downloads`. It keeps running after you quit the app, and `blackbird serve` takes it over if you install the web console later.

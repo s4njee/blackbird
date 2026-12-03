@@ -148,7 +148,17 @@ jobs:
           dist/bin/blackbird version
           dist/bin/blackbird-cli --help >/dev/null
           dist/libexec/blackbird/rtorrent -h | head -1
-      - run: make install PREFIX="$RUNNER_TEMP/prefix" && test -x "$RUNNER_TEMP/prefix/libexec/blackbird/rtorrent"
+      - run: make install PREFIX="$RUNNER_TEMP/prefix" APPDIR="$RUNNER_TEMP/Applications" && test -x "$RUNNER_TEMP/prefix/libexec/blackbird/rtorrent"
+      # The fmt/clippy job runs the Rust tests on Linux; the desktop app's UI tests behave
+      # differently on macOS (Cmd shortcuts, the Metal renderer's text system).
+      - name: Rust tests on macOS
+        if: runner.os == 'macOS'
+        run: cargo test --workspace --locked
+      - name: The macOS app bundle is signed and carries rtorrent
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --strict --verbose "$RUNNER_TEMP/Applications/Blackbird.app"
+          test -x "$RUNNER_TEMP/Applications/Blackbird.app/Contents/Helpers/rtorrent"
       # From source to a finished download: init, serve, sign in, add a torrent seeded by a
       # second rtorrent (E36.3).
       - run: scripts/smoke-test.sh "$RUNNER_TEMP/prefix"

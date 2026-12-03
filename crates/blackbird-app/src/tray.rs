@@ -124,6 +124,10 @@ impl Tray {
     /// Register the icon; `None` if there's no session bus.
     pub fn spawn(tx: async_channel::Sender<TrayCommand>) -> Option<Tray> {
         use ksni::blocking::TrayMethods;
+        // StatusNotifierItem is a D-Bus protocol: Linux desktops only.
+        if !cfg!(target_os = "linux") {
+            return None;
+        }
         let tray = RsTray {
             tx,
             state: TrayState::default(),

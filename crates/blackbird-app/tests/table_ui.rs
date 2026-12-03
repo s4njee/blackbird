@@ -95,7 +95,7 @@ fn keyboard_navigation_and_selection(cx: &mut TestAppContext) {
     assert_eq!(selected_names(&table, cx), vec!["torrent 039"]);
     cx.simulate_keystrokes("home");
     assert_eq!(selected_names(&table, cx), vec!["torrent 000"]);
-    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_keystrokes("secondary-a");
     assert_eq!(selected_names(&table, cx).len(), 40);
     cx.simulate_keystrokes("escape");
     assert!(selected_names(&table, cx).is_empty());

@@ -31,11 +31,11 @@ fn setup(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
 #[gpui::test]
 fn settings_toggle_preferences_and_close(cx: &mut TestAppContext) {
     let (shell, cx) = setup(cx);
-    cx.simulate_keystrokes("ctrl-,");
+    cx.simulate_keystrokes("secondary-,");
     cx.run_until_parked();
     assert!(
         shell.read_with(cx, |s, _| s.settings.is_some()),
-        "Ctrl+, opens Settings"
+        "Ctrl+, (Cmd+, on macOS) opens Settings"
     );
 
     let downloads = cx.debug_bounds("set-nav-Downloads").expect("nav entry");

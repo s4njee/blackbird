@@ -22,15 +22,13 @@ pub fn socket() -> Option<PathBuf> {
 }
 
 /// The rtorrent to run: bundled next to this program (`../libexec/blackbird/rtorrent`, as
-/// `make install` and the release archives lay it out), else `rtorrent` on `PATH`.
+/// `make install` and the release archives lay it out, or `../Helpers/rtorrent` inside the
+/// macOS app bundle), else `rtorrent` on `PATH`.
 pub fn find_binary() -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe() {
         let exe = exe.canonicalize().unwrap_or(exe);
-        if let Some(bin) = exe.parent() {
-            let bundled = bin.join("../libexec/blackbird/rtorrent");
-            if bundled.is_file() {
-                return Some(bundled.canonicalize().unwrap_or(bundled));
-            }
+        if let Some(found) = exe.parent().and_then(find_beside) {
+            return Some(found);
         }
     }
     std::env::var_os("PATH").and_then(|path| {
@@ -38,6 +36,15 @@ pub fn find_binary() -> Option<PathBuf> {
             .map(|p| p.join("rtorrent"))
             .find(|p| p.is_file())
     })
+}
+
+/// The rtorrent bundled beside a program in `bin`, in either layout.
+fn find_beside(bin: &Path) -> Option<PathBuf> {
+    ["../libexec/blackbird/rtorrent", "../Helpers/rtorrent"]
+        .iter()
+        .map(|place| bin.join(place))
+        .find(|p| p.is_file())
+        .map(|p| p.canonicalize().unwrap_or(p))
 }
 
 /// Settings for a managed rtorrent; the defaults match the server's `[rtorrent]` defaults.
@@ -209,6 +216,33 @@ fn last_log_line(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// rtorrent is found beside the program in an installed prefix and in the macOS bundle.
+    #[test]
+    fn finds_bundled_rtorrent_in_both_layouts() {
+        let root = tempfile::tempdir().unwrap();
+        let place = |rel: &str| {
+            let p = root.path().join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "").unwrap();
+            p.canonicalize().unwrap()
+        };
+        for bin in [
+            "prefix/bin",
+            "Blackbird.app/Contents/MacOS",
+            "elsewhere/bin",
+        ] {
+            std::fs::create_dir_all(root.path().join(bin)).unwrap();
+        }
+        let prefix = place("prefix/libexec/blackbird/rtorrent");
+        assert_eq!(find_beside(&root.path().join("prefix/bin")), Some(prefix));
+        let app = place("Blackbird.app/Contents/Helpers/rtorrent");
+        assert_eq!(
+            find_beside(&root.path().join("Blackbird.app/Contents/MacOS")),
+            Some(app)
+        );
+        assert_eq!(find_beside(&root.path().join("elsewhere/bin")), None);
+    }
 
     /// The same rc as the server writes, checked against the shared golden file.
     #[test]

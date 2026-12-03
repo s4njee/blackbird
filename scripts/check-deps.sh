@@ -58,6 +58,11 @@ if want desktop; then
   if [ "$os" = Linux ]; then
     for module in xkbcommon xkbcommon-x11 wayland-client x11-xcb fontconfig freetype2; do lib "$module"; done
   fi
+  # GPUI compiles its Metal shaders while building, which needs Xcode (not only the command
+  # line tools); since Xcode 26 the Metal toolchain is a separate download.
+  if [ "$os" = Darwin ] && ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
+    missing_tools="$missing_tools metal"
+  fi
 fi
 
 if [ -z "$missing_tools$missing_libs" ]; then
@@ -87,7 +92,7 @@ case "$os $distro" in
   Darwin*)
     echo "Install on macOS (Xcode command line tools, then Homebrew):"
     echo "  xcode-select --install"
-    echo "  brew install pkg-config curl openssl@3 ncurses go node"
+    echo "  brew install pkg-config curl openssl@3 ncurses go node pnpm"
     ;;
   *)
     echo "Install a C++ compiler, make, pkg-config, curl, and the libcurl, OpenSSL, zlib and ncurses"
@@ -96,5 +101,9 @@ case "$os $distro" in
     ;;
 esac
 case " $missing_tools " in *" cargo "*) echo "Rust: https://rustup.rs (the toolchain is pinned in rust-toolchain.toml)" ;; esac
-case " $missing_tools " in *" pnpm "*) echo "pnpm: corepack enable (comes with Node), or https://pnpm.io/installation" ;; esac
+case " $missing_tools " in *" pnpm "*) echo "pnpm: npm install -g pnpm, or https://pnpm.io/installation" ;; esac
+case " $missing_tools " in *" metal "*)
+  echo "Metal toolchain (for the desktop app): install Xcode from the App Store, then"
+  echo "  xcodebuild -downloadComponent MetalToolchain" ;;
+esac
 exit 1

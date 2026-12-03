@@ -93,6 +93,11 @@ jobs:
           otool -L dist/libexec/blackbird/rtorrent
           ! otool -L dist/libexec/blackbird/rtorrent | grep -E '/opt/homebrew|/usr/local/(opt|Cellar)'
           dist/bin/blackbird version
+      - name: The app bundle is signed and carries rtorrent
+        run: |
+          codesign --verify --strict --verbose dist/Blackbird.app
+          test -x dist/Blackbird.app/Contents/Helpers/rtorrent
+          plutil -p dist/Blackbird.app/Contents/Info.plist | grep -q io.github.s4njee.blackbird
       - run: packaging/release/archive.sh dist out "$VERSION" macos-${{ matrix.arch }}
       - uses: actions/upload-artifact@v5
         with:
