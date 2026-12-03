@@ -69,6 +69,7 @@ struct Shared {
     endpoint: Endpoint,
     limit: Semaphore,
     http: Option<HttpTransport>,
+    ssh: Option<crate::ssh::SshTransport>,
 }
 
 /// An rtorrent client. Cheap to clone; clones share the connection limit and HTTP pool.
@@ -138,11 +139,16 @@ impl ClientBuilder {
             Endpoint::Http(url) => Some(HttpTransport::new(url.clone(), self.basic_auth, self.pin)),
             _ => None,
         };
+        let ssh = match &self.endpoint {
+            Endpoint::Ssh(url) => Some(crate::ssh::SshTransport::new(url.clone())),
+            _ => None,
+        };
         Client {
             shared: Arc::new(Shared {
                 endpoint: self.endpoint,
                 limit: Semaphore::new(self.concurrency),
                 http,
+                ssh,
             }),
             protocol: self.protocol,
             timeout: self.timeout,
@@ -312,17 +318,29 @@ impl Client {
         content_type: &str,
         timeout: Duration,
     ) -> Result<Vec<u8>> {
+        // SSH: the tunnel opens (or reopens) before the request's own timeout starts.
+        let tunnel = match &self.shared.ssh {
+            Some(ssh) => Some(Endpoint::Unix(ssh.local().await?)),
+            None => None,
+        };
         let exchange = async {
             let _permit = self.shared.limit.acquire().await;
-            match &self.shared.http {
-                Some(http) => http.post(body, content_type).await,
-                None => transport::scgi_round_trip(&self.shared.endpoint, body, content_type).await,
+            match (&self.shared.http, &tunnel) {
+                (Some(http), _) => http.post(body, content_type).await,
+                (None, Some(local)) => transport::scgi_round_trip(local, body, content_type).await,
+                (None, None) => {
+                    transport::scgi_round_trip(&self.shared.endpoint, body, content_type).await
+                }
             }
         };
-        future::or(exchange, async {
+        let r = future::or(exchange, async {
             async_io::Timer::after(timeout).await;
             Err(Error::Timeout(timeout))
         })
-        .await
+        .await;
+        match (r, &self.shared.ssh) {
+            (Err(e), Some(ssh)) => Err(ssh.explain(e).await),
+            (r, _) => r,
+        }
     }
 }

@@ -12,6 +12,9 @@ pub enum Endpoint {
     Tcp(String),
     /// An HTTP(S) front end (nginx/ruTorrent style `/RPC2`) that forwards to SCGI.
     Http(HttpUrl),
+    /// rtorrent's Unix socket on another machine, reached through an `ssh -L` tunnel
+    /// (`ssh://[user@]host[:port]/path/to/rpc.socket`, ADR-0011).
+    Ssh(crate::ssh::SshUrl),
 }
 
 /// A parsed `http://` or `https://` URL. Credentials are never part of it; pass them to
@@ -67,6 +70,30 @@ impl std::str::FromStr for Endpoint {
         if s.starts_with('/') {
             return Ok(Endpoint::Unix(s.into()));
         }
+        if let Some(rest) = s.strip_prefix("ssh://") {
+            let (authority, socket) = match rest.find('/') {
+                Some(i) => (&rest[..i], &rest[i..]),
+                None => return Err(bad("expected ssh://user@host/path/to/rpc.socket")),
+            };
+            if socket.len() < 2 {
+                return Err(bad("missing the remote socket path"));
+            }
+            let (user, hostport) = match authority.rsplit_once('@') {
+                Some((u, h)) if !u.is_empty() => (Some(u.to_owned()), h),
+                Some(_) => return Err(bad("empty user name")),
+                None => (None, authority),
+            };
+            let (host, port) = split_host_port(hostport).ok_or_else(|| bad("bad host or port"))?;
+            if host.is_empty() {
+                return Err(bad("missing host"));
+            }
+            return Ok(Endpoint::Ssh(crate::ssh::SshUrl {
+                user,
+                host: host.to_owned(),
+                port,
+                socket: socket.to_owned(),
+            }));
+        }
         if let Some(addr) = s.strip_prefix("scgi://") {
             let addr = addr.trim_end_matches('/');
             return match split_host_port(addr) {
@@ -80,7 +107,7 @@ impl std::str::FromStr for Endpoint {
             (false, r)
         } else {
             return Err(bad(
-                "expected unix:///path, scgi://host:port or http(s)://host/RPC2",
+                "expected unix:///path, scgi://host:port, ssh://user@host/path or http(s)://host/RPC2",
             ));
         };
         let (authority, path) = match rest.find('/') {
@@ -135,12 +162,46 @@ impl fmt::Display for Endpoint {
                 u.authority(),
                 u.path
             ),
+            Endpoint::Ssh(u) => write!(f, "{u}"),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn ssh_urls() {
+        let e: Endpoint = "ssh://me@seedbox:2222/home/me/.rtorrent/rpc.socket"
+            .parse()
+            .unwrap();
+        let Endpoint::Ssh(u) = &e else {
+            panic!("{e:?}")
+        };
+        assert_eq!(
+            (
+                u.user.as_deref(),
+                u.host.as_str(),
+                u.port,
+                u.socket.as_str()
+            ),
+            (
+                Some("me"),
+                "seedbox",
+                Some(2222),
+                "/home/me/.rtorrent/rpc.socket"
+            )
+        );
+        assert_eq!(
+            e.to_string(),
+            "ssh://me@seedbox:2222/home/me/.rtorrent/rpc.socket"
+        );
+        let bare: Endpoint = "ssh://box/run/rpc.socket".parse().unwrap();
+        assert!(matches!(bare, Endpoint::Ssh(u) if u.user.is_none() && u.port.is_none()));
+        assert!("ssh://box".parse::<Endpoint>().is_err());
+        assert!("ssh://@box/x".parse::<Endpoint>().is_err());
+    }
+
     use super::*;
 
     #[test]

@@ -124,6 +124,7 @@ impl ConnectDialog {
             Ok(Endpoint::Unix(_)) => "local".to_owned(),
             Ok(Endpoint::Tcp(a)) => a.split(':').next().unwrap_or("rtorrent").to_owned(),
             Ok(Endpoint::Http(u)) => u.host,
+            Ok(Endpoint::Ssh(u)) => u.host,
             Err(_) => "rtorrent".to_owned(),
         };
         Profile {

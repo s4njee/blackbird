@@ -34,6 +34,7 @@ fn main() {
             fixtures_land_in_their_scenarios,
         ),
         ("custom_active_view", custom_active_view),
+        ("scgi_over_ssh", scgi_over_ssh),
     ];
     let mut failed = 0;
     for (name, check) in checks {
@@ -292,4 +293,100 @@ fn custom_active_view(d: &Daemon) -> Result<()> {
         );
         Ok(())
     })
+}
+
+/// SCGI over SSH (E25.2): a managed `ssh -L` tunnel to the sshd sidecar reaches rtorrent's
+/// socket, and ssh's failures come back as clear errors.
+fn scgi_over_ssh(d: &Daemon) -> Result<()> {
+    use rtorrent_rpc::ssh::SshError;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let keys = d.dir.join("run/ssh");
+    let key = keys.join("id_ed25519");
+    let other = keys.join("other_ed25519");
+    for k in [&key, &other] {
+        if !k.exists() {
+            let ok = Command::new("ssh-keygen")
+                .args(["-q", "-t", "ed25519", "-N", "", "-f"])
+                .arg(k)
+                .status()?
+                .success();
+            ensure!(ok, "ssh-keygen failed");
+        }
+    }
+    std::fs::copy(keys.join("id_ed25519.pub"), keys.join("authorized_keys"))?;
+    // The sidecar's host key, as the user would have accepted it.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let scan = loop {
+        let out = Command::new("ssh-keyscan")
+            .args(["-p", &d.ssh_port.to_string(), "-t", "ed25519", "127.0.0.1"])
+            .output()?;
+        if !out.stdout.is_empty() {
+            break out.stdout;
+        }
+        ensure!(Instant::now() < deadline, "sshd didn't answer ssh-keyscan");
+        std::thread::sleep(Duration::from_millis(500));
+    };
+    std::fs::write(keys.join("known_hosts"), &scan)?;
+    std::fs::write(keys.join("empty_known_hosts"), "")?;
+    // An ssh with this test's key and known hosts, instead of the user's ~/.ssh.
+    let wrapper = |name: &str, identity: &std::path::Path, known: &str| -> Result<String> {
+        let path = keys.join(name);
+        std::fs::write(
+            &path,
+            format!(
+                "#!/bin/sh\nexec ssh -F /dev/null -i {} -o IdentitiesOnly=yes -o IdentityAgent=none -o UserKnownHostsFile={} \"$@\"\n",
+                identity.display(),
+                keys.join(known).display()
+            ),
+        )?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+        Ok(path.to_string_lossy().into_owned())
+    };
+    let good = wrapper("ssh-good", &key, "known_hosts")?;
+    let stranger = wrapper("ssh-unknown-host", &key, "empty_known_hosts")?;
+    let refused = wrapper("ssh-wrong-key", &other, "known_hosts")?;
+    let url = |socket: &str| -> Result<rtorrent_rpc::Endpoint> {
+        Ok(format!("ssh://blackbird@127.0.0.1:{}{socket}", d.ssh_port).parse()?)
+    };
+    let call = |ssh: &str, ep: rtorrent_rpc::Endpoint| -> Result<Value, Error> {
+        // SAFETY: the checks run one at a time on the main thread; nothing else reads it.
+        unsafe { std::env::set_var("BLACKBIRD_SSH", ssh) };
+        smol::block_on(Client::new(ep).call("system.client_version", vec![]))
+    };
+
+    let started = Instant::now();
+    let v = call(&good, url("/run/rtorrent/rpc.socket")?)?;
+    let v = v.as_str().unwrap_or_default().to_owned();
+    ensure!(v.starts_with("0.15."), "unexpected version {v:?}");
+    println!(
+        "    rtorrent {v} over ssh in {:.0?} (tunnel included)",
+        started.elapsed()
+    );
+
+    match call(&good, url("/run/rtorrent/nope.socket")?) {
+        Err(Error::Ssh(SshError::RemoteSocketMissing { socket, .. })) => {
+            ensure!(socket == "/run/rtorrent/nope.socket", "{socket}")
+        }
+        other => {
+            return Err(anyhow!(
+                "missing socket: expected RemoteSocketMissing, got {other:?}"
+            ));
+        }
+    }
+    match call(&stranger, url("/run/rtorrent/rpc.socket")?) {
+        Err(Error::Ssh(SshError::HostKeyUnknown { .. })) => {}
+        other => {
+            return Err(anyhow!(
+                "unknown host: expected HostKeyUnknown, got {other:?}"
+            ));
+        }
+    }
+    match call(&refused, url("/run/rtorrent/rpc.socket")?) {
+        Err(Error::Ssh(SshError::AuthFailed { .. })) => {}
+        other => return Err(anyhow!("wrong key: expected AuthFailed, got {other:?}")),
+    }
+    unsafe { std::env::remove_var("BLACKBIRD_SSH") };
+    Ok(())
 }

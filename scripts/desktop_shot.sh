@@ -20,8 +20,9 @@ target/release/blackbird-testkit mock --torrents 412 --tcp "127.0.0.1:$port" --f
   >"$tmp/mock.log" 2>&1 &
 mock=$!
 trap 'kill $mock 2>/dev/null || true; rm -rf "$tmp"' EXIT
-printf 'default_profile = "seedbox.local"\n\n[[profile]]\nname = "seedbox.local"\nurl = "scgi://127.0.0.1:%s"\n' \
-  "$port" >"$tmp/config.toml"
+# BLACKBIRD_SHOT_URL replaces the first server's address (for example an ssh:// one).
+printf 'default_profile = "seedbox.local"\n\n[[profile]]\nname = "seedbox.local"\nurl = "%s"\n' \
+  "${BLACKBIRD_SHOT_URL:-scgi://127.0.0.1:$port}" >"$tmp/config.toml"
 # BLACKBIRD_SHOT_SERVERS=2: a second server, connected at launch (E25.1).
 if [ "${BLACKBIRD_SHOT_SERVERS:-1}" -ge 2 ]; then
   target/release/blackbird-testkit mock --torrents 38 --tcp "127.0.0.1:$((port + 1))" --frozen 1764000000 \

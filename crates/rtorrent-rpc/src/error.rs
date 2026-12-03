@@ -24,6 +24,9 @@ pub enum Error {
     Encode(&'static str),
     #[error("rtorrent fault {code}: {message}")]
     Fault { code: i64, message: String },
+    /// SCGI over SSH: ssh couldn't connect or forward (E25.2).
+    #[error("{0}")]
+    Ssh(#[from] crate::ssh::SshError),
 }
 
 impl Error {

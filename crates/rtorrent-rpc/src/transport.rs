@@ -40,6 +40,7 @@ pub(crate) async fn scgi_round_trip(
             write_then_read_to_end(&mut s, &request).await?
         }
         Endpoint::Http(_) => unreachable!("HTTP endpoints use HttpTransport"),
+        Endpoint::Ssh(_) => unreachable!("SSH endpoints go through their tunnel's socket"),
     };
     let (status, body) = scgi::decode_response(&raw)?;
     if status != 200 {

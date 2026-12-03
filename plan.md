@@ -1253,11 +1253,13 @@ Keep the engine and all v1 behaviour; this is a layout and theme change. Every d
 **E25.2 — SCGI over SSH → ADR-0011**
 `Depends:` — · `Area:` `crates/rtorrent-rpc/src/ssh.rs`, `endpoint.rs`
 *As a seedbox user, I want to connect over SSH, so that I don't need a web server or an open SCGI port.*
-- [ ] URL `ssh://user@host[:port]/path/to/rpc.socket`
-- [ ] Default implementation: a managed `ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -L <local socket>:<remote socket>` child process using the user's agent and `~/.ssh/config`; local socket in `$XDG_RUNTIME_DIR` with 0600 permissions; restarted with backoff when it dies; host-key prompts surfaced, never auto-accepted
-- [ ] Errors mapped to clear messages (auth failed, host key unknown/changed, remote socket missing)
-- [ ] Latency shown in the status bar ("SCGI over SSH · 18 ms")
+- [x] URL `ssh://user@host[:port]/path/to/rpc.socket`
+- [x] Default implementation: a managed `ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -L <local socket>:<remote socket>` child process using the user's agent and `~/.ssh/config`; local socket in `$XDG_RUNTIME_DIR` with 0600 permissions; restarted with backoff when it dies; host-key prompts surfaced, never auto-accepted
+- [x] Errors mapped to clear messages (auth failed, host key unknown/changed, remote socket missing)
+- [x] Latency shown in the status bar ("SCGI over SSH · 18 ms")
 - Verify: integration test against a Docker sshd sidecar added to `docker/rtorrent-0.15/compose.yaml`
+
+*Done 2026-12-03; ADR-0011. `Endpoint::Ssh(SshUrl)` parses `ssh://[user@]host[:port]/socket`. `rtorrent_rpc::ssh` runs the tunnel: the system `ssh` (or `BLACKBIRD_SSH`) with BatchMode, ExitOnForwardFailure, StreamLocalBindUnlink, StreamLocalBindMask=0177 and keep-alives, forwarding a private socket in `$XDG_RUNTIME_DIR/blackbird` (0700 folder, 0600 socket; the temporary folder where there's no runtime dir) to the remote one. The client opens it on its first request, before that request's timeout starts (15 s of its own), reopens it if ssh has exited, and kills it when dropped; when ssh dies mid-session the requests fail as transport errors (`Error::Ssh` counts as one) and the engine's reconnect backoff builds a new tunnel. ssh's stderr is read continuously and classified (`SshError`): not installed, host key unknown, host key changed, login refused, unreachable, and the remote socket not opening; `ConnectError::Ssh` passes the message through. OpenSSH's server reports only "open failed" for a missing socket and for forwarding turned off alike, so that one message names both. The status bar already read the transport from the URL (E24.3). Docker harness: an Alpine OpenSSH sidecar (`docker/rtorrent-0.15/sshd`, user `blackbird` with rtorrent's uid, key-only, keys from `run/ssh`); building it showed that `AllowTcpForwarding no` also blocks Unix-socket forwards, so it's left at the default. Integration check `scgi_over_ssh` (keys and known_hosts generated per run, `BLACKBIRD_SSH` pointing at wrappers): rtorrent 0.15.7 answers over the tunnel in 183 ms including starting ssh; a missing socket, an unknown host key and an unaccepted key each come back as their `SshError`. Unit tests cover the URL parsing and the stderr classification. Manual: the desktop app over the sidecar shows the 300 fixture torrents and "Connected · SCGI over SSH · 2 ms". The guide's Connecting page has an "Over SSH" section.*
 
 **E25.3 — Connect sheet (frame 2c)**
 `Depends:` E25.2, E24.1 · `Area:` `src/connect_dialog.rs`

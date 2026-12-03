@@ -2,7 +2,7 @@
 
 The desktop app (`blackbird-desktop`, or `Blackbird.app` on macOS) connects to rtorrent directly. On first launch it opens the connection dialog:
 
-- **Found on this machine** lists the rtorrent sockets it finds, Blackbird's own first. Pick one, or type an address: `unix:///path/rpc.socket`, `scgi://host:port` or `https://host/RPC2`.
+- **Found on this machine** lists the rtorrent sockets it finds, Blackbird's own first. Pick one, or type an address: `unix:///path/rpc.socket`, `scgi://host:port`, `ssh://user@host/path/to/rpc.socket` or `https://host/RPC2`.
 - **No rtorrent running?** If the bundled rtorrent is installed, the dialog offers **Start Blackbird's rtorrent**: it starts the same rtorrent the web console runs, downloading to `~/Downloads`. It keeps running after you quit the app, and `blackbird serve` takes it over if you install the web console later.
 - **Test connection** checks the address and shows rtorrent's version and torrent count.
 
@@ -13,4 +13,16 @@ For a remote rtorrent, set `download_roots` on its profile to allow moving and d
 ## Several servers
 
 The desktop app can stay connected to more than one rtorrent, for example a seedbox and a home server. Mark a profile **Connect at launch** (`connect_at_launch = true` in its `[[profile]]`) and it connects when the app starts, beside the default one. Each connected server is listed under **Servers** in the source list with its torrent count, or "offline" while it can't be reached; click one to switch the table, toolbar and status bar to it. Servers in the background are polled lightly (their rates and active torrents every 10 seconds, the full list every 2 minutes) and catch up as soon as you switch to them.
+
+## Over SSH
+
+For rtorrent on a seedbox or another computer you can log in to, connect over SSH instead of opening a port: `ssh://user@host/path/to/rpc.socket` (add `:port` after the host if SSH isn't on 22). The address is the path of rtorrent's socket on that machine, from its `network.scgi.open_local` setting.
+
+The app runs your own `ssh` to forward the socket, so it uses your SSH agent, keys and `~/.ssh/config` (host aliases and jump hosts work). It never asks for passwords or accepts host keys itself:
+
+- **Host key unknown or changed**: connect once with `ssh user@host` in a terminal and check the key; for a key that changed on purpose, remove the old one with `ssh-keygen -R host` first.
+- **Login refused**: add your key to the agent (`ssh-add`) or name it in `~/.ssh/config`. A key with a passphrase has to be in the agent.
+- **Couldn't open the socket**: check that rtorrent is running there with that socket path, and that the server's sshd allows `AllowStreamLocalForwarding` (OpenSSH's default).
+
+If the connection drops, the app reconnects on its own. The status bar shows "SCGI over SSH" and the round-trip time.
 

@@ -44,6 +44,9 @@ pub enum ConnectError {
     Timeout { endpoint: String, timeout: Duration },
     #[error("TLS: {0}")]
     Tls(String),
+    /// SCGI over SSH: auth, host key, reachability or the remote socket (E25.2).
+    #[error("{0}")]
+    Ssh(rtorrent_rpc::ssh::SshError),
     #[error("{0}")]
     Other(String),
 }
@@ -94,6 +97,7 @@ pub fn classify(endpoint: &Endpoint, e: Error) -> ConnectError {
             timeout,
         },
         Error::Tls(m) => ConnectError::Tls(m),
+        Error::Ssh(e) => ConnectError::Ssh(e),
         other => ConnectError::Other(other.to_string()),
     }
 }

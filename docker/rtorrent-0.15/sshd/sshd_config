@@ -1,0 +1,11 @@
+# Key-only logins for the test user; the keys are written by the integration test.
+Port 22
+AuthorizedKeysFile /keys/authorized_keys
+StrictModes no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowUsers blackbird
+AllowStreamLocalForwarding yes
+X11Forwarding no
+LogLevel VERBOSE

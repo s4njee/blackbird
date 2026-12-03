@@ -7,13 +7,15 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use rtorrent_rpc::{Client, Endpoint};
 
-/// A running compose stack: rtorrent plus the socat (TCP) and nginx (HTTP) sidecars.
+/// A running compose stack: rtorrent plus the socat (TCP), nginx (HTTP) and sshd sidecars.
 pub struct Daemon {
     pub dir: PathBuf,
     pub unix: Endpoint,
     pub tcp: Endpoint,
     /// `http://127.0.0.1:<port>/RPC2`, basic auth `blackbird` / `blackbird-test`.
     pub http: String,
+    /// The sshd sidecar's port (user `blackbird`, keys in `run/ssh`, E25.2).
+    pub ssh_port: u16,
 }
 
 pub fn compose_dir() -> PathBuf {
@@ -50,6 +52,7 @@ impl Daemon {
                 "http://127.0.0.1:{}/RPC2",
                 port("BLACKBIRD_HTTP_PORT", 18080)
             ),
+            ssh_port: port("BLACKBIRD_SSH_PORT", 12222),
             dir,
         }
     }
@@ -57,7 +60,7 @@ impl Daemon {
     /// `docker compose up -d --build --wait`, then wait until rtorrent answers over SCGI.
     pub fn up() -> Result<Self> {
         let d = Self::attach();
-        for sub in ["socket", "session", "downloads"] {
+        for sub in ["socket", "session", "downloads", "ssh"] {
             std::fs::create_dir_all(d.dir.join("run").join(sub))?;
         }
         d.compose(&["up", "-d", "--build", "--wait"])?;
@@ -69,7 +72,7 @@ impl Daemon {
     pub fn down(&self) -> Result<()> {
         self.compose(&["down", "--remove-orphans"])?;
         let run = self.dir.join("run");
-        for sub in ["session", "downloads", "socket"] {
+        for sub in ["session", "downloads", "socket", "ssh"] {
             let _ = std::fs::remove_dir_all(run.join(sub));
         }
         Ok(())

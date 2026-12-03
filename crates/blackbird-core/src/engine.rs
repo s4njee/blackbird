@@ -565,6 +565,7 @@ fn is_transport(e: &RpcError) -> bool {
             | RpcError::Http(_)
             | RpcError::Tls(_)
             | RpcError::Status(_)
+            | RpcError::Ssh(_)
     )
 }
 

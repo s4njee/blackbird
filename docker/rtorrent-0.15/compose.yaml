@@ -2,6 +2,8 @@
 #   Unix socket: ./run/socket/rpc.socket       (unix:///…/docker/rtorrent-0.15/run/socket/rpc.socket)
 #   SCGI/TCP:    127.0.0.1:${BLACKBIRD_SCGI_PORT:-15000}
 #   HTTP:        http://127.0.0.1:${BLACKBIRD_HTTP_PORT:-18080}/RPC2  (basic auth, see htpasswd)
+#   SSH:         ssh://blackbird@127.0.0.1:${BLACKBIRD_SSH_PORT:-12222}/run/rtorrent/rpc.socket
+#                (keys in ./run/ssh, written by the integration test)
 # Payload data for fixtures goes in ./run/downloads (the daemon sees /downloads).
 name: blackbird-test
 services:
@@ -43,5 +45,19 @@ services:
       - ./run/socket:/run/rtorrent
     ports:
       - "127.0.0.1:${BLACKBIRD_HTTP_PORT:-18080}:8080"
+    depends_on:
+      rtorrent: { condition: service_healthy }
+
+  sshd:
+    build:
+      context: sshd
+      args:
+        UID: "${UID:-1000}"
+    image: blackbird/test-sshd:1
+    volumes:
+      - ./run/socket:/run/rtorrent
+      - ./run/ssh:/keys:ro
+    ports:
+      - "127.0.0.1:${BLACKBIRD_SSH_PORT:-12222}:22"
     depends_on:
       rtorrent: { condition: service_healthy }
