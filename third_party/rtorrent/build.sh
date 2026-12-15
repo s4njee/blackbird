@@ -66,7 +66,8 @@ fetch() { # file url sum
     fetched=no
     try_url() {
       rm -f "$file.part"
-      if curl -fsSL --connect-timeout 15 --retry 2 --retry-delay 2 -o "$file.part" "$1"; then
+      if curl -fsSL --connect-timeout 15 --speed-limit 1024 --speed-time 20 --max-time 600 \
+          --retry 2 --retry-delay 2 -o "$file.part" "$1"; then
         actual=$(sha256 "$file.part")
         if [ "$actual" = "$sum" ]; then
           mv "$file.part" "$file"
