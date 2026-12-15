@@ -236,15 +236,21 @@ jobs:
       - if: steps.before.outputs.compare == 'yes' && steps.check.outcome == 'failure'
         name: Measure the slow benchmarks again
         run: |
-          bench() { # dir baseline-flag
-            while read -r name; do
-              (cd "$1" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo bench --locked -p blackbird-core -p blackbird-app \
-                --bench scale --bench table -- --exact "$name" --warm-up-time 3 --measurement-time 10 $2)
-            done < "$RUNNER_TEMP/regressed"
+          # Shared runners slow down over a long job (and spike with neighbours), so one
+          # sequential before/current pass can invent a regression. Measure alternating
+          # order twice more and compare the best time of each version.
+          measure() { # dir benchmark baseline-flag
+            (cd "$1" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo bench --locked -p blackbird-core -p blackbird-app \
+              --bench scale --bench table -- --exact "$2" --warm-up-time 3 --measurement-time 10 $3)
           }
-          bench ../before "--save-baseline before"
-          bench "$GITHUB_WORKSPACE" ""
-          python3 scripts/bench_check.py --against before --only "$(paste -sd, "$RUNNER_TEMP/regressed")"
+          while read -r name; do
+            measure "$GITHUB_WORKSPACE" "$name" "--save-baseline new-2"
+            measure ../before "$name" "--save-baseline before-2"
+            measure ../before "$name" "--save-baseline before-3"
+            measure "$GITHUB_WORKSPACE" "$name" "--save-baseline new-3"
+          done < "$RUNNER_TEMP/regressed"
+          python3 scripts/bench_check.py --against before,before-2,before-3 --current new,new-2,new-3 \
+            --only "$(paste -sd, "$RUNNER_TEMP/regressed")"
       - if: steps.before.outputs.compare != 'yes'
         run: python3 scripts/bench_check.py || true
       - if: always()

@@ -6,6 +6,8 @@
     scripts/bench_check.py --update   # record the current results as the new baseline
     scripts/bench_check.py --against NAME   # compare with criterion's saved baseline NAME
                                             # (cargo bench … -- --save-baseline NAME)
+    --current NAMES       compare against these current baselines instead of "new"
+                                            # (comma-separated; best time of each wins)
     --only A,B          compare only these benchmarks
     --regressed FILE    write the names of slow benchmarks to FILE, one per line
 
@@ -24,24 +26,31 @@ BASELINE = ROOT / "benches" / "baseline.json"
 THRESHOLD = 0.15
 
 
-def current(name="new"):
+def current(names="new"):
+    """Median times for one or more comma-separated baselines, taking the best of each."""
+    if isinstance(names, str):
+        names = names.split(",")
     out = {}
-    for est in CRITERION.glob(f"**/{name}/estimates.json"):
-        # Criterion sanitizes a benchmark's directory name but keeps its display id in
-        # benchmark.json; use the id so --only/--exact match what Criterion filters on.
-        bench = est.parent.parent.relative_to(CRITERION).as_posix()
-        info = est.parent / "benchmark.json"
-        if info.is_file():
-            try:
-                bench = json.loads(info.read_text()).get("full_id") or bench
-            except (OSError, ValueError):
-                pass
-        out[bench] = json.loads(est.read_text())["median"]["point_estimate"]
+    for name in names:
+        for est in CRITERION.glob(f"**/{name}/estimates.json"):
+            # Criterion sanitizes a benchmark's directory name but keeps its display id in
+            # benchmark.json; use the id so --only/--exact match what Criterion filters on.
+            bench = est.parent.parent.relative_to(CRITERION).as_posix()
+            info = est.parent / "benchmark.json"
+            if info.is_file():
+                try:
+                    bench = json.loads(info.read_text()).get("full_id") or bench
+                except (OSError, ValueError):
+                    pass
+            value = json.loads(est.read_text())["median"]["point_estimate"]
+            if bench not in out or value < out[bench]:
+                out[bench] = value
     return out
 
 
 def main():
-    now = current()
+    current_names = sys.argv[sys.argv.index("--current") + 1] if "--current" in sys.argv else "new"
+    now = current(current_names)
     if not now:
         sys.exit("no criterion results under target/criterion; run cargo bench first")
     if "--update" in sys.argv:
