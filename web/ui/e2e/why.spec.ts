@@ -76,6 +76,7 @@ test("the Why? tab explains each state and offers the fix (E30.3)", async ({ pag
 
     // Downloading normally: says so, with its rate and ETA. Other specs leave
     // limits behind, so clear them first.
+    await setSettings(page, queue);
     await setSettings(page, { "rstorrent.alt.schedule": "", "rstorrent.alt.enabled": false });
     await setSettings(page, { "throttle.global_down.max_rate": 0 });
     await group(page, "Downloading").click();

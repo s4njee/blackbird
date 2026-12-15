@@ -8,6 +8,9 @@ yanked = "deny"
 # Vulnerabilities always fail. "Unmaintained" notices only fail for our direct dependencies:
 # the ones in GPUI's tree (zbus, rustybuzz, ttf-parser, paste) are upstream's to replace.
 unmaintained = "workspace"
+# mkit-core pins serde_json = 1.0.151. Its JSON parsing is for local client state and
+# rtorrent responses, not untrusted raw JSON; revisit when mkit allows a newer serde_json.
+ignore = ["RUSTSEC-2026-0649", "RUSTSEC-2026-0650", "RUSTSEC-2026-0659"]
 
 [licenses]
 version = 2

@@ -156,6 +156,7 @@ impl Runtime {
     }
 }
 
+#[allow(clippy::unnecessary_cast)] // statvfs field widths differ between Linux and macOS
 fn check_path(paths: &LocalPaths, remote: &str) -> Option<(u64, u64, u64)> {
     let path = paths.to_local(remote)?.canonicalize().ok()?;
     if !paths.same_machine {
@@ -179,7 +180,7 @@ fn check_path(paths: &LocalPaths, remote: &str) -> Option<(u64, u64, u64)> {
         return None;
     }
     let st = unsafe { st.assume_init() };
-    let block = st.f_frsize;
+    let block = st.f_frsize as u64;
     let total = (st.f_blocks as u64).saturating_mul(block);
     (total > 0).then(|| {
         (

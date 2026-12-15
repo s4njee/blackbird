@@ -27,7 +27,15 @@ THRESHOLD = 0.15
 def current(name="new"):
     out = {}
     for est in CRITERION.glob(f"**/{name}/estimates.json"):
+        # Criterion sanitizes a benchmark's directory name but keeps its display id in
+        # benchmark.json; use the id so --only/--exact match what Criterion filters on.
         bench = est.parent.parent.relative_to(CRITERION).as_posix()
+        info = est.parent / "benchmark.json"
+        if info.is_file():
+            try:
+                bench = json.loads(info.read_text()).get("full_id") or bench
+            except (OSError, ValueError):
+                pass
         out[bench] = json.loads(est.read_text())["median"]["point_estimate"]
     return out
 

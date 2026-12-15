@@ -38,6 +38,7 @@ impl TlsIdentity {
 
     pub(crate) fn acceptor(&self) -> futures_rustls::TlsAcceptor {
         use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+        #[allow(deprecated)] // ring avoids cmake/nasm; post-quantum kx needs aws-lc-rs
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let config = rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()

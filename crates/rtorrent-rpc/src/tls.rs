@@ -55,6 +55,7 @@ impl std::str::FromStr for Fingerprint {
     }
 }
 
+#[allow(deprecated)] // ring avoids cmake/nasm; post-quantum kx needs aws-lc-rs
 fn provider() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
