@@ -2,20 +2,20 @@
 @import "./tokens.css";
 
 /* The accent is one variable; tints are color-mix()ed from it. The console
-   defaults to the reference dark theme's near-white accent (from tokens.css).
-   Indigo, amber, red, blue and green are alternates. */
+   defaults to Blackbird indigo: fills use --accent, and text uses the lighter
+   --accent-text, since indigo is too dark to read on its own. Amber, red, blue
+   and green are alternates. */
 :root {
-  /* Keyboard focus stays visible whatever the accent. */
-  --focus-ring: var(--focus);
-}
-:root[data-accent="indigo"] {
   --accent: var(--accent-alternate-indigo);
   --accent-text: var(--accent-text-indigo);
   --text-on-accent: var(--text-on-accent-light);
   --accent-tint: color-mix(in srgb, var(--accent) 22%, transparent);
   --accent-tint-strong: color-mix(in srgb, var(--accent) 28%, transparent);
   --accent-tint-hover: color-mix(in srgb, var(--accent) 30%, transparent);
+  /* Keyboard focus stays visible whatever the accent. */
   --focus-ring: var(--accent-text);
+  /* The iso label keeps its own colour rather than following the accent. */
+  --label-iso: var(--accent-alternate-amber);
 }
 :root[data-accent="amber"] {
   --accent: var(--accent-alternate-amber);

@@ -1,14 +1,14 @@
 .sidebar {
   width: var(--width-sidebar);
   flex: none;
-  padding: var(--space-10) 0;
+  padding: var(--space-6) 0;
   background: var(--bg-panel);
   border-right: var(--space-1) solid var(--border-default);
   overflow-y: auto;
 }
 .sidebar-caption {
   margin: 0;
-  padding: 0 var(--space-12) var(--space-6);
+  padding: 0 var(--space-12) var(--space-4);
   font-size: var(--type-caption);
   font-weight: var(--weight-regular);
   text-transform: uppercase;
@@ -92,7 +92,7 @@
   overflow-y: auto;
 }
 .sidebar-caption-gap {
-  margin-top: var(--space-14);
+  margin-top: var(--space-8);
 }
 .sidebar-item-drop,
 .sidebar-item-drop:hover {
@@ -129,16 +129,16 @@
   background: var(--label-unlabeled);
 }
 .sidebar-option {
-  padding: var(--space-10) var(--space-12) 0;
+  padding: var(--space-8) var(--space-12) 0;
   font-size: var(--type-meta);
 }
 .disk-footer {
   flex: none;
-  padding: var(--space-10) var(--space-12);
+  padding: var(--space-8) var(--space-12);
   border-top: var(--space-1) solid var(--border-default);
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-4);
 }
 .disk-row {
   display: flex;
@@ -175,12 +175,12 @@
 /* Blackbird: sections split by a rule inset from the edges. */
 .sidebar-divider {
   height: var(--space-1);
-  margin: var(--space-10) var(--space-12) var(--space-12);
+  margin: var(--space-6) var(--space-12) var(--space-8);
   border: 0;
   background: var(--border-default);
 }
 .sidebar-list + .sidebar-caption {
-  margin-top: var(--space-14);
+  margin-top: var(--space-8);
 }
 
 /* Tags are round, labels square, so the two groups read apart. */

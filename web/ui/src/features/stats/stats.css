@@ -54,6 +54,7 @@
   margin-block-end: var(--space-12);
   font-size: var(--type-meta);
 }
+.stats-throughput header { line-height: var(--height-chip); }
 .stats-peak { margin-inline-start: auto; color: var(--text-muted); }
 .stats-plot { position: relative; }
 .stats-plot svg { display: block; width: 100%; height: var(--height-traffic-graph); }

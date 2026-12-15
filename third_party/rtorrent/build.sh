@@ -62,18 +62,35 @@ fetch() { # file url sum
   file=$cache/$1
   if [ ! -f "$file" ] || [ "$(sha256 "$file")" != "$3" ]; then
     say "downloading $1"
-    download() { curl -fsSL --connect-timeout 20 --retry 3 --retry-delay 2 -o "$file.part" "$1"; }
-    if ! download "$2"; then
-      # ftp.gnu.org can be unreachable from CI; ncurses' maintainer archive has the same tarball.
+    fetched=no
+    try_url() {
+      rm -f "$file.part"
+      if curl -fsSL --connect-timeout 15 --retry 2 --retry-delay 2 -o "$file.part" "$1"; then
+        actual=$(sha256 "$file.part")
+        if [ "$actual" = "$3" ]; then
+          mv "$file.part" "$file"
+          fetched=yes
+          return 0
+        fi
+        say "ignoring $1: SHA-256 is $actual, expected $3"
+      fi
+      rm -f "$file.part"
+      return 1
+    }
+    if ! try_url "$2"; then
+      # ftp.gnu.org can be unreachable from CI; try mirrors, trusting only the pinned sum.
       case "$2" in
         https://ftp.gnu.org/gnu/ncurses/*)
-          say "retrying from invisible-mirror.net"
-          download "https://invisible-mirror.net/archives/ncurses/${2##*/}" || fail "couldn't download $2"
+          for base in https://mirrors.kernel.org/gnu https://gnu.mirror.constant.com \
+              https://mirror.csclub.uwaterloo.ca/gnu https://mirrors.ocf.berkeley.edu/gnu \
+              https://ftp.nluug.nl/pub/gnu https://mirrors.tuna.tsinghua.edu.cn/gnu \
+              https://invisible-mirror.net/archives; do
+            try_url "$base/ncurses/${2##*/}" && break
+          done
           ;;
-        *) fail "couldn't download $2" ;;
       esac
     fi
-    mv "$file.part" "$file"
+    [ "$fetched" = yes ] || fail "couldn't download $2 (no mirror had the pinned SHA-256)"
   fi
   actual=$(sha256 "$file")
   [ "$actual" = "$3" ] || fail "$file: SHA-256 is $actual, expected $3 (versions.env)"
