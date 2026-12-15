@@ -62,7 +62,17 @@ fetch() { # file url sum
   file=$cache/$1
   if [ ! -f "$file" ] || [ "$(sha256 "$file")" != "$3" ]; then
     say "downloading $1"
-    curl -fsSL --retry 3 -o "$file.part" "$2" || fail "couldn't download $2"
+    download() { curl -fsSL --connect-timeout 20 --retry 3 --retry-delay 2 -o "$file.part" "$1"; }
+    if ! download "$2"; then
+      # ftp.gnu.org can be unreachable from CI; ncurses' maintainer archive has the same tarball.
+      case "$2" in
+        https://ftp.gnu.org/gnu/ncurses/*)
+          say "retrying from invisible-mirror.net"
+          download "https://invisible-mirror.net/archives/ncurses/${2##*/}" || fail "couldn't download $2"
+          ;;
+        *) fail "couldn't download $2" ;;
+      esac
+    fi
     mv "$file.part" "$file"
   fi
   actual=$(sha256 "$file")
