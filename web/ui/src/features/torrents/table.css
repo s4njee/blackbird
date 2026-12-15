@@ -26,7 +26,7 @@
   min-width: var(--grid-min);
   flex: none;
   height: var(--height-table-header);
-  background: var(--bg-chrome);
+  background: var(--bg-app);
   border-bottom: var(--space-1) solid var(--border-default);
   overflow: hidden;
 }

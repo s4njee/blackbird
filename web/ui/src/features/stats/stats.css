@@ -20,7 +20,7 @@
   padding: var(--space-12);
   border: var(--space-1) solid var(--border-default);
   border-radius: var(--radius-card);
-  background: var(--bg-chrome);
+  background: var(--bg-elevated);
 }
 .stats-card dt, .stats-panel h2 {
   color: var(--text-muted);

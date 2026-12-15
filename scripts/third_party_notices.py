@@ -61,7 +61,8 @@ EXTRA_ALLOWED = {"OFL-1.1"}
 
 # Assets embedded in the desktop app: (name, licence, licence file).
 ASSETS = [
-    ("Geist and Geist Mono fonts", "OFL-1.1", "crates/blackbird-app/assets/fonts/LICENSE.txt"),
+    ("Inter font (Blackbird Sans)", "OFL-1.1", "crates/blackbird-app/assets/fonts/Inter-LICENSE.txt"),
+    ("OpenMono font (Blackbird Mono)", "OFL-1.1", "crates/blackbird-app/assets/fonts/OpenMono-LICENSE.txt"),
     ("Lucide icons", "ISC", "crates/blackbird-app/assets/icons/LICENSE.txt"),
 ]
 

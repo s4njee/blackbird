@@ -14,7 +14,7 @@
   flex-direction: column;
   gap: var(--space-14);
   padding: var(--space-20);
-  background: var(--bg-chrome);
+  background: var(--bg-app);
   border: var(--space-1) solid var(--border-strong);
   border-radius: var(--radius-window);
 }

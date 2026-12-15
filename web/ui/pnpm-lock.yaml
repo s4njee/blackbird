@@ -175,12 +175,6 @@ importers:
 
   .:
     dependencies:
-      '@fontsource/geist':
-        specifier: 5.3.1
-        version: 5.3.1
-      '@fontsource/geist-mono':
-        specifier: 5.3.1
-        version: 5.3.1
       '@solidjs/router':
         specifier: 2.0.1
         version: 2.0.1(@solidjs/web@2.0.3(solid-js@2.0.3))(solid-js@2.0.3)
@@ -333,12 +327,6 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
-
-  '@fontsource/geist-mono@5.3.1':
-    resolution: {integrity: sha512-Zln23k+Zpo++dJfjTYZ0rJ9fBmWoNBP2b2F60kkeViwTzx1J0EmpEvSMpP4IBrpxJvNTnp3AVCCjgZA4hffS5g==}
-
-  '@fontsource/geist@5.3.1':
-    resolution: {integrity: sha512-6qMzazwZ7/0dEGlaMOdLrTa79YpWIEs/OLQ7OOD2K2dSnAguZj08gcVa6/6rviX7Gp+OLMaUYRpA8xnW37A0+w==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1567,10 +1555,6 @@ snapshots:
       levn: 0.4.1
 
   '@exodus/bytes@1.16.0': {}
-
-  '@fontsource/geist-mono@5.3.1': {}
-
-  '@fontsource/geist@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

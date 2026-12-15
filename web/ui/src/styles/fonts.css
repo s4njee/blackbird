@@ -1,6 +1,31 @@
-/* Geist 400/500/600 and Geist Mono 400/500, Latin, self-hosted (SIL OFL 1.1). */
-@import "@fontsource/geist/latin-400.css";
-@import "@fontsource/geist/latin-500.css";
-@import "@fontsource/geist/latin-600.css";
-@import "@fontsource/geist-mono/latin-400.css";
-@import "@fontsource/geist-mono/latin-500.css";
+/* Blackbird Sans (Inter 440/530/600 with the reference's tracking) and Blackbird Mono
+   (OpenMono 400), cut from the Dark design reference, self-hosted (SIL OFL 1.1;
+   fonts/Inter-LICENSE.txt and fonts/OpenMono-LICENSE.txt). */
+@font-face {
+  font-family: "Blackbird Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/BlackbirdSans-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Blackbird Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/BlackbirdSans-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Blackbird Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/BlackbirdSans-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Blackbird Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/BlackbirdMono-Regular.woff2") format("woff2");
+}

@@ -13,10 +13,20 @@ test("Completed, Active, Inactive, Queued and Stalled views (E29.1)", async ({ p
   const names = await status(page).getByRole("button").locator(".sidebar-label").allTextContents();
   expect(names).toEqual(["All", "Downloading", "Seeding", "Completed", "Active", "Inactive", "Stopped", "Queued", "Stalled", "Checking", "Error"]);
 
-  // Active and Inactive split everything; Completed overlaps Seeding.
-  const all = await countOf(page, "All");
-  expect((await countOf(page, "Active")) + (await countOf(page, "Inactive"))).toBe(all);
-  expect(await countOf(page, "Completed")).toBeGreaterThanOrEqual(await countOf(page, "Seeding"));
+  // Active and Inactive split everything; Completed overlaps Seeding. Read every count in
+  // one DOM pass so a live update between reads can't mix two frames.
+  const counts = Object.fromEntries(
+    await status(page)
+      .getByRole("button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => [
+          button.querySelector(".sidebar-label")?.textContent ?? "",
+          Number((button.querySelector(".sidebar-count")?.textContent ?? "").replace(/,/g, "")),
+        ]),
+      ),
+  );
+  expect(counts.Active + counts.Inactive).toBe(counts.All);
+  expect(counts.Completed).toBeGreaterThanOrEqual(counts.Seeding);
 
   await group(page, "Completed").click();
   await expect(page).toHaveURL(/status=completed/);

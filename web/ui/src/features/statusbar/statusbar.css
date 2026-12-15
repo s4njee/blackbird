@@ -4,7 +4,7 @@
   gap: var(--space-18);
   height: var(--height-status-bar);
   padding: 0 var(--space-12);
-  background: var(--bg-chrome);
+  background: var(--bg-app);
   border-top: var(--space-1) solid var(--border-default);
   color: var(--text-faint);
   font-size: var(--type-meta);

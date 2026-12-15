@@ -41,7 +41,7 @@ export interface ColumnDef {
 }
 
 // Widths follow frame 1a, except Status, Seeds/Peers, Down, Up, ETA and Added:
-// Geist's tabular figures and the IEC units ("MiB/s") need more room
+// The UI font's tabular figures and the IEC units ("MiB/s") need more room
 // than the design's "MB/s" sample text.
 export const columnDefs: readonly ColumnDef[] = [
   { id: "name", label: "Name", width: 240, min: 160, align: "left", fluid: true },

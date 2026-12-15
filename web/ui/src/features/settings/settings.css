@@ -18,9 +18,9 @@
 }
 
 .settings-nav {
-  padding-block: var(--space-6);
+  padding-block: var(--space-4);
   border-inline-end: var(--space-1) solid var(--border-default);
-  background: var(--bg-panel);
+  background: var(--bg-sidebar);
 }
 
 .settings-nav a {
@@ -30,7 +30,7 @@
   padding-inline: var(--space-12);
   border-inline-start: var(--space-2) solid transparent;
   color: var(--text-secondary);
-  font-size: var(--type-table-text);
+  font-size: var(--type-detail);
   text-decoration: none;
 }
 

@@ -1,4 +1,6 @@
-//! Bundled assets: Geist and Geist Mono (OFL, see `assets/fonts/LICENSE.txt`) and the design's icons (Lucide, ISC, see `assets/icons/LICENSE.txt`).
+//! Bundled assets: Blackbird Sans (Inter) and Blackbird Mono (OpenMono), both OFL (see
+//! `assets/fonts/Inter-LICENSE.txt` and `OpenMono-LICENSE.txt`), and the design's icons
+//! (Lucide, ISC, see `assets/icons/LICENSE.txt`).
 
 use std::borrow::Cow;
 
@@ -48,15 +50,14 @@ const FILES: &[(&str, &[u8])] = embed!(
 );
 
 const FONTS: &[&[u8]] = &[
-    include_bytes!("../assets/fonts/Geist-Regular.ttf"),
-    include_bytes!("../assets/fonts/Geist-Medium.ttf"),
-    include_bytes!("../assets/fonts/Geist-SemiBold.ttf"),
-    include_bytes!("../assets/fonts/GeistMono-Regular.ttf"),
-    include_bytes!("../assets/fonts/GeistMono-Medium.ttf"),
+    include_bytes!("../assets/fonts/BlackbirdSans-Regular.ttf"),
+    include_bytes!("../assets/fonts/BlackbirdSans-Medium.ttf"),
+    include_bytes!("../assets/fonts/BlackbirdSans-SemiBold.ttf"),
+    include_bytes!("../assets/fonts/BlackbirdMono-Regular.ttf"),
 ];
 
-pub const SANS: &str = "Geist";
-pub const MONO: &str = "Geist Mono";
+pub const SANS: &str = "Blackbird Sans";
+pub const MONO: &str = "Blackbird Mono";
 
 pub struct Assets;
 

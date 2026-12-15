@@ -224,7 +224,7 @@
   display: flex;
   align-items: center;
   padding: 0 var(--space-12);
-  background: var(--bg-chrome);
+  background: var(--bg-row-alt);
   font-size: var(--type-column);
   font-weight: var(--weight-regular);
   text-transform: uppercase;

@@ -413,7 +413,7 @@
   overflow: auto;
   border: var(--space-1) solid var(--border-strong);
   border-radius: var(--radius-window);
-  background: var(--bg-chrome);
+  background: var(--bg-app);
   box-shadow: var(--shadow-modal);
 }
 .modal-confirm {

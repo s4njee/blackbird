@@ -60,19 +60,20 @@ cache=${BLACKBIRD_RTORRENT_CACHE:-$here/.cache}
 mkdir -p "$cache"
 fetch() { # file url sum
   file=$cache/$1
-  if [ ! -f "$file" ] || [ "$(sha256 "$file")" != "$3" ]; then
+  sum=$3
+  if [ ! -f "$file" ] || [ "$(sha256 "$file")" != "$sum" ]; then
     say "downloading $1"
     fetched=no
     try_url() {
       rm -f "$file.part"
       if curl -fsSL --connect-timeout 15 --retry 2 --retry-delay 2 -o "$file.part" "$1"; then
         actual=$(sha256 "$file.part")
-        if [ "$actual" = "$3" ]; then
+        if [ "$actual" = "$sum" ]; then
           mv "$file.part" "$file"
           fetched=yes
           return 0
         fi
-        say "ignoring $1: SHA-256 is $actual, expected $3"
+        say "ignoring $1: SHA-256 is $actual, expected $sum"
       fi
       rm -f "$file.part"
       return 1
@@ -93,7 +94,7 @@ fetch() { # file url sum
     [ "$fetched" = yes ] || fail "couldn't download $2 (no mirror had the pinned SHA-256)"
   fi
   actual=$(sha256 "$file")
-  [ "$actual" = "$3" ] || fail "$file: SHA-256 is $actual, expected $3 (versions.env)"
+  [ "$actual" = "$sum" ] || fail "$file: SHA-256 is $actual, expected $sum (versions.env)"
 }
 fetch "libtorrent-$RTORRENT_VERSION.tar.gz" "$RTORRENT_URL/libtorrent-$RTORRENT_VERSION.tar.gz" "$LIBTORRENT_SHA256"
 fetch "rtorrent-$RTORRENT_VERSION.tar.gz" "$RTORRENT_URL/rtorrent-$RTORRENT_VERSION.tar.gz" "$RTORRENT_SHA256"
