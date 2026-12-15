@@ -26,3 +26,4 @@ RUN
 chmod +x "$app/AppRun"
 version=${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}
 ARCH=$(uname -m) appimagetool "$app" "$out/Blackbird-$version-$(uname -m).AppImage"
+rm -rf "$app"

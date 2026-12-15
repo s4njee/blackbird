@@ -179,7 +179,10 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: out
-        run: sha256sum -- * | tee SHA256SUMS
+        run: |
+          # Only files are release assets; drop any build directory an artifact carried.
+          find . -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
+          sha256sum -- * | tee SHA256SUMS
       - uses: actions/attest-build-provenance@v3
         with:
           subject-path: "out/*"
