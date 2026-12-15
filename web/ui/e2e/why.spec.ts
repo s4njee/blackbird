@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./auth";
 import { serious } from "./axe";
-import { ready, rows } from "./table";
+import { ready, rows, sortBy } from "./table";
 import { call, cleanUp, torrentFile, upload } from "./torrents";
 
 const detail = (page: Page) => page.locator(".detail");
@@ -76,9 +76,13 @@ test("the Why? tab explains each state and offers the fix (E30.3)", async ({ pag
 
     // Downloading normally: says so, with its rate and ETA. Other specs leave
     // limits behind, so clear them first.
-    await setSettings(page, queue);
+    await setSettings(page, { ...queue, "rstorrent.queue.enabled": false });
     await setSettings(page, { "rstorrent.alt.schedule": "", "rstorrent.alt.enabled": false });
     await setSettings(page, { "throttle.global_down.max_rate": 0 });
+    // Sort by highest download rate so the first rows are actively downloading.
+    await sortBy(page, "Down");
+    await sortBy(page, "Down");
+    await expect(page.getByRole("columnheader", { name: "Down", exact: true })).toHaveAttribute("aria-sort", "descending");
     await group(page, "Downloading").click();
     await expect(rows(page).first()).toBeVisible();
     const downloading = answers(page).filter({ hasText: /^OKDownloading at/ });
