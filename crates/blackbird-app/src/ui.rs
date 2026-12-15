@@ -114,7 +114,7 @@ impl Render for TooltipView {
     }
 }
 
-/// IBM Plex Mono, for hashes, paths, addresses and logs.
+/// Geist Mono, for hashes, paths, addresses and logs.
 pub fn mono<E: Styled>(e: E) -> E {
     e.font_family(MONO)
 }

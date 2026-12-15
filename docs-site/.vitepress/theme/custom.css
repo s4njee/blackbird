@@ -1,6 +1,5 @@
-/* Light mode: the token accent (#f59e0b) is too light for text on white (2.1:1), so links
-   and buttons use darker ambers that pass WCAG AA. Dark mode takes its colours from
-   design/tokens.json (see config.mts). */
+/* Light mode: links and buttons use darker ambers that pass WCAG AA on white. Dark mode
+   takes its colours from design/tokens.json (see config.mts). */
 :root {
   --vp-c-brand-1: #b45309;
   --vp-c-brand-2: #92400e;

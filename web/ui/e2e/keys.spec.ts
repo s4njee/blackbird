@@ -23,6 +23,7 @@ test("shortcuts, and none while typing", async ({ page }) => {
 
   // Space pauses a running selection.
   await page.getByRole("button", { name: /^Downloading/ }).click();
+  await expect(rows(page).first()).toBeVisible();
   await rows(page).first().click();
   expect(await selected(page)).toBe(1);
   const name = (await rows(page).first().locator(".cell-name").textContent())!;

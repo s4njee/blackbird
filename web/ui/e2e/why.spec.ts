@@ -52,8 +52,8 @@ test("the Why? tab explains each state and offers the fix (E30.3)", async ({ pag
     await expect(answers(page).first().getByRole("button", { name: "Force start" })).toBeVisible();
     await answers(page).first().getByRole("button", { name: "Force start" }).click();
     await expect(answers(page).first()).not.toContainText("Waiting in the queue");
-    // The mock connects it to peers but no seeds.
-    await expect(answers(page).first()).toContainText(/WarningConnected to \d+ peers, but none of them has a complete copy/);
+    // The mock has no seeds for it yet, whether or not a peer is connected.
+    await expect(answers(page).first()).toContainText(/Warning(Connected to \d+ peers, but none of them has a complete copy|No peers are connected)/);
     // Every file skipped: the fix opens the Files tab.
     await call(page, "POST", `torrents/${hash}/files/priority`, { indexes: [0], priority: "skip" });
     const skipped = answers(page).filter({ hasText: "Every file is set to Skip" });

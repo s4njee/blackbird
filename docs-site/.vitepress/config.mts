@@ -22,7 +22,7 @@ html.dark {
   --vp-c-brand-1: ${tokens["accent/text"]};
   --vp-c-brand-2: ${tokens["accent"]};
   --vp-c-brand-3: ${tokens["accent"]};
-  --vp-c-brand-soft: rgba(245, 158, 11, 0.14);
+  --vp-c-brand-soft: rgba(250, 250, 250, 0.14);
   --vp-button-brand-text: ${tokens["text/on-accent"]};
   --vp-button-brand-hover-text: ${tokens["text/on-accent"]};
   --vp-button-brand-active-text: ${tokens["text/on-accent"]};

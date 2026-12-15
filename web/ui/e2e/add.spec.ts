@@ -23,7 +23,7 @@ test("magnet links: bad lines marked, results per item, merge trackers (E19.7)",
     await links(page).fill(`not a link\n${magnet(names[0])}\nmagnet:?dn=no-hash`);
     await expect(dialog(page).getByText("Line 1: not a magnet link or http(s) .torrent URL")).toBeVisible();
     await expect(dialog(page).getByText("Line 3: magnet link without a BitTorrent info hash")).toBeVisible();
-    await expect(dialog(page).locator(".add-bad")).toHaveCSS("color", "rgb(224, 112, 90)");
+    await expect(dialog(page).locator(".add-bad")).toHaveCSS("color", "rgb(248, 113, 113)");
     await expect(add).toBeEnabled();
     expect(await serious(page, ".modal")).toEqual([]);
     await add.click();
