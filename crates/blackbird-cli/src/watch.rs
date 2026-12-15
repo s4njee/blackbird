@@ -109,7 +109,13 @@ pub async fn run(conn: &ConnArgs, duration: Option<Duration>, quiet: bool) -> Re
                     last = (changed, added);
                 }
             }
-            Event::Global(_) | Event::Detail(_) | Event::CommandDone { .. } | Event::Daemon(_) => {}
+            Event::Global(_)
+            | Event::Detail(_)
+            | Event::CommandDone { .. }
+            | Event::Daemon(_)
+            | Event::Activity(_)
+            | Event::SupportLog { .. }
+            | Event::SupportHooks { .. } => {}
         }
     }
     let wall = start.elapsed().as_secs_f64();

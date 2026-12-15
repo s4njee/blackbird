@@ -54,6 +54,8 @@ func TestEmbeddedAssetNegotiation(t *testing.T) {
 		status      int
 	}{
 		{"/settings/general", "no-cache", 200},
+		{"/traffic", "no-cache", 200},
+		{"/torrent-history", "no-cache", 200},
 		{"/assets/a.css", "no-cache", 200},
 		{"/api/v1/missing", "", 404},
 		{"/" + asset + ".br", "", 404},

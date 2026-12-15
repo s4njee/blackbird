@@ -149,7 +149,9 @@ download_roots = ["/srv/torrents"]
 
 ### Queue
 
-rtorrent has no download queue, so Blackbird keeps one (Settings → Queue, off by default). Positions are stored on the daemon as `d.custom=rstorrent.qpos`, so they survive restarts and every Blackbird client connected to the same daemon (desktop or web) sees the same order. Torrents waiting their turn are stopped and marked `rstorrent.queued=1`; force-started ones (`rstorrent.forced=1`, shown as `[F]`) bypass the limits. The desktop app's queue is only enforced while it is running and connected, unless you also import [docs/rtorrent-queue.rc](docs/rtorrent-queue.rc) into `~/.rtorrent.rc`: then rtorrent itself starts waiting torrents in queue order every 10 seconds (set `rst.queue.max` to the same limit; it doesn't apply the seed limit or the slow-torrent rule).
+Enable **Download queue** in **Settings → Queue** and set **Max active downloads**. Ordinary adds and starts beyond the cap wait until a slot opens. **Force start** bypasses the limit. Desktop and web share queue order on the daemon, and only one connected Blackbird process schedules it at a time. The web server can run the queue without a browser open. An optional [rTorrent queue script](docs/rtorrent-queue.rc) can advance existing queued downloads with Blackbird stopped, but should not enforce the queue alongside Blackbird. See the [download queue guide](docs-site/automation/queue.md).
+
+On web and desktop, [Watch Folders and AutoTools](docs-site/automation/watched-folders.md) import torrents and route nested drops automatically. The [transfer scheduler](docs-site/automation/transfer-scheduler.md) assigns one mode to a range of hours across selected weekdays.
 
 `BLACKBIRD_DEMO_COMMAND=<row command>` (for example `remove-data` or `move`) runs a row menu command on the first row once loaded; `app:settings:<section>`, `app:global-limits`, `app:alt` and `app:panic` (to check crash reports) work too. It's for screenshots and manual checks.
 

@@ -29,6 +29,7 @@ allow = [
     "Unicode-3.0",
     "bzip2-1.0.6",
     "Unlicense",
+    "CDLA-Permissive-2.0",
 ]
 private = { ignore = true }
 

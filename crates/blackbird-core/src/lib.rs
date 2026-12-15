@@ -11,6 +11,7 @@
 //! - [`legacy`]: reading settings made under the old name, rstorrent (E33.1).
 //! - [`managed`]: the rtorrent Blackbird runs, found or started by the desktop app (E35.4).
 
+pub mod activity;
 pub mod bencode;
 pub mod connect;
 pub mod detail;
@@ -24,10 +25,12 @@ pub mod managed;
 pub mod paths;
 pub mod profile;
 pub mod queue;
+mod queue_lease;
 pub mod rows;
 pub mod status;
 pub mod store;
 pub mod torrent;
+pub mod transfer_schedule;
 
 pub use connect::{ConnectError, ConnectionReport, connect, detect_sockets, test_connection};
 pub use engine::{

@@ -17,6 +17,9 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
+#[path = "schedule_tick.rs"]
+mod schedule_tick;
+
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
@@ -121,6 +124,14 @@ pub enum DetailTab {
     Log,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum QueueOwnership {
+    #[default]
+    None,
+    This,
+    Other,
+}
+
 #[derive(Debug, Default)]
 struct Inputs {
     visible: Vec<InfoHash>,
@@ -133,6 +144,10 @@ struct Inputs {
     resync: bool,
     /// The client-managed queue (E10); `None` when off.
     queue: Option<crate::queue::QueueConfig>,
+    schedule: Option<crate::transfer_schedule::TransferSchedule>,
+    queue_ownership: QueueOwnership,
+    support_events: bool,
+    activity: bool,
 }
 
 /// What a command does to its targets.
@@ -201,6 +216,7 @@ pub enum Action {
     SetDaemon(String, Vec<Value>),
     /// Read [`DaemonSettings`]; answered with [`Event::Daemon`].
     ReadDaemon,
+    InspectSupportHooks,
     /// Turn rtorrent's seeding ratio group on or off (E26.2).
     SetSeedingRatio(bool),
     /// Install the move-on-complete rule and set its template; empty moves nothing (E26.1).
@@ -406,8 +422,17 @@ pub enum Event {
         error: Option<String>,
     },
     Stats(PollStats),
+    Activity(crate::activity::Sample),
     /// Answer to [`Action::ReadDaemon`].
     Daemon(DaemonSettings),
+    SupportLog {
+        entry: Entry,
+        daemon: bool,
+    },
+    SupportHooks {
+        id: u64,
+        count: Option<u8>,
+    },
 }
 
 /// Shared with the UI. Dropping every handle stops the engine.
@@ -431,6 +456,28 @@ impl EngineHandle {
     /// Turn the queue on (with these limits) or off. Turning it off starts what was waiting.
     pub fn set_queue(&self, queue: Option<crate::queue::QueueConfig>) {
         self.inputs.lock().unwrap().queue = queue;
+        let _ = self.wake.try_send(());
+    }
+
+    /// The desktop operator journal subscribes explicitly; CLI engines don't.
+    pub fn enable_support_events(&self) {
+        self.inputs.lock().unwrap().support_events = true;
+    }
+
+    pub fn enable_activity(&self) {
+        self.inputs.lock().unwrap().activity = true;
+        let _ = self.wake.try_send(());
+    }
+
+    pub fn queue_ownership(&self) -> QueueOwnership {
+        self.inputs.lock().unwrap().queue_ownership
+    }
+
+    pub fn set_transfer_schedule(
+        &self,
+        schedule: Option<crate::transfer_schedule::TransferSchedule>,
+    ) {
+        self.inputs.lock().unwrap().schedule = schedule;
         let _ = self.wake.try_send(());
     }
 
@@ -491,6 +538,10 @@ pub struct Engine {
     backoff_level: u32,
     over_budget_since: Option<Instant>,
     pending: StoreDelta,
+    support_pending: Vec<(Entry, bool)>,
+    pub(crate) activity_process: String,
+    pub(crate) activity_try_marker: bool,
+    activity_dirty: bool,
     reconcile: Vec<InfoHash>,
     /// Reconnected: re-fetch everything, static fields included.
     full_refresh: bool,
@@ -507,6 +558,10 @@ pub struct Engine {
     slow_since: HashMap<InfoHash, Instant>,
     /// The queue was on last tick (turning it off releases waiting torrents).
     queue_was_on: bool,
+    queue_lease: crate::queue_lease::Lease,
+    queue_starting: HashSet<InfoHash>,
+    queue_needs_fresh: bool,
+    schedule_check: Option<(Instant, crate::transfer_schedule::Mode)>,
 }
 
 /// Create an engine for `profile`. Spawn [`Engine::run`] on any executor.
@@ -546,6 +601,10 @@ pub fn engine(
         backoff_level: 0,
         over_budget_since: None,
         pending: StoreDelta::default(),
+        support_pending: Vec::new(),
+        activity_process: String::new(),
+        activity_try_marker: true,
+        activity_dirty: false,
         reconcile: Vec::new(),
         full_refresh: true,
         full_soon: false,
@@ -554,6 +613,10 @@ pub fn engine(
         queue_repaired: false,
         slow_since: HashMap::new(),
         queue_was_on: false,
+        queue_lease: crate::queue_lease::Lease::default(),
+        queue_starting: HashSet::new(),
+        queue_needs_fresh: false,
+        schedule_check: None,
     };
     (engine, handle, ev_rx)
 }
@@ -602,7 +665,10 @@ impl Engine {
                         );
                         self.emit(Event::Connection(ConnectionState::Connected(report)));
                         match self.session(&client).await {
-                            Ok(()) => return,
+                            Ok(()) => {
+                                let _ = self.queue_lease.release(&client).await;
+                                return;
+                            }
                             Err(e) => e.to_string(),
                         }
                     }
@@ -643,17 +709,26 @@ impl Engine {
         }
     }
 
-    fn emit(&self, e: Event) {
+    pub(crate) fn emit(&self, e: Event) {
         let _ = self.events.try_send(e);
     }
 
     fn note(&self, torrent: Option<InfoHash>, level: Level, message: String) {
-        self.log.lock().unwrap().push(Entry {
+        let entry = Entry {
             time: unix_now(),
             level,
             torrent,
             message,
-        });
+        };
+        self.log.lock().unwrap().push(entry.clone());
+        if (level != Level::Info || torrent.is_none() || entry.message.starts_with("Moved to "))
+            && self.inputs.lock().unwrap().support_events
+        {
+            self.emit(Event::SupportLog {
+                entry,
+                daemon: false,
+            });
+        }
     }
 
     fn torrents(&self) -> usize {
@@ -661,7 +736,7 @@ impl Engine {
     }
 
     /// Time one RPC for the busy budget.
-    async fn timed<T>(
+    pub(crate) async fn timed<T>(
         &mut self,
         f: impl std::future::Future<Output = Result<T, RpcError>>,
     ) -> Result<T, RpcError> {
@@ -732,6 +807,8 @@ impl Engine {
     async fn session(&mut self, client: &Client) -> Result<(), RpcError> {
         self.warned.clear();
         self.queue_repaired = false;
+        self.schedule_check = None;
+        self.queue_lease.reset();
         // The active view isn't persistent; create it on every connect (ADR-0003).
         let _ = client.run(&view::add(ACTIVE_VIEW)).await;
         self.active_view = match client.run(&view::filter(ACTIVE_VIEW, ACTIVE_FILTER)).await {
@@ -754,6 +831,19 @@ impl Engine {
         let mut due_full = start;
         let mut due_static = start + self.config.static_interval;
         let mut due_swarm = start;
+        let activity = self.inputs.lock().unwrap().activity;
+        let mut due_activity = start;
+        let mut earliest_activity = start;
+        self.activity_process = format!(
+            "connection:{}:{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        );
+        self.activity_dirty = false;
+        self.activity_try_marker = true;
         let mut due_tick = start + Duration::from_secs(1);
         loop {
             // Commands first: the user is waiting on them.
@@ -862,6 +952,16 @@ impl Engine {
                 due_swarm = now + self.backoff(self.config.swarm_interval);
             }
             if now >= due_tick {
+                // Learn any existing queue owner before releasing schedule holds.
+                if self.inputs.lock().unwrap().schedule.is_some() {
+                    let result = self
+                        .queue_lease
+                        .refresh(client, queue.is_some() || self.queue_was_on, now)
+                        .await;
+                    self.soft("queue lease", result)?;
+                }
+                let r = self.run_transfer_schedule(client, now).await;
+                self.soft("transfer schedule", r)?;
                 let r = self.run_queue(client, queue, now).await;
                 self.soft("queue", r)?;
                 let d = self.store.write().unwrap().tick(now);
@@ -881,7 +981,22 @@ impl Engine {
             }
             self.flush();
 
+            if activity && (now >= due_activity || self.activity_dirty && now >= earliest_activity)
+            {
+                self.activity_dirty = false;
+                let result = self.poll_activity(client).await;
+                self.soft("activity", result)?;
+                due_activity = now + Duration::from_secs(30);
+                earliest_activity = now + Duration::from_secs(2);
+            }
             let mut next = due_tick.min(due_global).min(due_full).min(due_static);
+            if activity {
+                next = next.min(if self.activity_dirty {
+                    earliest_activity
+                } else {
+                    due_activity
+                });
+            }
             if self.active_view {
                 next = next.min(due_active);
             }
@@ -934,6 +1049,14 @@ impl Engine {
         if d.is_empty() {
             return;
         }
+        if !d.added.is_empty()
+            || !d.removed.is_empty()
+            || d.transitions.iter().any(|(_, from, to)| {
+                from != to && matches!(to, Status::Completed | Status::Seeding)
+            })
+        {
+            self.activity_dirty = true;
+        }
         self.log_delta(&d);
         self.pending.merge(d);
     }
@@ -943,23 +1066,38 @@ impl Engine {
             let d = std::mem::take(&mut self.pending);
             self.emit(Event::Delta(d));
         }
+        for (entry, daemon) in std::mem::take(&mut self.support_pending) {
+            self.emit(Event::SupportLog { entry, daemon });
+        }
     }
 
     /// Event log entries for what a poll revealed (E2.6).
-    fn log_delta(&self, d: &StoreDelta) {
+    fn log_delta(&mut self, d: &StoreDelta) {
         let store = self.store.read().unwrap();
         let mut log = self.log.lock().unwrap();
         let now = unix_now();
-        let mut push = |torrent: Option<InfoHash>, level, message: String| {
-            log.push(Entry {
-                time: now,
-                level,
-                torrent,
-                message,
-            })
-        };
+        let enabled = self.inputs.lock().unwrap().support_events;
+        let support = &mut self.support_pending;
+        let mut push =
+            |torrent: Option<InfoHash>, level, message: String, from_daemon: Option<bool>| {
+                let entry = Entry {
+                    time: now,
+                    level,
+                    torrent,
+                    message,
+                };
+                if enabled && let Some(daemon) = from_daemon {
+                    support.push((entry.clone(), daemon));
+                }
+                log.push(entry);
+            };
         for (_, hash) in &d.removed {
-            push(Some(*hash), Level::Info, "Removed from rtorrent".into());
+            push(
+                Some(*hash),
+                Level::Info,
+                "Removed from rtorrent".into(),
+                None,
+            );
         }
         for &(id, from, to) in &d.transitions {
             if !store.is_alive(id) {
@@ -988,7 +1126,12 @@ impl Engine {
                 (_, Status::Stalled) => (Level::Warn, "Stalled: no data for 60 s".to_owned()),
                 (_, to) => (Level::Info, format!("State: {}", to.label())),
             };
-            push(Some(c.hash), level, msg);
+            push(
+                Some(c.hash),
+                level,
+                msg,
+                (to == Status::Errored).then_some(false),
+            );
         }
         for &(id, ch) in &d.changed {
             if ch.contains(Changed::MESSAGE) && store.is_alive(id) {
@@ -998,7 +1141,7 @@ impl Engine {
                         crate::status::MessageClass::Error => Level::Error,
                         _ => Level::Warn,
                     };
-                    push(Some(c.hash), level, c.message.to_string());
+                    push(Some(c.hash), level, c.message.to_string(), Some(true));
                 }
             }
         }
@@ -1257,12 +1400,26 @@ impl Engine {
         action: Action,
         targets: Vec<InfoHash>,
     ) -> Result<(), RpcError> {
+        let schedule_mode = self.transfer_mode();
+        let scheduled = self.inputs.lock().unwrap().schedule.is_some();
+        let queue_starts = if matches!(action, Action::Start | Action::Add(_)) {
+            let enabled = self.inputs.lock().unwrap().queue.is_some();
+            let now = Instant::now();
+            let result = self
+                .queue_lease
+                .refresh(client, enabled || self.queue_was_on, now)
+                .await;
+            self.soft("queue lease", result)?;
+            enabled || self.queue_lease.other_owns(now)
+        } else {
+            false
+        };
         // Adds and removes leave gaps in the queue positions; renumber on the next pass.
         if matches!(action, Action::Add(_) | Action::Remove) {
             self.queue_repaired = false;
         }
         match action {
-            Action::Add(req) => return self.add(client, id, req).await,
+            Action::Add(req) => return self.add(client, id, req, queue_starts).await,
             Action::SetDirectory { dir, exact } => {
                 return self.set_directory(client, id, targets, dir, exact).await;
             }
@@ -1272,7 +1429,22 @@ impl Engine {
                 let calls: Vec<Call> = targets
                     .iter()
                     .flat_map(|h| {
+                        let complete = {
+                            let store = self.store.read().unwrap();
+                            store
+                                .id(h)
+                                .is_some_and(|row| store.hot(row).has(flag::COMPLETE))
+                        };
                         let h = h.to_string();
+                        if on && schedule_mode.blocks(complete) {
+                            return vec![
+                                cmd::d::custom_set(&h, crate::transfer_schedule::HOLD, "1"),
+                                cmd::d::stop(&h),
+                                cmd::d::custom_set(&h, FORCED_KEY, ""),
+                                cmd::d::custom_set(&h, QUEUED_KEY, ""),
+                                cmd::d::custom_set(&h, "rstorrent.paused", ""),
+                            ];
+                        }
                         let mut c = vec![cmd::d::custom_set(
                             &h,
                             FORCED_KEY,
@@ -1319,6 +1491,31 @@ impl Engine {
                 return r.and(self.soft("global", g));
             }
             Action::ReadDaemon => return self.read_daemon(client, id).await,
+            Action::InspectSupportHooks => {
+                let calls: Vec<_> = ["event.download.finished", "event.download.hash_done"]
+                    .into_iter()
+                    .map(|event| {
+                        Call::new(
+                            "method.has_key",
+                            vec!["".into(), event.into(), "rstorrent_move".into()],
+                        )
+                    })
+                    .collect();
+                let replies = self.timed(client.multicall(&calls)).await;
+                let count = match replies {
+                    Ok(replies) if replies.len() == 2 => {
+                        replies.into_iter().try_fold(0u8, |count, result| {
+                            result
+                                .ok()
+                                .and_then(|value| value.as_i64())
+                                .map(|n| count + u8::from(n != 0))
+                        })
+                    }
+                    _ => None,
+                };
+                self.emit(Event::SupportHooks { id, count });
+                return Ok(());
+            }
             Action::SetSeedingRatio(on) => return self.set_seeding_ratio(client, id, on).await,
             Action::SetMoveTemplate(template) => {
                 return self.set_move_template(client, id, &template).await;
@@ -1399,6 +1596,9 @@ impl Engine {
         // Optimistic state, remembering what to restore.
         let mut before = Vec::new();
         let mut was_paused = Vec::with_capacity(targets.len());
+        let mut wait_for_slot = HashSet::new();
+        let mut wait_for_schedule = HashSet::new();
+        let mut already_started = HashSet::new();
         {
             let mut store = self.store.write().unwrap();
             for hash in &targets {
@@ -1407,6 +1607,29 @@ impl Engine {
                     store.hot(r).has(flag::STARTED) && !store.hot(r).has(flag::ACTIVE)
                 });
                 was_paused.push(paused);
+                if matches!(action, Action::Start)
+                    && schedule_mode.blocks(row.is_some_and(|id| store.hot(id).has(flag::COMPLETE)))
+                {
+                    wait_for_schedule.insert(*hash);
+                    continue;
+                }
+                if queue_starts && matches!(action, Action::Start) {
+                    if row.is_some_and(|r| {
+                        let h = store.hot(r);
+                        h.has(flag::STARTED)
+                            && !h.has(flag::PAUSED_BY_US)
+                            && (h.has(flag::ACTIVE)
+                                || h.has(flag::HASHING)
+                                || self.queue_starting.contains(hash))
+                    }) {
+                        already_started.insert(*hash);
+                        continue;
+                    }
+                    if !row.is_some_and(|r| store.hot(r).has(flag::FORCED)) {
+                        wait_for_slot.insert(*hash);
+                        continue;
+                    }
+                }
                 let optimistic = match action {
                     Action::Start => Some((true, true)),
                     Action::Pause => Some((true, false)),
@@ -1425,7 +1648,20 @@ impl Engine {
 
         let calls_for = |hash: &InfoHash, paused: bool| -> Vec<Call> {
             let h = hash.to_string();
-            match &action {
+            let mut calls = match &action {
+                Action::Start if wait_for_schedule.contains(hash) => vec![
+                    cmd::d::custom_set(&h, crate::transfer_schedule::HOLD, "1"),
+                    cmd::d::stop(&h),
+                    cmd::d::custom_set(&h, crate::queue::QUEUED_KEY, ""),
+                    cmd::d::custom_set(&h, crate::queue::FORCED_KEY, ""),
+                    cmd::d::custom_set(&h, "rstorrent.paused", ""),
+                ],
+                Action::Start if already_started.contains(hash) => vec![],
+                Action::Start if wait_for_slot.contains(hash) => vec![
+                    cmd::d::stop(&h),
+                    cmd::d::custom_set(&h, "rstorrent.paused", ""),
+                    cmd::d::custom_set(&h, crate::queue::QUEUED_KEY, "1"),
+                ],
                 Action::Start if paused => vec![
                     cmd::d::resume(&h),
                     cmd::d::custom_set(&h, "rstorrent.paused", ""),
@@ -1458,6 +1694,7 @@ impl Engine {
                 | Action::SetTorrentLimits { .. }
                 | Action::SetDaemon(..)
                 | Action::ReadDaemon
+                | Action::InspectSupportHooks
                 | Action::SetSeedingRatio(_)
                 | Action::SetMoveTemplate(_)
                 | Action::FilePriorities(_)
@@ -1469,7 +1706,11 @@ impl Engine {
                 | Action::MoveRemote { .. } => {
                     unreachable!("handled above")
                 }
+            };
+            if scheduled && matches!(action, Action::Pause | Action::Stop) {
+                calls.push(cmd::d::custom_set(&h, crate::transfer_schedule::HOLD, ""));
             }
+            calls
         };
         let mut failed: Vec<(InfoHash, String)> = Vec::new();
         let pairs: Vec<(InfoHash, bool)> = targets.iter().copied().zip(was_paused).collect();
@@ -1571,7 +1812,13 @@ impl Engine {
     }
 
     /// Add a torrent: refuse duplicates, load, then apply file priorities (E6.1).
-    async fn add(&mut self, client: &Client, id: u64, req: AddRequest) -> Result<(), RpcError> {
+    async fn add(
+        &mut self,
+        client: &Client,
+        id: u64,
+        mut req: AddRequest,
+        queue_starts: bool,
+    ) -> Result<(), RpcError> {
         let hash = match &req.source {
             AddSource::Torrent { hash, .. } => Some(*hash),
             AddSource::Uri { hash, .. } => *hash,
@@ -1584,6 +1831,30 @@ impl Engine {
                 error: Some("Already added".into()),
             });
             return Ok(());
+        }
+        if req.options.iter().any(|option| {
+            matches!(option, cmd::LoadOption::Custom(key, value)
+            if key == "rstorrent.move_to" && !value.is_empty())
+        }) && let Err(e) = self.install_move_hook(client).await
+        {
+            self.emit(Event::CommandDone {
+                id,
+                error: Some(format!("Could not set up move on completion: {e}")),
+            });
+            return if is_transport(&e) { Err(e) } else { Ok(()) };
+        }
+        if req.start && self.transfer_mode().blocks(false) {
+            req.start = false;
+            req.options.push(cmd::LoadOption::Custom(
+                crate::transfer_schedule::HOLD.into(),
+                "1".into(),
+            ));
+        } else if queue_starts && req.start {
+            req.start = false;
+            req.options.push(cmd::LoadOption::Custom(
+                crate::queue::QUEUED_KEY.into(),
+                "1".into(),
+            ));
         }
         let call = match &req.source {
             AddSource::Torrent { bytes, .. } => {
@@ -1764,6 +2035,18 @@ impl Engine {
         self.soft("throttle names", back.map(|_| ()))
     }
 
+    async fn install_move_hook(&mut self, client: &Client) -> Result<(), RpcError> {
+        let install = rtorrent_rpc::move_rule::install();
+        let results = self.timed(client.multicall(&install)).await?;
+        for (call, result) in install.iter().zip(results) {
+            // method.insert faults for names that exist already; that's expected.
+            if call.method != "method.insert" {
+                result?;
+            }
+        }
+        Ok(())
+    }
+
     async fn set_move_template(
         &mut self,
         client: &Client,
@@ -1778,21 +2061,8 @@ impl Engine {
                 return Ok(());
             }
         };
-        let install = move_rule::install();
-        let mut error = None;
-        match self.timed(client.multicall(&install)).await {
-            // method.insert faults for names that exist already; that's expected.
-            Ok(results) => {
-                for (call, result) in install.iter().zip(&results) {
-                    if let (Err(e), false) = (result, call.method == "method.insert") {
-                        error = Some(format!(
-                            "Move completed to: rtorrent refused {}: {e}",
-                            call.method
-                        ));
-                        break;
-                    }
-                }
-            }
+        let mut error = match self.install_move_hook(client).await {
+            Ok(()) => None,
             Err(e) if is_transport(&e) => {
                 self.emit(Event::CommandDone {
                     id,
@@ -1800,8 +2070,8 @@ impl Engine {
                 });
                 return Err(e);
             }
-            Err(e) => error = Some(format!("Move completed to: {e}")),
-        }
+            Err(e) => Some(format!("Move completed to: {e}")),
+        };
         if error.is_none() {
             error = match self.timed(client.multicall(&set)).await {
                 Ok(results) => results
@@ -2020,28 +2290,50 @@ impl Engine {
         now: Instant,
     ) -> Result<(), RpcError> {
         use crate::queue::{Candidate, QUEUED_KEY, decide, repair};
+        self.queue_lease
+            .refresh(client, queue.is_some() || self.queue_was_on, now)
+            .await?;
+        let now_lease = Instant::now();
+        self.inputs.lock().unwrap().queue_ownership = if self.queue_lease.owns(now_lease) {
+            QueueOwnership::This
+        } else if self.queue_lease.other_owns(now_lease) {
+            QueueOwnership::Other
+        } else {
+            QueueOwnership::None
+        };
+        if !self.queue_lease.owns(Instant::now()) {
+            self.queue_repaired = false;
+            self.queue_was_on = false;
+            self.slow_since.clear();
+            self.queue_starting.clear();
+            return Ok(());
+        }
+        let mode = self.transfer_mode();
         let Some(cfg) = queue else {
             // Turned off: release whatever was waiting.
-            if std::mem::take(&mut self.queue_was_on) {
-                let waiting: Vec<InfoHash> = {
+            if self.queue_was_on {
+                let (waiting, blocked): (Vec<InfoHash>, bool) = {
                     let store = self.store.read().unwrap();
-                    store
+                    let mut blocked = false;
+                    let waiting = store
                         .ids()
-                        .filter(|id| store.hot(*id).has(flag::QUEUED))
+                        .filter(|id| {
+                            let hot = store.hot(*id);
+                            let waiting = hot.has(flag::QUEUED);
+                            let held = mode.blocks(hot.has(flag::COMPLETE));
+                            blocked |= held && waiting;
+                            waiting && !held
+                        })
                         .map(|id| store.cold(id).hash)
-                        .collect()
+                        .collect();
+                    (waiting, blocked)
                 };
-                let calls: Vec<Call> = waiting
-                    .iter()
-                    .flat_map(|h| {
-                        [
-                            cmd::d::custom_set(&h.to_string(), QUEUED_KEY, ""),
-                            cmd::d::start(&h.to_string()),
-                        ]
-                    })
-                    .collect();
-                self.reconcile.extend(waiting);
-                self.run_chunked(client, calls).await?;
+                if waiting.is_empty() && !blocked {
+                    self.queue_was_on = false;
+                    self.queue_lease.release(client).await?;
+                } else {
+                    self.start_waiters(client, &waiting).await?;
+                }
             }
             return Ok(());
         };
@@ -2049,6 +2341,14 @@ impl Engine {
         // Positions come with the static fields; wait until every torrent has them.
         if !self.store.read().unwrap().needs_static().is_empty() {
             return Ok(());
+        }
+        if !self.queue_repaired || self.queue_needs_fresh {
+            self.poll_full(client, now).await?;
+            self.queue_needs_fresh = false;
+            if !self.store.read().unwrap().needs_static().is_empty() {
+                self.full_soon = true;
+                return Ok(());
+            }
         }
         if !self.queue_repaired {
             let rows: Vec<(InfoHash, Option<u32>, i64)> = {
@@ -2079,9 +2379,16 @@ impl Engine {
             let store = self.store.read().unwrap();
             store
                 .ids()
-                .map(|id| {
+                .filter_map(|id| {
                     let (h, c) = (store.hot(id), store.cold(id));
-                    let running = h.has(flag::STARTED) && h.has(flag::ACTIVE);
+                    let running = h.has(flag::STARTED)
+                        && !h.has(flag::PAUSED_BY_US)
+                        && (h.has(flag::ACTIVE)
+                            || h.has(flag::HASHING)
+                            || self.queue_starting.contains(&c.hash));
+                    if !running || h.has(flag::ACTIVE) {
+                        self.queue_starting.remove(&c.hash);
+                    }
                     let complete = h.has(flag::COMPLETE);
                     let rate = if complete { h.up_rate } else { h.down_rate };
                     let below = running && slow_bps > 0 && rate < slow_bps;
@@ -2091,7 +2398,10 @@ impl Engine {
                         self.slow_since.remove(&c.hash);
                         None
                     };
-                    Candidate {
+                    if mode.blocks(complete) {
+                        return None;
+                    }
+                    Some(Candidate {
                         hash: c.hash,
                         position: c.queue_position.unwrap_or(u32::MAX),
                         complete,
@@ -2099,7 +2409,7 @@ impl Engine {
                         queued: h.has(flag::QUEUED),
                         forced: h.has(flag::FORCED),
                         slow: since.is_some_and(|t| now.duration_since(t) >= slow_after),
-                    }
+                    })
                 })
                 .collect()
         };
@@ -2113,27 +2423,55 @@ impl Engine {
             calls.push(cmd::d::custom_set(&h, QUEUED_KEY, "1"));
             calls.push(cmd::d::stop(&h));
         }
-        for h in d.start.iter().take(100) {
-            let h = h.to_string();
-            calls.push(cmd::d::custom_set(&h, QUEUED_KEY, ""));
-            calls.push(cmd::d::start(&h));
+        if !calls.is_empty() {
+            // Verify the releases before using their slots.
+            self.reconcile.extend(d.hold.iter().take(100).copied());
+            self.queue_needs_fresh = true;
+            if self.queue_lease.owns(Instant::now())
+                && let Some(e) = self.run_chunked(client, calls).await?
+            {
+                self.note(None, Level::Warn, format!("Queue: {e}"));
+            }
+            return Ok(());
         }
-        let (held, started) = (d.hold.len().min(100), d.start.len().min(100));
-        self.reconcile.extend(
-            d.hold
-                .iter()
-                .take(100)
-                .chain(d.start.iter().take(100))
-                .copied(),
-        );
-        if let Some(e) = self.run_chunked(client, calls).await? {
+        self.start_waiters(client, &d.start).await
+    }
+
+    async fn start_waiters(
+        &mut self,
+        client: &Client,
+        waiting: &[InfoHash],
+    ) -> Result<(), RpcError> {
+        if waiting.is_empty() || !self.queue_lease.owns(Instant::now()) {
+            return Ok(());
+        }
+        let starting = &waiting[..waiting.len().min(100)];
+        self.queue_starting.extend(starting.iter().copied());
+        self.reconcile.extend(starting.iter().copied());
+        self.queue_needs_fresh = true;
+        let calls: Vec<_> = starting
+            .iter()
+            .map(|h| cmd::d::start(&h.to_string()))
+            .collect();
+        let results = self.timed(client.multicall(&calls)).await?;
+        let mut confirmed = Vec::new();
+        for (&h, result) in starting.iter().zip(results) {
+            match result {
+                Ok(_) => confirmed.push(cmd::d::custom_set(
+                    &h.to_string(),
+                    crate::queue::QUEUED_KEY,
+                    "",
+                )),
+                Err(e) => {
+                    self.queue_starting.remove(&h);
+                    self.note(Some(h), Level::Warn, format!("Queue start: {e}"));
+                }
+            }
+        }
+        if self.queue_lease.owns(Instant::now())
+            && let Some(e) = self.run_chunked(client, confirmed).await?
+        {
             self.note(None, Level::Warn, format!("Queue: {e}"));
-        } else {
-            self.note(
-                None,
-                Level::Info,
-                format!("Queue: started {started}, queued {held}"),
-            );
         }
         Ok(())
     }

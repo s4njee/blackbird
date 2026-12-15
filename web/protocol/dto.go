@@ -1,6 +1,8 @@
 // Package protocol contains the v0 live and REST wire types.
 package protocol
 
+import "time"
+
 const Version = 0
 
 // Columns fixes the indices used in deltas and the order of every row batch.
@@ -247,11 +249,15 @@ type TorrentLimitList struct {
 // WatchFolder is one watched folder (plan E31.4): .torrent and .magnet
 // files dropped in it are added with these options.
 type WatchFolder struct {
-	Path        string   `json:"path"`
-	Label       string   `json:"label,omitempty"`
-	Destination string   `json:"destination,omitempty"` // empty: the default (or the incomplete folder)
-	Tags        []string `json:"tags,omitempty"`
-	Start       bool     `json:"start"`
+	Path                 string   `json:"path"`
+	Label                string   `json:"label,omitempty"`
+	Destination          string   `json:"destination,omitempty"` // empty: the default (or the incomplete folder)
+	CompletedDestination string   `json:"completedDestination,omitempty"`
+	Recursive            bool     `json:"recursive,omitempty"`
+	MirrorPath           bool     `json:"mirrorPath,omitempty"`
+	LabelFromPath        bool     `json:"labelFromPath,omitempty"`
+	Tags                 []string `json:"tags,omitempty"`
+	Start                bool     `json:"start"`
 	// Delete removes a file once added, instead of moving it to .added.
 	Delete bool `json:"delete,omitempty"`
 }
@@ -259,6 +265,54 @@ type WatchFolder struct {
 // WatchFolders is GET/PUT /watch-folders.
 type WatchFolders struct {
 	Folders []WatchFolder `json:"folders"`
+}
+
+// WatchPreview is a dry run for one draft and example file.
+type WatchPreview struct {
+	Folder       WatchFolder `json:"folder"`
+	RelativePath string      `json:"relativePath"`
+}
+
+// WatchRoute describes the placement and label for a dropped descriptor.
+type WatchRoute struct {
+	Destination          string `json:"destination,omitempty"`
+	CompletedDestination string `json:"completedDestination,omitempty"`
+	Label                string `json:"label,omitempty"`
+}
+
+type WatchImport struct {
+	WatchRoute
+	At      time.Time `json:"at"`
+	Folder  string    `json:"folder"`
+	File    string    `json:"file"`
+	Hash    string    `json:"hash,omitempty"`
+	Status  string    `json:"status"`
+	Message string    `json:"message"`
+}
+
+type WatchHistory struct {
+	Imports []WatchImport `json:"imports"`
+}
+
+// TransferSchedule stores the weekly Monday-first table of local hour modes.
+type TransferSchedule struct {
+	Enabled  bool                  `json:"enabled"`
+	Timezone string                `json:"timezone"`
+	Hours    []string              `json:"hours"`
+	Profiles []TransferRateProfile `json:"profiles,omitempty"`
+}
+
+type TransferRateProfile struct {
+	Name    string `json:"name"`
+	DownKiB int64  `json:"downKiB"`
+	UpKiB   int64  `json:"upKiB"`
+}
+
+type TransferScheduleStatus struct {
+	Schedule TransferSchedule `json:"schedule"`
+	Active   string           `json:"active"`
+	NextAt   *time.Time       `json:"nextAt,omitempty"`
+	NextMode string           `json:"nextMode,omitempty"`
 }
 
 // ShareLimitSettings is GET/PUT /share-limits: the server's levels. In
@@ -343,6 +397,45 @@ type File struct {
 type FilePriority struct {
 	Indexes  []uint32 `json:"indexes"`
 	Priority string   `json:"priority"`
+}
+
+// MediaInfo is a bounded metadata report for one completed torrent file.
+type MediaInfo struct {
+	Name      string       `json:"name"`
+	Tracks    []MediaTrack `json:"tracks"`
+	Truncated bool         `json:"truncated"`
+}
+
+type MediaTrack struct {
+	Title  string       `json:"title"`
+	Fields []MediaField `json:"fields"`
+}
+
+type MediaField struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+type DiskSpaceSettings struct {
+	Enabled    bool     `json:"enabled"`
+	Automatic  bool     `json:"automatic"`
+	MinimumGiB uint32   `json:"minimumGiB"`
+	MinimumPct uint32   `json:"minimumPercent"`
+	Folders    []string `json:"folders"`
+}
+
+type DiskSpaceVolume struct {
+	ID     string   `json:"id"`
+	Paths  []string `json:"paths"`
+	Status string   `json:"status"`
+	Free   *uint64  `json:"free"`
+	Total  *uint64  `json:"total"`
+}
+
+type DiskSpaceView struct {
+	Settings DiskSpaceSettings `json:"settings"`
+	Checked  *time.Time        `json:"checked,omitempty"`
+	Volumes  []DiskSpaceVolume `json:"volumes"`
 }
 
 type Peer struct {
@@ -604,4 +697,136 @@ type SessionInfo struct {
 
 type SessionList struct {
 	Sessions []SessionInfo `json:"sessions"`
+}
+
+// SystemLogEntry is one retained, source-labelled entry in the operator log.
+type SystemLogEntry struct {
+	At              time.Time `json:"at"`
+	Source          string    `json:"source"`
+	Level           string    `json:"level"`
+	Message         string    `json:"message"`
+	Summary         string    `json:"summary"`
+	Hash            string    `json:"hash,omitempty"`
+	JobID           string    `json:"jobId,omitempty"`
+	ApproximateTime bool      `json:"approximateTime,omitempty"`
+}
+
+type SystemLog struct {
+	Entries  []SystemLogEntry `json:"entries"`
+	HostLog  string           `json:"hostLog"`
+	Retained bool             `json:"retained"`
+}
+
+type DiagnosticCheck struct {
+	ID       string `json:"id"`
+	Group    string `json:"group"`
+	Label    string `json:"label"`
+	Status   string `json:"status"`
+	Evidence string `json:"evidence"`
+	Next     string `json:"next"`
+}
+
+type DiagnosticReport struct {
+	At                time.Time         `json:"at"`
+	Checks            []DiagnosticCheck `json:"checks"`
+	Redacted          string            `json:"redacted"`
+	ExternalPortCheck bool              `json:"externalPortCheck"`
+}
+
+// AccountingStatus describes collection coverage (not the daemon session).
+type AccountingStatus struct {
+	Since    *time.Time `json:"since,omitempty"`
+	Updated  *time.Time `json:"updated,omitempty"`
+	Retained bool       `json:"retained"`
+	Problem  string     `json:"problem,omitempty"`
+}
+
+type TrafficRow struct {
+	Period     string `json:"period"`
+	Downloaded uint64 `json:"downloaded"`
+	Uploaded   uint64 `json:"uploaded"`
+}
+type TrafficGroup struct {
+	Key        string `json:"key"`
+	Name       string `json:"name"`
+	Downloaded uint64 `json:"downloaded"`
+	Uploaded   uint64 `json:"uploaded"`
+}
+type TrafficReport struct {
+	AccountingStatus
+	Period   string         `json:"period"`
+	Group    string         `json:"group"`
+	Filtered bool           `json:"filtered"`
+	Rows     []TrafficRow   `json:"rows"`
+	Groups   []TrafficGroup `json:"groups"`
+}
+type TorrentActivity struct {
+	At      time.Time `json:"at"`
+	Kind    string    `json:"kind"`
+	Hash    string    `json:"hash"`
+	Name    string    `json:"name"`
+	Label   string    `json:"label"`
+	Tracker string    `json:"tracker"`
+	Live    bool      `json:"live,omitempty"`
+}
+type TorrentHistory struct {
+	AccountingStatus
+	Entries  []TorrentActivity `json:"entries"`
+	Labels   []string          `json:"labels"`
+	Trackers []string          `json:"trackers"`
+	Total    int               `json:"total"`
+}
+
+// RSSFeed is a subscription and an ordered list of automatic download rules.
+type RSSFeed struct {
+	ID              string    `json:"id,omitempty"`
+	Name            string    `json:"name"`
+	URL             string    `json:"url"`
+	Enabled         bool      `json:"enabled"`
+	IntervalMinutes int       `json:"intervalMinutes"`
+	IncludeExisting bool      `json:"includeExisting"`
+	Rules           []RSSRule `json:"rules"`
+}
+type RSSRule struct {
+	Name        string   `json:"name"`
+	Enabled     bool     `json:"enabled"`
+	Match       string   `json:"match"`
+	Include     string   `json:"include"`
+	Exclude     string   `json:"exclude,omitempty"`
+	Destination string   `json:"destination,omitempty"`
+	Label       string   `json:"label,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	Start       bool     `json:"start"`
+}
+type RSSSettings struct {
+	Feeds []RSSFeed `json:"feeds"`
+}
+type RSSActivity struct {
+	At      time.Time `json:"at"`
+	FeedID  string    `json:"feedId"`
+	Feed    string    `json:"feed"`
+	Title   string    `json:"title"`
+	Rule    string    `json:"rule,omitempty"`
+	Hash    string    `json:"hash,omitempty"`
+	Status  string    `json:"status"`
+	Message string    `json:"message"`
+}
+type RSSStatus struct {
+	FeedID      string     `json:"feedId"`
+	Checked     *time.Time `json:"checked,omitempty"`
+	Error       string     `json:"error,omitempty"`
+	Initialized bool       `json:"initialized"`
+}
+type RSSView struct {
+	RSSSettings
+	Statuses []RSSStatus   `json:"statuses"`
+	History  []RSSActivity `json:"history"`
+}
+type RSSPreviewItem struct {
+	Title    string `json:"title"`
+	Rule     string `json:"rule,omitempty"`
+	Download bool   `json:"download"`
+}
+type RSSPreview struct {
+	Items []RSSPreviewItem `json:"items"`
 }

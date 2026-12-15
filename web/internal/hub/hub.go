@@ -174,6 +174,16 @@ func (h *Hub) SetPortStatus(status protocol.PortStatus) {
 	h.mu.Unlock()
 }
 
+func (h *Hub) PortStatus() *protocol.PortStatus {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.port == nil {
+		return nil
+	}
+	copy := *h.port
+	return &copy
+}
+
 func (h *Hub) SetAltLimits(on bool) {
 	h.mu.Lock()
 	h.alt = on

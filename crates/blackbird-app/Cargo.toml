@@ -17,6 +17,12 @@ gpui.workspace = true
 gpui_platform.workspace = true
 mkit = { workspace = true, features = ["text-field", "text-area", "context-menu", "tooltip"] }
 serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+regex = "1"
+quick-xml = { workspace = true, features = ["serialize", "overlapped-lists"] }
+ureq = "=3.5.2"
+url = "2.5"
 toml.workspace = true
 dirs.workspace = true
 tracing.workspace = true

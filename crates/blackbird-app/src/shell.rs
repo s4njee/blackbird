@@ -38,12 +38,28 @@ use crate::theme::{self, Palette, ThemeChoice, palette};
 use crate::ui::{dot, icon, icon_button, numerals, tab_stop};
 use blackbird_core::queue::QueueMove;
 
+#[path = "activity_view.rs"]
+pub(crate) mod activity_view;
+#[path = "autotools.rs"]
+pub(crate) mod autotools;
+#[path = "disk_space.rs"]
+pub mod disk_space;
+#[path = "extract.rs"]
+pub(crate) mod extract;
+#[path = "rss_runtime.rs"]
+pub(crate) mod rss_runtime;
 #[path = "servers.rs"]
 mod servers;
 #[path = "source_list.rs"]
 mod source_list;
+#[path = "support_view.rs"]
+pub(crate) mod support_view;
+#[path = "weekly_rates.rs"]
+mod weekly_rates;
 
 /// A boxed click handler, for buttons built in a loop or closure.
+type WeeklyRate = (blackbird_core::transfer_schedule::Mode, (u64, u64));
+
 type ClickHandler = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>;
 
 enum Splitter {
@@ -123,6 +139,7 @@ pub struct Shell {
     pub state: UiState,
     profile: Option<Profile>,
     engine: Option<EngineHandle>,
+    extraction: extract::ExtractRuntime,
     /// Each engine's event forwarding, by profile name (E25.1).
     tasks: std::collections::HashMap<String, Task<()>>,
     /// Servers connected in the background (E25.1).
@@ -162,8 +179,14 @@ pub struct Shell {
     /// The schedule's last verdict; it only acts when that changes (E8.2).
     schedule_last: Option<bool>,
     schedule_checked: Option<Instant>,
-    /// When the watch folder was last read (E25.4).
-    watch_checked: Option<Instant>,
+    autotools: autotools::WatchRuntime,
+    support_journal: support_view::Journal,
+    support_probe: Option<(String, u64)>,
+    activity: activity_view::ActivityRuntime,
+    rss: rss_runtime::RssRuntime,
+    disk_space: disk_space::Runtime,
+    weekly_applied: std::collections::HashMap<String, WeeklyRate>,
+    weekly_pending: std::collections::HashMap<(String, u64), WeeklyRate>,
     /// When a peer last connected to us (seen in the Peers tab), for "port open" (E9.2).
     incoming_seen: Option<Instant>,
     /// What the front server's notifications have said (E25.6).
@@ -302,6 +325,7 @@ impl Shell {
             state,
             profile: None,
             engine: None,
+            extraction: Default::default(),
             tasks: Default::default(),
             others: Vec::new(),
             server_order: Vec::new(),
@@ -332,7 +356,14 @@ impl Shell {
             schedule_last: None,
             schedule_checked: None,
             incoming_seen: None,
-            watch_checked: None,
+            autotools: Default::default(),
+            support_journal: Default::default(),
+            support_probe: None,
+            activity: Default::default(),
+            rss: Default::default(),
+            disk_space: Default::default(),
+            weekly_applied: Default::default(),
+            weekly_pending: Default::default(),
             watch: Default::default(),
             move_template: String::new(),
             notify_tx,
@@ -379,6 +410,17 @@ impl Shell {
     }
 
     fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_rss();
+        self.support_journal =
+            support_view::Journal::open(self.state_path.with_extension("system-log"));
+        self.support_journal.append(support_view::Entry::new(
+            "Blackbird",
+            "info",
+            "",
+            "Desktop started",
+            "Blackbird desktop started.",
+        ));
+
         self.announce_crash(window, cx);
         self.load_geoip(cx);
         if self.state.tray {
@@ -528,15 +570,9 @@ impl Shell {
                 self.update_tray();
                 self.refresh_popover(cx);
             }
+            Event::Activity(_) | Event::SupportLog { .. } | Event::SupportHooks { .. } => {}
             Event::Stats(s) => {
                 self.check_schedule();
-                if let Some((avail, total)) = self.disk_space().filter(|(_, t)| *t > 0) {
-                    let used = 1. - avail as f32 / total as f32;
-                    let dir = self.global.default_dir.clone();
-                    let note = self.watch.disk(&dir, used, &self.notify_prefs());
-                    self.deliver(note.into_iter().collect());
-                }
-                self.scan_watch_folder(cx);
                 self.stats = Some(s);
                 self.table.update(cx, |t, _| {
                     if t.phase == Phase::Loading && s.torrents == 0 {
@@ -688,6 +724,30 @@ impl Shell {
         }
         match &self.engine {
             Some(e) => {
+                let profile = self
+                    .profile
+                    .as_ref()
+                    .map(|p| p.name.as_str())
+                    .unwrap_or_default();
+                let verb = match &action {
+                    Action::Start => "Start",
+                    Action::Pause => "Pause",
+                    Action::Stop => "Stop",
+                    Action::Recheck => "Recheck",
+                    Action::Reannounce => "Reannounce",
+                    _ => "Torrent action",
+                };
+                let mut record = support_view::Entry::new(
+                    "Audit",
+                    "info",
+                    profile,
+                    "Desktop torrent command",
+                    &format!("{verb} requested for {} torrent(s).", targets.len()),
+                );
+                if targets.len() == 1 {
+                    record.hash = Some(targets[0].to_string());
+                }
+                self.support_journal.append(record);
                 e.send(action, targets);
             }
             None => self.toast("Not connected", true),
@@ -728,6 +788,11 @@ impl Shell {
             "remove" => self.deferred = Some(Deferred::Remove(false)),
             "remove-data" => self.deferred = Some(Deferred::Remove(true)),
             "move" => self.deferred = Some(Deferred::Move),
+            "extract" => {
+                if let Some(hash) = first {
+                    self.request_extraction(hash, Vec::new(), cx);
+                }
+            }
             "queue-top" => self.send(Action::QueueMove(QueueMove::Top), cx),
             "queue-up" => self.send(Action::QueueMove(QueueMove::Up), cx),
             "queue-down" => self.send(Action::QueueMove(QueueMove::Down), cx),
@@ -982,48 +1047,6 @@ impl Shell {
             if let Err(e) = trash::delete_all(&paths) {
                 tracing::warn!("moving added .torrent files to the trash: {e}");
             }
-        })
-        .detach();
-    }
-
-    /// Add the `.torrent` files that appeared in the watch folder, with the default
-    /// options, then trash them (or rename them `*.added`) so they're added once (E25.4).
-    fn scan_watch_folder(&mut self, cx: &mut Context<Self>) {
-        let dir = self.state.watch_folder.trim().to_owned();
-        if dir.is_empty()
-            || self
-                .watch_checked
-                .is_some_and(|t| t.elapsed() < WATCH_EVERY)
-        {
-            return;
-        }
-        self.watch_checked = Some(Instant::now());
-        let Some(engine) = self.engine.clone() else {
-            return;
-        };
-        let (start, trash) = (self.state.start_on_add, self.state.trash_torrent_files);
-        let task = cx.background_spawn(async move { watch_folder_once(&dir, start, trash) });
-        cx.spawn(async move |this, cx| {
-            let (requests, errors) = task.await;
-            let _ = this.update(cx, |this, cx| {
-                for r in &requests {
-                    engine.send(Action::Add(r.clone()), vec![]);
-                }
-                if !requests.is_empty() {
-                    let n = requests.len();
-                    this.toast(
-                        format!(
-                            "Adding {n} torrent{} from the watch folder",
-                            if n == 1 { "" } else { "s" }
-                        ),
-                        false,
-                    );
-                }
-                if let Some(e) = errors.first() {
-                    this.toast(e.clone(), true);
-                }
-                cx.notify();
-            });
         })
         .detach();
     }
@@ -1521,11 +1544,15 @@ impl Shell {
                 self.set_alt(on, cx);
                 self.update_tray();
             }
-            TrayCommand::Quit => {
-                self.save_window(window);
-                cx.quit();
-            }
+            TrayCommand::Quit => self.close_for_quit(window),
         }
+    }
+
+    fn close_for_quit(&mut self, window: &mut Window) {
+        self.save_window(window);
+        // Explicit Quit bypasses close-to-tray, but still removes the window
+        // before the application's window-closed observer stops the event loop.
+        window.remove_window();
     }
 
     /// A dialog is up: Tab stays out of the main window behind it.
@@ -1596,6 +1623,12 @@ impl Shell {
     /// After connecting: if alt limits are on but the daemon lost them (it restarted, or
     /// someone changed them), put them back.
     fn reconcile_alt(&mut self) {
+        if self.profile.as_ref().is_some_and(|p| {
+            self.weekly_mode(&p.name) != blackbird_core::transfer_schedule::Mode::Legacy
+                || self.state.weekly_normal.contains_key(&p.name)
+        }) {
+            return;
+        }
         if !std::mem::take(&mut self.alt_reconcile) || !self.state.alt.on {
             return;
         }
@@ -1616,6 +1649,13 @@ impl Shell {
     /// The alt-limits schedule, checked every 30 s while the app runs. It acts only when its
     /// verdict changes, so a manual toggle inside the window sticks.
     fn check_schedule(&mut self) {
+        if self.profile.as_ref().is_some_and(|p| {
+            self.weekly_mode(&p.name) != blackbird_core::transfer_schedule::Mode::Legacy
+                || self.state.weekly_normal.contains_key(&p.name)
+        }) {
+            self.schedule_last = None;
+            return;
+        }
         if !self.state.alt.schedule || self.engine.is_none() {
             self.schedule_last = None;
             return;
@@ -1909,7 +1949,15 @@ impl Shell {
             SettingsEvent::Edit(f) => {
                 let theme = self.state.theme;
                 let queue = self.state.queue.clone();
+                let disk_was_enabled = self.state.notify_disk;
                 f(&mut self.state);
+                if self.state.notify_disk != disk_was_enabled {
+                    self.disk_space.reset_all();
+                    self.publish_disk_space(cx);
+                    if let Some(server) = self.profile.as_ref().map(|p| p.name.clone()) {
+                        self.tick_disk_space(&server, cx);
+                    }
+                }
                 if self.state.queue != queue
                     && let Some(e) = &self.engine
                 {
@@ -1984,16 +2032,67 @@ impl Shell {
             SettingsEvent::ResetColumns => {
                 self.table.update(cx, |t, cx| t.reset_columns(cx));
             }
+            SettingsEvent::RefreshRSSStatus => self.publish_rss(cx),
+            SettingsEvent::SaveRSSFeeds(feeds) => self.save_rss(feeds.clone(), cx),
+            SettingsEvent::PreviewRSS(feed, request) => {
+                self.preview_rss(feed.clone(), *request, cx)
+            }
+            SettingsEvent::CheckRSS(id) => self.check_rss(id, cx),
+            SettingsEvent::RefreshDiskSpace => self.publish_disk_space(cx),
+            SettingsEvent::SaveDiskSpace(server, config) => {
+                self.save_disk_space(server, config.clone(), cx)
+            }
+            SettingsEvent::ReadActivity(server, query, revision) => {
+                self.read_activity(server, query.clone(), *revision, cx)
+            }
+            SettingsEvent::ExportActivity(server, query) => {
+                self.save_activity_csv(server, query.clone(), cx)
+            }
+            SettingsEvent::RefreshSupportLog => self.refresh_support_log(cx),
+            SettingsEvent::CheckDiagnostics => self.check_support(cx),
+            SettingsEvent::OpenSupportTorrent(server, hash) => {
+                let hash = *hash;
+                if self.profile.as_ref().is_none_or(|p| &p.name != server) {
+                    self.switch_server(server, cx);
+                }
+                if self.profile.as_ref().is_some_and(|p| &p.name == server)
+                    && self.store.read().unwrap().id(&hash).is_some()
+                {
+                    self.settings = None;
+                    self.set_filter(Filter::default(), cx);
+                    let store = self.store.clone();
+                    self.table.update(cx, |table, cx| {
+                        if let Some(index) = table.model.index_of(&store.read().unwrap(), &hash) {
+                            table.select_index(index, cx);
+                        }
+                    });
+                    window.focus(&self.table.focus_handle(cx), cx);
+                    cx.notify();
+                } else {
+                    self.toast("This torrent is not in the connected library.", true);
+                }
+            }
+            SettingsEvent::RetryExtraction(id) => self.retry_extraction(id, cx),
+            SettingsEvent::TransferSchedule(server, schedule) => {
+                self.state
+                    .transfer_schedules
+                    .insert(server.clone(), schedule.clone());
+                let handle = if self.profile.as_ref().is_some_and(|p| &p.name == server) {
+                    self.engine.as_ref()
+                } else {
+                    self.others
+                        .iter()
+                        .find(|s| &s.profile.name == server)
+                        .map(|s| &s.engine)
+                };
+                if let Some(handle) = handle {
+                    handle.set_transfer_schedule(Some(schedule.clone()));
+                }
+                self.weekly_applied.remove(server);
+                self.save_state();
+            }
         }
         cx.notify();
-    }
-
-    /// Available and total bytes on the disk where new torrents land (local profiles only).
-    fn disk_space(&self) -> Option<(u64, u64)> {
-        if !self.local_files() || self.global.default_dir.is_empty() {
-            return None;
-        }
-        disk_space(std::path::Path::new(&self.global.default_dir))
     }
 
     /// Desktop notifications for finished and failed torrents (E9.3).
@@ -2004,7 +2103,6 @@ impl Shell {
             complete: s.notify_complete,
             errors: s.notify_errors,
             trackers: s.notify_trackers,
-            disk: s.notify_disk,
             connection: s.notify_connection,
             sound: s.notify_sound,
         }
@@ -2544,20 +2642,29 @@ impl Shell {
                     .child(icon("triangle-up", 10., rate_color(p.rate_up)))
                     .child(format::rate(self.global.up_rate)),
             );
-        let inspector_on = self.state.detail_visible;
+        let has_selection = !self.table.read(cx).model.selection.is_empty();
+        let inspector_on = self.state.detail_visible && has_selection;
         let inspector = tab_stop(
             icon_button(
                 "tb-inspector",
                 "info",
                 "Inspector",
-                format!("Inspector  {}", keys("secondary-i")),
+                if has_selection {
+                    format!(
+                        "{} inspector  {}",
+                        if inspector_on { "Hide" } else { "Show" },
+                        keys("secondary-i")
+                    )
+                } else {
+                    "Select a torrent to show its details".into()
+                },
                 if inspector_on {
                     p.accent_text
                 } else {
                     p.text_muted
                 },
                 p,
-                true,
+                has_selection,
                 cx.listener(|this, _, _, cx| {
                     this.state.detail_visible = !this.state.detail_visible;
                     this.save_state();
@@ -2711,11 +2818,18 @@ impl Shell {
     ) {
         let focused = self.table.read(cx).focused();
         match ev {
+            DetailEvent::Dismiss => {
+                self.table.update(cx, |table, cx| table.clear_selection(cx));
+                window.focus(&self.table.focus_handle(cx), cx);
+            }
             DetailEvent::TabChanged(tab) => {
                 self.state.tab = *tab;
                 self.save_state();
             }
             DetailEvent::Toast(text, error) => self.toast(text.clone(), *error),
+            DetailEvent::Extract(hash, indexes) => {
+                self.request_extraction(*hash, indexes.clone(), cx)
+            }
             DetailEvent::AddTrackers => {
                 let Some(h) = focused else { return };
                 self.open_prompt(
@@ -2838,6 +2952,30 @@ impl Shell {
                 },
             )
             .children(
+                self.profile
+                    .as_ref()
+                    .and_then(|p| self.disk_space.warning(&p.name))
+                    .map(|warning| {
+                        div()
+                            .id("status-disk-space")
+                            .text_color(p.warning)
+                            .cursor_pointer()
+                            .tooltip(move |_, cx| {
+                                cx.new(|_| crate::ui::TooltipView(warning.clone().into()))
+                                    .into()
+                            })
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_settings(window, cx);
+                                if let Some((settings, _)) = &this.settings {
+                                    settings.update(cx, |s, cx| {
+                                        s.open_section_named("Notifications", cx)
+                                    });
+                                }
+                            }))
+                            .child("Low disk space")
+                    }),
+            )
+            .children(
                 self.stats
                     .filter(|s| s.backoff_level > 0)
                     .map(|s| format!("polling slowed ×{}", 1 << s.backoff_level)),
@@ -2906,67 +3044,6 @@ fn place(
         local: paths.to_local(&daemon),
         daemon,
     }
-}
-
-/// How often the watch folder is read.
-const WATCH_EVERY: Duration = Duration::from_secs(5);
-
-/// Read the watch folder once: an add request per new `.torrent` file (with the default
-/// options), each file then trashed or renamed `*.added`; and errors to show.
-fn watch_folder_once(
-    dir: &str,
-    start: bool,
-    trash: bool,
-) -> (Vec<blackbird_core::AddRequest>, Vec<String>) {
-    let (mut requests, mut errors) = (Vec::new(), Vec::new());
-    let entries = match std::fs::read_dir(dir) {
-        Ok(e) => e,
-        Err(e) => return (requests, vec![format!("Watch folder {dir}: {e}")]),
-    };
-    let added_at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("torrent") || !path.is_file() {
-            continue;
-        }
-        let bytes = match std::fs::read(&path) {
-            Ok(b) => b,
-            // Still being written: try again next time.
-            Err(_) => continue,
-        };
-        let info = match blackbird_core::torrent::TorrentInfo::parse(&bytes) {
-            Ok(i) => i,
-            Err(e) => {
-                errors.push(format!("{} isn't a .torrent file ({e})", path.display()));
-                let _ = std::fs::rename(&path, path.with_extension("torrent.invalid"));
-                continue;
-            }
-        };
-        requests.push(blackbird_core::AddRequest {
-            source: blackbird_core::AddSource::Torrent {
-                bytes,
-                hash: info.hash,
-            },
-            start,
-            options: vec![rtorrent_rpc::cmd::LoadOption::Custom(
-                "addtime".into(),
-                added_at.to_string(),
-            )],
-            priorities: Vec::new(),
-        });
-        let done = if trash {
-            trash::delete(&path).map_err(|e| e.to_string())
-        } else {
-            std::fs::rename(&path, path.with_extension("torrent.added")).map_err(|e| e.to_string())
-        };
-        if let Err(e) = done {
-            errors.push(format!("Couldn't move {} aside: {e}", path.display()));
-        }
-    }
-    (requests, errors)
 }
 
 /// A magnet URI for copying.
@@ -3166,7 +3243,7 @@ impl Render for Shell {
             .min_h_0()
             .child(div().flex_1().min_w_0().h_full().child(self.table.clone()));
         // The inspector (E24.5): right of the table, under the toolbar.
-        if self.state.detail_visible {
+        if self.state.detail_visible && !self.table.read(cx).model.selection.is_empty() {
             body = body
                 .child(
                     div()
@@ -3290,10 +3367,7 @@ impl Render for Shell {
                     this.dropped(paths, window, cx)
                 }),
             )
-            .on_action(cx.listener(|this, _: &Quit, window, cx| {
-                this.save_window(window);
-                cx.quit();
-            }))
+            .on_action(cx.listener(|this, _: &Quit, window, _| this.close_for_quit(window)))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .on_mouse_up(
                 MouseButton::Left,
@@ -3376,55 +3450,9 @@ fn storage_dir(h: &blackbird_core::store::Hot, c: &blackbird_core::store::Cold) 
     }
 }
 
-/// Bytes available to unprivileged users, and the size, of the filesystem holding `path`.
-fn disk_space(path: &std::path::Path) -> Option<(u64, u64)> {
-    use std::os::unix::ffi::OsStrExt;
-    let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    // SAFETY: `c` is a valid NUL-terminated path and `st` a properly sized out-parameter.
-    let rc = unsafe { libc::statvfs(c.as_ptr(), &mut st) };
-    (rc == 0).then(|| {
-        let block = st.f_frsize as u64;
-        (st.f_bavail as u64 * block, st.f_blocks as u64 * block)
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// E25.4: the watch folder adds each new .torrent once, with the defaults, and moves
-    /// files aside (renamed `.added`, or `.invalid` for what isn't a torrent).
-    #[test]
-    fn watch_folder_adds_each_file_once() {
-        use blackbird_core::bencode::Bencode;
-        let dir = tempfile::tempdir().unwrap();
-        let info = Bencode::dict([
-            ("length", Bencode::Int(5)),
-            ("name", Bencode::str("a.iso")),
-            ("piece length", Bencode::Int(16384)),
-            ("pieces", Bencode::Bytes(vec![0; 20])),
-        ]);
-        let bytes = Bencode::dict([("info", info)]).encode();
-        std::fs::write(dir.path().join("a.torrent"), &bytes).unwrap();
-        std::fs::write(dir.path().join("broken.torrent"), b"nope").unwrap();
-        std::fs::write(dir.path().join("notes.txt"), b"ignored").unwrap();
-        let d = dir.path().to_str().unwrap();
-
-        let (requests, errors) = watch_folder_once(d, true, false);
-        assert_eq!(requests.len(), 1);
-        assert!(requests[0].start);
-        assert!(matches!(
-            &requests[0].source,
-            blackbird_core::AddSource::Torrent { bytes: b, .. } if *b == bytes
-        ));
-        assert_eq!(errors.len(), 1, "{errors:?}");
-        assert!(dir.path().join("a.torrent.added").exists());
-        assert!(dir.path().join("broken.torrent.invalid").exists());
-        assert!(dir.path().join("notes.txt").exists());
-        let (again, _) = watch_folder_once(d, true, false);
-        assert!(again.is_empty(), "each file is added once");
-    }
 
     #[test]
     fn status_bar_words() {

@@ -18,7 +18,7 @@ RUN BLACKBIRD_RTORRENT_CACHE=/src/third_party/rtorrent/.cache \
     BLACKBIRD_RTORRENT_WORK=/build/rtorrent \
     /src/third_party/rtorrent/build.sh --static --dist /dist --sources /source
 
-FROM golang:1.27.4-trixie AS go
+FROM golang:1.27.5-trixie AS go
 FROM node:26.13.1-trixie-slim AS node
 
 # The server, the desktop app and the CLI. The desktop app links the system's graphics

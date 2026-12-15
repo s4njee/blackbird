@@ -1,5 +1,7 @@
 # Logs and troubleshooting
 
+Start with [Diagnostics](../console/diagnostics.md) for installation checks or the [System Log](../console/system-log.md) to trace a connection or automation failure without opening a terminal.
+
 ## Logs
 
 - **The server** logs to its standard error: the terminal running `blackbird serve`, `journalctl --user -u blackbird` for the systemd service, or `~/Library/Logs/blackbird.log` on macOS.

@@ -32,10 +32,12 @@ const (
 	// HoldFromRatioGroup sets d.ignore_commands so rtorrent's seeding ratio
 	// group skips the torrent; the server's share limits enforce it instead.
 	HoldFromRatioGroup Action = "hold-from-ratio-group"
+	waitForSchedule    Action = "wait-for-schedule"
+	waitForSlot        Action = "wait-for-slot" // internal execution of ordinary Start
 )
 
 const (
-	queuedKey = "rstorrent.queued"
+	queuedKey = QueueWaitingKey
 	limitsKey = "rstorrent.limits"
 	pausedKey = "rstorrent.paused"
 	forcedKey = "rstorrent.forced"
@@ -209,6 +211,10 @@ func (s *Store) showCommand(hash string, action Action, now time.Time) (optimist
 	switch action {
 	case Start:
 		flags = flags&^PausedByUs | Started | Open | Transferring
+	case waitForSchedule:
+		flags &^= Started | Transferring | PausedByUs | Hashing | Queued | Forced
+	case waitForSlot:
+		flags = flags&^(Started|Transferring|PausedByUs|Hashing) | Queued
 	case ForceStart:
 		flags = flags&^(PausedByUs|Queued) | Started | Open | Transferring | Forced
 	case ReturnToQueue:
@@ -231,7 +237,7 @@ func (s *Store) showCommand(hash string, action Action, now time.Time) (optimist
 		s.unconfirmed[id] = s.eventBefore(id)
 	}
 	mask := change(&s.flags[id], flags|Optimistic, FlagsChanged)
-	if action == Pause || action == Stop {
+	if action == Pause || action == Stop || action == waitForSlot || action == waitForSchedule {
 		mask |= change(&s.downRates[id], 0, Rates) | change(&s.upRates[id], 0, Rates)
 		if !downloading(flags) {
 			mask |= s.sampleDerived(id, 0, now)
@@ -274,17 +280,36 @@ func (s *scheduler) execute(ctx context.Context, request queuedCommand) error {
 	caller := make([]int, 0, len(request.Hashes))
 	now := time.Now()
 	e.mu.Lock()
+	queueStarts := e.queueStartsLocked(now)
+	mode := e.transferSchedule.Mode(now)
 	for index, hash := range request.Hashes {
 		results[index].Hash = hash
 		id, known := e.store.ID(hash)
 		paused := known && e.store.flags[id].Has(Started) && !e.store.flags[id].Has(Transferring)
-		if previous, changed, ok := e.store.showCommand(hash, request.Action, now); ok {
+		action := request.Action
+		if (action == Start || action == ForceStart) && mode.Blocks(known && e.store.flags[id].Has(Complete)) {
+			action = waitForSchedule
+		}
+		if action == Start && queueStarts {
+			if known && s.queue.running(hash, e.store.flags[id]) {
+				continue // a started torrent already holds its slot
+			}
+			if !known || !e.store.flags[id].Has(Forced) {
+				action = waitForSlot
+			}
+		}
+		if previous, changed, ok := e.store.showCommand(hash, action, now); ok {
 			saved[index] = previous
 			if changed.Mask != 0 {
 				optimistic.Changed = append(optimistic.Changed, changed)
 			}
 		}
-		commandHashCalls := commandCalls(request.Command, hash, paused)
+		command := request.Command
+		command.Action = action
+		commandHashCalls := commandCalls(command, hash, paused)
+		if e.transferSchedule != nil && (action == Pause || action == Stop) {
+			commandHashCalls = append(commandHashCalls, rpc.DownloadCustomSet(hash, ScheduleHoldKey, ""))
+		}
 		if tagAction(request.Action) {
 			// Tags change relative to what the torrent has now.
 			current := ""
@@ -380,6 +405,10 @@ func commandCalls(command Command, hash string, paused bool) []rpc.Call {
 	switch command.Action {
 	case Start:
 		return []rpc.Call{call(start), custom(pausedKey, "")}
+	case waitForSchedule:
+		return []rpc.Call{custom(ScheduleHoldKey, "1"), call("d.stop"), custom(pausedKey, ""), custom(queuedKey, ""), custom(forcedKey, "")}
+	case waitForSlot:
+		return []rpc.Call{call("d.stop"), custom(pausedKey, ""), custom(queuedKey, "1")}
 	case Pause:
 		return []rpc.Call{call("d.pause"), custom(pausedKey, "1"), custom(queuedKey, "")}
 	case Stop:

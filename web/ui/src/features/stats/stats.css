@@ -125,3 +125,12 @@
 @media (max-width: 700px) {
   .stats-storage { grid-template-columns: minmax(0, 1fr); }
 }
+
+.activity-nav, .activity-controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-8); }
+.activity-nav .button[aria-current="page"] { color: var(--accent-text); border-color: var(--accent); }
+.activity-help { color: var(--text-secondary); }
+.activity-scroll { overflow: auto; }
+.activity-table { width: 100%; border-collapse: collapse; }
+.activity-table th, .activity-table td { padding: var(--space-8); border-block-end: var(--space-1) solid var(--border-default); text-align: start; }
+.activity-table td { overflow-wrap: anywhere; }
+.activity-table td .button { margin-inline-start: var(--space-8); }

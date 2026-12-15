@@ -14,6 +14,7 @@ import (
 
 const (
 	queuePositionKey = "rstorrent.qpos"
+	QueueWaitingKey  = "rstorrent.queued"
 	queueChangeLimit = 100
 )
 
@@ -56,10 +57,27 @@ func (e *Engine) SetQueue(config QueueConfig) {
 }
 
 func (e *Engine) SetQueueLease(lease QueueLease) {
+	e.setQueueLease(lease)
+	e.signal()
+}
+
+func (e *Engine) setQueueLease(lease QueueLease) {
 	e.mu.Lock()
 	e.queueLease = lease
 	e.mu.Unlock()
-	e.signal()
+}
+
+// QueueStarts reports whether ordinary start requests must go through a queue
+// owner. Accept wait requests even while a lease is being acquired.
+func (e *Engine) QueueStarts() bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.queueStartsLocked(time.Now())
+}
+
+func (e *Engine) queueStartsLocked(now time.Time) bool {
+	owner := e.queueLease.ownerAt(now)
+	return e.queueConfig.Enabled || owner != "" && owner != e.config.QueueOwner
 }
 
 func (e *Engine) QueueState() QueueState {
@@ -112,11 +130,15 @@ func (e *Engine) queueEntries() (entries []queueEntry, revision uint64, ready bo
 }
 
 type queueRunner struct {
-	state     QueueState
-	revision  uint64
-	repaired  bool
-	wasOn     bool
-	slowSince map[string]time.Time
+	state                       QueueState
+	revision                    uint64
+	repaired                    bool
+	wasOn                       bool
+	slowSince                   map[string]time.Time
+	starting                    map[string]struct{}
+	nextLease                   time.Time
+	leaseWanted, leaseInstalled bool
+	needsFresh                  bool
 }
 
 type queuePosition struct {
@@ -171,7 +193,10 @@ func (q *queueRunner) decide(entries []queueEntry, config QueueConfig, now time.
 		}
 	}
 	for _, entry := range entries {
-		running := entry.flags.Has(Started | Transferring)
+		running := q.running(entry.hash, entry.flags)
+		if !running || entry.flags.Has(Transferring) {
+			delete(q.starting, entry.hash)
+		}
 		if entry.flags.Has(Forced) || !running && !entry.flags.Has(Queued) {
 			delete(q.slowSince, entry.hash)
 			continue
@@ -205,6 +230,14 @@ func (q *queueRunner) decide(entries []queueEntry, config QueueConfig, now time.
 	return start, hold
 }
 
+func (q *queueRunner) running(hash string, flags Flags) bool {
+	// d.state stays set on external pauses. Count active and checking
+	// torrents, plus our admitted starts that have not reported activity yet.
+	_, reserved := q.starting[hash]
+	return flags.Has(Started) && !flags.Has(PausedByUs) &&
+		(flags&(Transferring|Hashing) != 0 || reserved)
+}
+
 func (s *scheduler) runQueue(ctx context.Context, now time.Time) error {
 	defer s.tier("Queue")()
 	state := s.engine.QueueState()
@@ -216,6 +249,7 @@ func (s *scheduler) runQueue(ctx context.Context, now time.Time) error {
 	if !owned {
 		s.queue.wasOn, s.queue.repaired = false, false
 		clear(s.queue.slowSince)
+		clear(s.queue.starting)
 		return nil
 	}
 	config := state.Config
@@ -223,10 +257,28 @@ func (s *scheduler) runQueue(ctx context.Context, now time.Time) error {
 		return nil
 	}
 	entries, revision, ready := s.engine.queueEntries()
+	mode := s.engine.TransferMode(now)
+	filter := func(entries []queueEntry) []queueEntry {
+		return slices.DeleteFunc(entries, func(entry queueEntry) bool { return mode.Blocks(entry.flags.Has(Complete)) })
+	}
 	if !config.Enabled {
-		return s.releaseQueue(ctx, config, entries)
+		blockedWaiters := slices.ContainsFunc(entries, func(e queueEntry) bool {
+			return e.flags.Has(Queued) && mode.Blocks(e.flags.Has(Complete))
+		})
+		allowed := filter(entries)
+		if blockedWaiters && !slices.ContainsFunc(allowed, func(e queueEntry) bool { return e.flags.Has(Queued) }) {
+			return nil
+		}
+		return s.releaseQueue(ctx, config, allowed)
 	}
 	s.queue.wasOn = true
+	if s.queue.needsFresh {
+		if err := s.pollFull(ctx); err != nil {
+			return err
+		}
+		s.queue.needsFresh = false
+		entries, revision, ready = s.engine.queueEntries()
+	}
 	if !ready {
 		return nil
 	}
@@ -239,7 +291,7 @@ func (s *scheduler) runQueue(ctx context.Context, now time.Time) error {
 		}
 		s.queue.repaired, s.queue.revision = true, revision
 	}
-	start, hold := s.queue.decide(entries, config, now)
+	start, hold := s.queue.decide(filter(entries), config, now)
 	return queueWriteError(s.applyQueueDecision(ctx, config, start, hold))
 }
 
@@ -249,6 +301,11 @@ func (s *scheduler) forgetMissingQueueEntries() {
 	for hash := range s.queue.slowSince {
 		if _, ok := s.engine.store.ID(hash); !ok {
 			delete(s.queue.slowSince, hash)
+		}
+	}
+	for hash := range s.queue.starting {
+		if _, ok := s.engine.store.ID(hash); !ok {
+			delete(s.queue.starting, hash)
 		}
 	}
 }
@@ -264,7 +321,7 @@ func (s *scheduler) releaseQueue(ctx context.Context, config QueueConfig, entrie
 	}
 	if len(start) == 0 {
 		s.queue.wasOn = false
-		return nil
+		return s.relinquishQueueLease(ctx)
 	}
 	return queueWriteError(s.applyQueueDecision(ctx, config, start, nil))
 }
@@ -323,18 +380,48 @@ func (s *scheduler) writeQueuePositions(ctx context.Context, config QueueConfig,
 
 func (s *scheduler) applyQueueDecision(ctx context.Context, config QueueConfig, start, hold []string) error {
 	start, hold = start[:min(len(start), queueChangeLimit)], hold[:min(len(hold), queueChangeLimit)]
-	calls := make([]rpc.Call, 0, 2*(len(start)+len(hold)))
+	if len(hold)+len(start) == 0 {
+		return nil
+	}
+	// Don't spend a slot from a stop until the daemon confirms it. Likewise,
+	// reconcile any start whose reply was lost before admitting more work.
+	s.queue.needsFresh = true
+	calls := make([]rpc.Call, 0, max(2*len(hold), len(start)))
 	for _, hash := range hold {
 		calls = append(calls, rpc.DownloadCustomSet(hash, queuedKey, "1"), rpc.Call{Method: "d.stop", Params: []any{hash}})
 	}
+	if len(hold) != 0 {
+		replies, err := s.writeQueue(ctx, config, calls)
+		s.markReconcile(hold)
+		return queueResultError(replies, err)
+	}
 	for _, hash := range start {
-		calls = append(calls, rpc.DownloadCustomSet(hash, queuedKey, ""), rpc.Call{Method: "d.start", Params: []any{hash}})
+		calls = append(calls, rpc.Call{Method: "d.start", Params: []any{hash}})
+		if s.queue.starting == nil {
+			s.queue.starting = make(map[string]struct{})
+		}
+		s.queue.starting[hash] = struct{}{}
 	}
 	replies, err := s.writeQueue(ctx, config, calls)
-	if len(replies) != 0 {
-		s.markReconcile(hold)
-		s.markReconcile(start)
+	s.markReconcile(start)
+	// Keep failed or unconfirmed starts eligible. Clear the waiting flag
+	// only for confirmed starts, so a transient fault cannot strand a row.
+	clears := make([]rpc.Call, 0, len(replies))
+	for i, reply := range replies {
+		if reply.Fault == nil {
+			clears = append(clears, rpc.DownloadCustomSet(start[i], queuedKey, ""))
+		} else {
+			delete(s.queue.starting, start[i])
+		}
 	}
+	if err != nil {
+		return err
+	}
+	confirmed, clearErr := s.writeQueue(ctx, config, clears)
+	return errors.Join(queueResultError(replies, nil), queueResultError(confirmed, clearErr))
+}
+
+func queueResultError(replies []rpc.Result, err error) error {
 	if err != nil {
 		return err
 	}

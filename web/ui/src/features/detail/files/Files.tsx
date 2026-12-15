@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { aria } from "../../../components/aria";
 import { Menu, type MenuItem } from "../../../components/Menu";
 import { ProgressBar, progressLabel } from "../../../components/Progress";
@@ -6,10 +6,12 @@ import { toast } from "../../../components/Toast";
 import { api, ApiError } from "../../../lib/api";
 import { actionsAvailable, filesAvailable, noFilesReason } from "../../../lib/actions";
 import { downloadFile, downloadFolder } from "../../../lib/download";
+import { isArchive, requestExtraction } from "../../../lib/extract";
 import { Icon } from "../../../components/Icon";
 import type { File } from "../../../lib/live/protocol";
 import { bytes } from "../../../lib/table/format";
 import { createWindow } from "../common";
+import { isMediaName, MediaInfoDialog, type MediaFile } from "./MediaInfo";
 import { buildTree, flatten, type FileNode, type Priority } from "./tree";
 
 const rowHeight = 26;
@@ -27,6 +29,8 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
   const [selected, setSelected] = createSignal<Set<string>>(new Set(), { ownedWrite: true });
   const [cursor, setCursor] = createSignal<string | null>(null, { ownedWrite: true });
   const [menu, setMenu] = createSignal<{ x: number; y: number } | null>(null, { ownedWrite: true });
+  const [mediaFile, setMediaFile] = createSignal<MediaFile | null>(null, { ownedWrite: true });
+  createEffect(() => props.hash, () => { setMediaFile(null); });
   // Priorities set here show until a poll confirms them, or for 5 s.
   const [pending, setPending] = createSignal<Map<number, { priority: Level; at: number }>>(new Map(), { ownedWrite: true });
   createEffect(
@@ -98,6 +102,17 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
     if (!event.shiftKey) setCursor(node.key);
   };
 
+  const mediaProblem = (node: FileNode | undefined) => !node || node.children.length || node.files.length !== 1
+    ? "Select one file."
+    : !filesAvailable() ? noFilesReason : node.done < node.size ? "Wait for the file to finish downloading." : "";
+  const inspect = (node: FileNode | undefined) => {
+    if (node && !mediaProblem(node)) setMediaFile({ hash: props.hash, index: node.files[0], name: node.name });
+  };
+  const inspectTarget = () => {
+    const chosen = targets();
+    return chosen.length === 1 ? chosen[0] : undefined;
+  };
+
   const keydown = (event: KeyboardEvent) => {
     const list = rows();
     if (!list.length) return;
@@ -117,6 +132,7 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
     else if (event.key === "ArrowRight") toggle(node, true);
     else if (event.key === "ArrowLeft") toggle(node, false);
     else if (event.key === "Enter") toggle(node);
+    else if (!event.ctrlKey && !event.metaKey && !event.altKey && key === "i") inspect(inspectTarget() ?? (selected().size === 0 ? node : undefined));
     else if (!event.ctrlKey && !event.metaKey && levels.some((l) => l.key.toLowerCase() === key)) void setPriority(levels.find((l) => l.key.toLowerCase() === key)!.id);
     else return;
     event.preventDefault();
@@ -125,6 +141,12 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
 
   const menuItems = (): MenuItem[] => [
     ...levels.map((l) => ({ id: l.id, label: `Priority: ${l.label}`, shortcut: l.key, disabled: !actionsAvailable(), onSelect: () => setPriority(l.id) })),
+    { id: "media-info", label: "MediaInfo", shortcut: "I", disabled: !!mediaProblem(inspectTarget()), onSelect: () => inspect(inspectTarget()) },
+    {
+      id: "extract", label: "Extract now",
+      disabled: !actionsAvailable() || !filesAvailable() || !targets().some((node) => node.files.some((i) => isArchive(files()[i]?.path ?? ""))),
+      onSelect: () => void requestExtraction(props.hash, [...new Set(targets().flatMap((node) => node.files))]),
+    },
   ];
 
   return (
@@ -135,7 +157,7 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
         <span role="columnheader">Progress</span>
         <span role="columnheader" class="cell-right">Done</span>
         <span role="columnheader">Priority</span>
-        <span role="columnheader" class="visually-hidden">Download</span>
+        <span role="columnheader" class="visually-hidden">File actions</span>
       </div>
       <div class="detail-track" role="none" style={{ height: `${rows().length * rowHeight}px` }}>
         <For each={visible()} keyed={false}>
@@ -201,6 +223,13 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
                   )}
                 </span>
                 <span role="gridcell" class="file-download-cell">
+                  {!folder() && isMediaName(node().name) && (
+                    <button type="button" class="file-download" tabindex={-1} disabled={!!mediaProblem(node())}
+                      aria-label={`MediaInfo for ${node().name}`} title={mediaProblem(node()) || "MediaInfo"}
+                      onClick={(e) => { e.stopPropagation(); inspect(node()); }}>
+                      <Icon name="info" size={13} />
+                    </button>
+                  )}
                   {(folder() || fraction() >= 1) && (
                     <button
                       type="button"
@@ -224,7 +253,10 @@ export function FilesTab(props: { hash: string; files: readonly File[] }) {
           }}
         </For>
       </div>
-      {menu() && <Menu label="File priority" x={menu()!.x} y={menu()!.y} items={menuItems()} onClose={() => setMenu(null)} />}
+      {menu() && <Menu label="File actions" x={menu()!.x} y={menu()!.y} items={menuItems()} onClose={() => setMenu(null)} />}
+      <Show when={mediaFile()?.hash === props.hash && mediaFile()} keyed>
+        {(file) => <MediaInfoDialog file={file} onClose={() => setMediaFile(null)} />}
+      </Show>
     </div>
   );
 }

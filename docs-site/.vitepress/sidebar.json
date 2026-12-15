@@ -27,6 +27,8 @@
   "console": {
     "text": "Web console",
     "items": [
+      {"text": "System Log", "link": "/console/system-log"},
+      {"text": "Diagnostics", "link": "/console/diagnostics"},
       {
         "text": "The torrent list",
         "link": "/console/"
@@ -50,6 +52,10 @@
       {
         "text": "Statistics",
         "link": "/console/statistics"
+      },
+      {
+        "text": "Traffic and Torrent History",
+        "link": "/console/activity"
       },
       {
         "text": "Keyboard shortcuts",
@@ -104,6 +110,22 @@
       {
         "text": "Watched folders",
         "link": "/automation/watched-folders"
+      },
+      {
+        "text": "RSS subscriptions",
+        "link": "/automation/rss"
+      },
+      {
+        "text": "Disk space warnings",
+        "link": "/automation/disk-space"
+      },
+      {
+        "text": "AutoExtract",
+        "link": "/automation/autoextract"
+      },
+      {
+        "text": "Transfer scheduler",
+        "link": "/automation/transfer-scheduler"
       },
       {
         "text": "The download queue",

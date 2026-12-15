@@ -28,6 +28,14 @@ test("the Why? tab explains each state and offers the fix (E30.3)", async ({ pag
   await ready(page);
   await upload(page, name, data);
   const { values: before } = await call<{ values: Record<string, unknown> }>(page, "GET", "settings");
+  const queue = {
+    "rstorrent.queue.enabled": before["rstorrent.queue.enabled"],
+    "rstorrent.queue.max_downloads": before["rstorrent.queue.max_downloads"],
+    "rstorrent.queue.max_seeds": before["rstorrent.queue.max_seeds"],
+    "rstorrent.queue.slow_kib": before["rstorrent.queue.slow_kib"],
+    "rstorrent.queue.slow_minutes": before["rstorrent.queue.slow_minutes"],
+  };
+  await setSettings(page, { ...queue, "rstorrent.queue.enabled": true, "rstorrent.queue.max_downloads": 1 });
   try {
     // Stopped: the fix is Start, and starting it changes the answer.
     await page.getByPlaceholder("Filter torrents…").fill(name);
@@ -39,6 +47,11 @@ test("the Why? tab explains each state and offers the fix (E30.3)", async ({ pag
     expect(await serious(page, ".detail")).toEqual([]);
     await answers(page).first().getByRole("button", { name: "Start" }).click();
     await expect(answers(page).first()).not.toContainText("Stopped.");
+    // The queue is full, so Start queues it until Force start skips the queue.
+    await expect(answers(page).first()).toContainText("Waiting in the queue");
+    await expect(answers(page).first().getByRole("button", { name: "Force start" })).toBeVisible();
+    await answers(page).first().getByRole("button", { name: "Force start" }).click();
+    await expect(answers(page).first()).not.toContainText("Waiting in the queue");
     // The mock connects it to peers but no seeds.
     await expect(answers(page).first()).toContainText(/WarningConnected to \d+ peers, but none of them has a complete copy/);
     // Every file skipped: the fix opens the Files tab.
@@ -86,6 +99,7 @@ test("the Why? tab explains each state and offers the fix (E30.3)", async ({ pag
     await expect(page).toHaveURL(/\/settings\/bandwidth$/);
     await page.goBack();
   } finally {
+    await setSettings(page, queue);
     await setSettings(page, { "rstorrent.alt.schedule": before["rstorrent.alt.schedule"], "rstorrent.alt.enabled": before["rstorrent.alt.enabled"] });
     await setSettings(page, { "throttle.global_down.max_rate": before["throttle.global_down.max_rate"] });
     // Leave General as the remembered tab for the other specs.

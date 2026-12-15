@@ -40,7 +40,7 @@ async function errorFrom(response: Response): Promise<ApiError> {
 }
 
 /** Sends a JSON request. Mutations carry the session's CSRF token. */
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = {};
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
@@ -52,6 +52,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
     credentials: "same-origin",
     cache: "no-store",
+    signal: init.signal,
   });
   if (!response.ok) throw await errorFrom(response);
   if (response.status === 204) return undefined as T;

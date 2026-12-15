@@ -38,6 +38,15 @@
   font-size: var(--type-control);
 }
 .statusbar-link { color: var(--text-muted); }
+.disk-space-banner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+  border-color: var(--status-warn);
+}
+.disk-space-banner > span { min-width: 0; overflow-wrap: anywhere; }
+.disk-space-banner > a { flex: none; color: inherit; text-decoration: underline; }
 
 /* Port check (E32.3). */
 .port-state {

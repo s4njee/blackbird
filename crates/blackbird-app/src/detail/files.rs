@@ -45,7 +45,21 @@ impl DetailPane {
                 .child("Loading files…")
                 .into_any_element();
         }
+        if let Some(media) = &self.media {
+            return self.media_panel(media, p, cx).into_any_element();
+        }
         let n = self.tree.len();
+        let selected_file = if self.paths.any() && self.file_sel.len() == 1 {
+            self.tree.nodes.iter().find_map(|node| match node.kind {
+                Kind::File(i) if self.file_sel.contains(&node.path) => self
+                    .files
+                    .get(i)
+                    .map(|file| (i, file.completed_chunks >= file.size_chunks)),
+                _ => None,
+            })
+        } else {
+            None
+        };
         div()
             .flex_1()
             .min_h_0()
@@ -62,6 +76,9 @@ impl DetailPane {
             .child(
                 div()
                     .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_between()
                     .px(px(8.))
                     .py(px(2.))
                     .border_t_1()
@@ -77,7 +94,21 @@ impl DetailPane {
                         } else {
                             format!(" · {} selected", self.file_sel.len())
                         }
-                    )),
+                    ))
+                    .when_some(selected_file, |d, (index, complete)| {
+                        d.child(if complete {
+                            super::small_button("file-media", "MediaInfo", false, p)
+                                .debug_selector(|| "file-media".into())
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.inspect_file(index, cx)),
+                                )
+                                .into_any_element()
+                        } else {
+                            div()
+                                .child("MediaInfo available when complete")
+                                .into_any_element()
+                        })
+                    }),
             )
             .into_any_element()
     }
@@ -227,6 +258,7 @@ impl DetailPane {
                     });
                 let r = div()
                     .id(("file", row))
+                    .debug_selector(move || format!("file-row-{row}"))
                     .w_full()
                     .flex()
                     .h(px(FILE_ROW))
@@ -318,8 +350,30 @@ impl DetailPane {
         if self.paths.any() {
             if single_file {
                 items.push(MenuItem::new("open", "Open file"));
+                let complete = files
+                    .first()
+                    .and_then(|&i| self.files.get(i))
+                    .is_some_and(|file| file.completed_chunks >= file.size_chunks);
+                let label = if complete {
+                    "MediaInfo"
+                } else {
+                    "MediaInfo (finish downloading first)"
+                };
+                items.push(MenuItem::new("media-info", label).disabled(!complete));
             }
             items.push(MenuItem::new("reveal", "Show in folder"));
+            if files.iter().any(|&i| {
+                self.files.get(i).is_some_and(|f| {
+                    let path = f.path.to_ascii_lowercase();
+                    path.ends_with(".zip")
+                        || path.ends_with(".rar")
+                        || path.rsplit_once(".r").is_some_and(|(_, digits)| {
+                            digits.len() == 2 && digits.bytes().all(|c| c.is_ascii_digit())
+                        })
+                })
+            }) {
+                items.push(MenuItem::new("extract", "Extract now"));
+            }
         }
         items.push(MenuItem::new("copy", "Copy path"));
         self.open_menu(items, ev.position, window, cx, move |this, id, cx| {
@@ -332,6 +386,18 @@ impl DetailPane {
             if let Some(pr) = prio {
                 this.set_files_priority(&files, pr);
                 cx.notify();
+                return;
+            }
+            if id == "extract" {
+                if let Some(hash) = this.focused {
+                    cx.emit(super::DetailEvent::Extract(hash, files.clone()));
+                }
+                return;
+            }
+            if id == "media-info" {
+                if let [index] = files.as_slice() {
+                    this.inspect_file(*index, cx);
+                }
                 return;
             }
             let Some(&node) = nodes.first() else { return };

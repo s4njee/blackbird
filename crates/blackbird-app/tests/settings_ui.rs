@@ -42,10 +42,15 @@ fn settings_toggle_preferences_and_close(cx: &mut TestAppContext) {
     for tab in [
         "set-nav-General",
         "set-nav-Transfers",
+        "set-nav-Schedule",
         "set-nav-Network",
         "set-nav-Servers",
         "set-nav-Notifications",
         "set-nav-Advanced",
+        "set-nav-System Log",
+        "set-nav-Diagnostics",
+        "set-nav-Activity",
+        "set-nav-RSS",
     ] {
         assert!(cx.debug_bounds(tab).is_some(), "{tab}");
     }
@@ -75,6 +80,14 @@ fn settings_toggle_preferences_and_close(cx: &mut TestAppContext) {
         !shell.read_with(cx, |s, cx| s.table.read(cx).model.faceted),
         "applies to the table at once"
     );
+
+    let notifications = cx.debug_bounds("set-nav-Notifications").unwrap();
+    cx.simulate_click(notifications.center(), Modifiers::none());
+    let disk = cx
+        .debug_bounds("set-notify-disk")
+        .expect("disk warnings preference");
+    cx.simulate_click(disk.center(), Modifiers::none());
+    assert!(!shell.read_with(cx, |s, _| s.state.notify_disk));
 
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();

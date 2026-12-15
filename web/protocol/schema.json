@@ -1190,6 +1190,68 @@
         "priority"
       ]
     },
+    "DiskSpaceSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "automatic": { "type": "boolean" },
+        "minimumGiB": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "minimumPercent": { "type": "integer", "minimum": 0, "maximum": 99 },
+        "folders": { "type": "array", "items": { "type": "string" }, "maxItems": 24 }
+      },
+      "required": ["enabled", "automatic", "minimumGiB", "minimumPercent", "folders"]
+    },
+    "DiskSpaceVolume": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "paths": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "status": { "enum": ["ok", "low", "unavailable"] },
+        "free": { "type": ["integer", "null"], "minimum": 0 },
+        "total": { "type": ["integer", "null"], "minimum": 0 }
+      },
+      "required": ["id", "paths", "status", "free", "total"]
+    },
+    "DiskSpaceView": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "settings": { "$ref": "#/definitions/DiskSpaceSettings" },
+        "checked": { "type": "string", "format": "date-time" },
+        "volumes": { "type": "array", "items": { "$ref": "#/definitions/DiskSpaceVolume" } }
+      },
+      "required": ["settings", "volumes"]
+    },
+    "MediaInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "tracks": { "type": "array", "items": { "$ref": "#/definitions/MediaTrack" } },
+        "truncated": { "type": "boolean" }
+      },
+      "required": ["name", "tracks", "truncated"]
+    },
+    "MediaTrack": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "fields": { "type": "array", "items": { "$ref": "#/definitions/MediaField" } }
+      },
+      "required": ["title", "fields"]
+    },
+    "MediaField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "value": { "type": "string" }
+      },
+      "required": ["label", "value"]
+    },
     "Magnet": {
       "type": "object",
       "additionalProperties": false,
@@ -2748,6 +2810,604 @@
         "torrents"
       ]
     },
+    "TrafficRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "period": {
+          "type": "string"
+        },
+        "downloaded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uploaded": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "period",
+        "downloaded",
+        "uploaded"
+      ]
+    },
+    "TrafficGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "downloaded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uploaded": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "downloaded",
+        "uploaded"
+      ]
+    },
+    "TrafficReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "retained": {
+          "type": "boolean"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "period": {
+          "enum": [
+            "day",
+            "month",
+            "year"
+          ]
+        },
+        "group": {
+          "enum": [
+            "total",
+            "label",
+            "tracker"
+          ]
+        },
+        "filtered": {
+          "type": "boolean"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TrafficRow"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TrafficGroup"
+          }
+        }
+      },
+      "required": [
+        "retained",
+        "period",
+        "group",
+        "filtered",
+        "rows",
+        "groups"
+      ]
+    },
+    "TorrentActivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kind": {
+          "enum": [
+            "added",
+            "completed",
+            "removed"
+          ]
+        },
+        "hash": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "tracker": {
+          "type": "string"
+        },
+        "live": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "at",
+        "kind",
+        "hash",
+        "name",
+        "label",
+        "tracker"
+      ]
+    },
+    "TorrentHistory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "retained": {
+          "type": "boolean"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TorrentActivity"
+          }
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "trackers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "retained",
+        "entries",
+        "labels",
+        "trackers",
+        "total"
+      ]
+    },
+    "RSSRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "match": {
+          "enum": [
+            "words",
+            "regex"
+          ]
+        },
+        "include": {
+          "type": "string"
+        },
+        "exclude": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "start": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "enabled",
+        "match",
+        "include",
+        "start"
+      ]
+    },
+    "RSSFeed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "intervalMinutes": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 1440
+        },
+        "includeExisting": {
+          "type": "boolean"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RSSRule"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "url",
+        "enabled",
+        "intervalMinutes",
+        "includeExisting",
+        "rules"
+      ]
+    },
+    "RSSSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "feeds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RSSFeed"
+          }
+        }
+      },
+      "required": [
+        "feeds"
+      ]
+    },
+    "RSSView": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "feeds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RSSFeed"
+          }
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RSSStatus"
+          }
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RSSActivity"
+          }
+        }
+      },
+      "required": [
+        "feeds",
+        "statuses",
+        "history"
+      ]
+    },
+    "RSSStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "feedId": {
+          "type": "string"
+        },
+        "checked": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "error": {
+          "type": "string"
+        },
+        "initialized": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "feedId",
+        "initialized"
+      ]
+    },
+    "RSSActivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "feedId": {
+          "type": "string"
+        },
+        "feed": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "added",
+            "duplicate",
+            "skipped",
+            "failed"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "feedId",
+        "feed",
+        "title",
+        "status",
+        "message"
+      ]
+    },
+    "RSSPreviewItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "download": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "title",
+        "download"
+      ]
+    },
+    "RSSPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RSSPreviewItem"
+          }
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "SystemLogEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "enum": [
+            "blackbird",
+            "automation",
+            "audit",
+            "rtorrent-rpc",
+            "rtorrent"
+          ]
+        },
+        "level": {
+          "enum": [
+            "info",
+            "warn",
+            "error"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "jobId": {
+          "type": "string"
+        },
+        "approximateTime": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "at",
+        "source",
+        "level",
+        "message",
+        "summary"
+      ]
+    },
+    "SystemLog": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SystemLogEntry"
+          }
+        },
+        "hostLog": {
+          "type": "string"
+        },
+        "retained": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entries",
+        "hostLog",
+        "retained"
+      ]
+    },
+    "DiagnosticCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "warning",
+            "failure",
+            "unavailable"
+          ]
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "next": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "group",
+        "label",
+        "status",
+        "evidence",
+        "next"
+      ]
+    },
+    "DiagnosticReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DiagnosticCheck"
+          }
+        },
+        "redacted": {
+          "type": "string"
+        },
+        "externalPortCheck": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "at",
+        "checks",
+        "redacted",
+        "externalPortCheck"
+      ]
+    },
+    "TransferSchedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "timezone": {"type": "string"},
+        "profiles": {"type": "array", "maxItems": 3, "items": {"$ref": "#/definitions/TransferRateProfile"}},
+        "hours": {
+          "type": "array",
+          "minItems": 168,
+          "maxItems": 168,
+          "items": {"enum": ["legacy", "normal", "alternative", "seed", "pause", "limit1", "limit2", "limit3"]}
+        }
+      },
+      "required": ["enabled", "timezone", "hours"]
+    },
+    "TransferRateProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 40},
+        "downKiB": {"type": "integer", "minimum": 0, "maximum": 1000000000},
+        "upKiB": {"type": "integer", "minimum": 0, "maximum": 1000000000}
+      },
+      "required": ["name", "downKiB", "upKiB"]
+    },
+    "TransferScheduleStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schedule": {"$ref": "#/definitions/TransferSchedule"},
+        "active": {"enum": ["legacy", "normal", "alternative", "seed", "pause", "limit1", "limit2", "limit3"]},
+        "nextAt": {"type": "string", "format": "date-time"},
+        "nextMode": {"enum": ["legacy", "normal", "alternative", "seed", "pause", "limit1", "limit2", "limit3"]}
+      },
+      "required": ["schedule", "active"]
+    },
     "WatchFolder": {
       "type": "object",
       "additionalProperties": false,
@@ -2772,6 +3432,18 @@
           },
           "maxItems": 32
         },
+        "completedDestination": {
+          "type": "string"
+        },
+        "recursive": {
+          "type": "boolean"
+        },
+        "mirrorPath": {
+          "type": "boolean"
+        },
+        "labelFromPath": {
+          "type": "boolean"
+        },
         "start": {
           "type": "boolean"
         },
@@ -2782,6 +3454,93 @@
       "required": [
         "path",
         "start"
+      ]
+    },
+    "WatchPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "$ref": "#/definitions/WatchFolder"
+        },
+        "relativePath": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "folder",
+        "relativePath"
+      ]
+    },
+    "WatchRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "type": "string"
+        },
+        "completedDestination": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "WatchImport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "completedDestination": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "folder",
+        "file",
+        "status",
+        "message"
+      ]
+    },
+    "WatchHistory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "imports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/WatchImport"
+          }
+        }
+      },
+      "required": [
+        "imports"
       ]
     },
     "WatchFolders": {

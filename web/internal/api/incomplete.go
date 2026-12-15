@@ -94,12 +94,12 @@ func (s *Server) dataExists(dir, name string) bool {
 
 // rememberIncomplete hands a torrent loaded into the incomplete folder to
 // the rule that reports its move.
-func (s *Server) rememberIncomplete(hash, incomplete, final string) {
+func (s *Server) rememberIncomplete(ctx context.Context, hash, incomplete, final string) {
 	if s.automation == nil {
 		return
 	}
 	pending := automation.PendingMove{Incomplete: incomplete, Final: final, Added: time.Now().Unix()}
-	if err := s.automation.Remember(automation.IncompleteRule, automation.PendingKey(hash), pending); err != nil {
+	if err := s.automation.RememberContext(ctx, automation.IncompleteRule, automation.PendingKey(hash), pending); err != nil {
 		s.log.Warn("remember incomplete download", "hash", hash, "error", err)
 	}
 }

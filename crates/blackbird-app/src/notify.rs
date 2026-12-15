@@ -6,7 +6,6 @@
 //!   notification server supports actions. Several at once: a count and the first names.
 //! - **Error**: a torrent went into an error state.
 //! - **Trackers failing**: every enabled tracker of a torrent started failing.
-//! - **Disk almost full**: the downloads disk passed 90% (again once it went below 88%).
 //! - **Connection lost**: a server that was connected dropped.
 //!
 //! Each is a preference; a sound is optional. Notifications wait 10 s after connecting, so
@@ -25,7 +24,6 @@ pub struct Prefs {
     pub complete: bool,
     pub errors: bool,
     pub trackers: bool,
-    pub disk: bool,
     pub connection: bool,
     pub sound: bool,
 }
@@ -60,8 +58,6 @@ pub struct Watch {
     pub after: Option<Instant>,
     failing: HashSet<InfoHash>,
     was_connected: bool,
-    disk_armed: bool,
-    disk_checked: Option<Instant>,
 }
 
 impl Watch {
@@ -69,7 +65,6 @@ impl Watch {
     pub fn connected(&mut self) {
         self.after = Some(Instant::now() + Duration::from_secs(10));
         self.was_connected = true;
-        self.disk_armed = true;
     }
 
     fn live(&self) -> bool {
@@ -187,29 +182,6 @@ impl Watch {
         }
         notes
     }
-
-    /// The downloads disk's use (0–1): a note when it passes 90%, at most once a minute.
-    pub fn disk(&mut self, path: &str, used: f32, prefs: &Prefs) -> Option<Note> {
-        if self
-            .disk_checked
-            .is_some_and(|t| t.elapsed() < Duration::from_secs(60))
-        {
-            return None;
-        }
-        self.disk_checked = Some(Instant::now());
-        if used < 0.88 {
-            self.disk_armed = true;
-            return None;
-        }
-        if used < 0.90 || !std::mem::take(&mut self.disk_armed) || !prefs.disk {
-            return None;
-        }
-        Some(Note {
-            title: "Disk almost full".into(),
-            body: format!("{path} is {:.0}% full", used * 100.),
-            location: None,
-        })
-    }
 }
 
 fn names(store: &Store, ids: &[blackbird_core::store::RowId]) -> String {
@@ -312,7 +284,6 @@ mod tests {
             complete: true,
             errors: true,
             trackers: true,
-            disk: true,
             connection: true,
             sound: false,
         }
@@ -362,7 +333,6 @@ mod tests {
         Watch {
             after: Some(Instant::now() - Duration::from_secs(1)),
             was_connected: true,
-            disk_armed: true,
             ..Default::default()
         }
     }
@@ -455,22 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn disk_and_connection_rules() {
-        let mut w = live();
-        assert!(w.disk("/downloads", 0.85, &prefs()).is_none());
-        w.disk_checked = None;
-        let n = w.disk("/downloads", 0.93, &prefs()).expect("over 90%");
-        assert_eq!(n.body, "/downloads is 93% full");
-        w.disk_checked = None;
-        assert!(w.disk("/downloads", 0.95, &prefs()).is_none(), "once");
-        w.disk_checked = None;
-        assert!(w.disk("/downloads", 0.80, &prefs()).is_none());
-        w.disk_checked = None;
-        assert!(
-            w.disk("/downloads", 0.91, &prefs()).is_some(),
-            "re-armed below 88%"
-        );
-
+    fn connection_warnings_only_fire_once_per_drop() {
         let mut w = live();
         let n = w.lost("seedbox", "connection refused", &prefs()).unwrap();
         assert_eq!(n.title, "Lost connection to seedbox");

@@ -30,11 +30,12 @@ type PollIntervals struct {
 }
 
 type Config struct {
-	Intervals     PollIntervals
-	Logger        *slog.Logger
-	OnUpdate      func(Update) // Called serially outside engine locks. Return promptly.
-	PersistEvents bool
-	QueueOwner    string // Local instance identity supplied by the lease coordinator.
+	Intervals        PollIntervals
+	Logger           *slog.Logger
+	OnUpdate         func(Update) // Called serially outside engine locks. Return promptly.
+	PersistEvents    bool
+	QueueOwner       string // Local instance identity supplied by the lease coordinator.
+	ManageQueueLease bool   // Coordinate ownership with other clients on the daemon.
 }
 
 type DetailTab uint8
@@ -114,22 +115,23 @@ type Engine struct {
 	dial   func(context.Context) (sessionRPC, error)
 	wake   chan struct{}
 
-	mu          sync.RWMutex
-	running     bool
-	connection  ConnectionState
-	commands    []queuedCommand
-	nextCommand uint64
-	store       *Store
-	browsers    map[string]Interest
-	globals     GlobalStats
-	stats       PollStats
-	history     rateHistory
-	events      *eventLog
-	modelLoaded bool
-	queueConfig QueueConfig
-	queueLease  QueueLease
-	refresh     atomic.Bool
-	tiers       map[string]TierStat
+	mu               sync.RWMutex
+	running          bool
+	connection       ConnectionState
+	commands         []queuedCommand
+	nextCommand      uint64
+	store            *Store
+	browsers         map[string]Interest
+	globals          GlobalStats
+	stats            PollStats
+	history          rateHistory
+	events           *eventLog
+	modelLoaded      bool
+	transferSchedule *TransferSchedule
+	queueConfig      QueueConfig
+	queueLease       QueueLease
+	refresh          atomic.Bool
+	tiers            map[string]TierStat
 }
 
 // Refresh asks for a full inventory poll now, e.g. after adding torrents
@@ -245,6 +247,9 @@ type scheduler struct {
 	refreshFull               bool
 	refreshStatic             bool
 	queue                     queueRunner
+	transferConfig            *TransferSchedule
+	transferMode              ScheduleMode
+	transferNext              time.Time
 }
 
 func (s *scheduler) run(ctx context.Context) error {
@@ -339,6 +344,12 @@ func (s *scheduler) run(ctx context.Context) error {
 		}
 		if !now.Before(tick) {
 			updated := time.Now()
+			if err := s.soft("Queue lease", s.refreshQueueLease(ctx, updated)); err != nil {
+				return err
+			}
+			if err := s.soft("Transfer schedule", s.runTransferSchedule(ctx, updated)); err != nil {
+				return err
+			}
 			if err := s.soft("Queue", s.runQueue(ctx, updated)); err != nil {
 				return err
 			}

@@ -7,8 +7,10 @@ import { DropOverlay } from "../features/add/DropOverlay";
 import { Main } from "../features/layout/Main";
 import { NotFound } from "../features/layout/Pages";
 import { SettingsPage } from "../features/settings/Settings";
+import { TrafficPage, TorrentHistoryPage } from "../features/stats/Activity";
 import { StatsPage } from "../features/stats/Stats";
 import { ConnectionBanner } from "../features/statusbar/StatusBar";
+import { DiskSpaceBanner } from "../features/statusbar/DiskSpaceBanner";
 import { TopBar } from "../features/topbar/TopBar";
 import { basePath, loadSession, session } from "../lib/api";
 import { toastworthy } from "../lib/actions";
@@ -30,6 +32,8 @@ const Router = createRouter({
     { path: "/add", component: AddRoute },
     { path: "/settings/:section?", component: SettingsPage },
     { path: "/stats", component: StatsPage },
+    { path: "/traffic", component: TrafficPage },
+    { path: "/torrent-history", component: TorrentHistoryPage },
     { path: "/login", component: Login },
     ...(withGallery ? [{ path: "/dev/gallery", component: Gallery }] : []),
     { path: "*404", component: NotFound },
@@ -102,6 +106,7 @@ function Shell(props: { children?: JSX.Element }) {
           <div class="app">
             <TopBar />
             <ConnectionBanner />
+            <DiskSpaceBanner />
             {props.children}
             <Dialogs />
             <DropOverlay />

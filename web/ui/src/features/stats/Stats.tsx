@@ -6,6 +6,7 @@ import type { Stats } from "../../lib/live/protocol";
 import { bit } from "../../lib/live/store";
 import { countFacets } from "../../lib/table/facets";
 import { StatusBar } from "../statusbar/StatusBar";
+import { StatisticsNav } from "./Activity";
 import { Storage } from "./Storage";
 import { Throughput } from "./Throughput";
 import { statCards } from "./model";
@@ -45,6 +46,7 @@ export function StatsPage() {
     <div class="page">
       <div class="page-body stats-page">
         <div class="stats-dashboard">
+          <StatisticsNav page="stats" />
           <h1>Statistics</h1>
           <dl class="stats-cards">
             <For each={cards()} keyed={(item) => item.label}>

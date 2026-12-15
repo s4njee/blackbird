@@ -1,14 +1,16 @@
 //! The Add dialog's file tree and duplicate handling (plan E6.1).
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
+use std::rc::Rc;
 
-use blackbird_app::add_dialog::{AddContext, AddDialog, AddItem, Mode};
+use blackbird_app::add_dialog::{AddContext, AddDialog, AddEvent, AddItem, Mode};
 use blackbird_app::theme::{AppTheme, ThemeChoice};
 use blackbird_core::bencode::Bencode;
 use blackbird_core::torrent::TorrentInfo;
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
-use rtorrent_rpc::cmd::FilePriority;
+use rtorrent_rpc::cmd::{FilePriority, LoadOption};
 
 /// A multi-file torrent: `disc1/a.flac`, `disc1/b.flac`, `cover.jpg`.
 fn torrent() -> (Vec<u8>, TorrentInfo) {
@@ -43,7 +45,11 @@ fn torrent() -> (Vec<u8>, TorrentInfo) {
     (bytes, info)
 }
 
-fn open(cx: &mut TestAppContext, duplicate: bool) -> (Entity<AddDialog>, &mut VisualTestContext) {
+fn open(
+    cx: &mut TestAppContext,
+    duplicate: bool,
+    count: usize,
+) -> (Entity<AddDialog>, &mut VisualTestContext) {
     cx.update(|cx| {
         let theme = AppTheme::resolve(ThemeChoice::Navy, true);
         mkit::core::theme::set_theme(cx, theme.mkit());
@@ -66,11 +72,14 @@ fn open(cx: &mut TestAppContext, duplicate: bool) -> (Entity<AddDialog>, &mut Vi
             HashMap::new()
         },
     };
-    let items = vec![AddItem::Torrent {
-        path: Some(PathBuf::from("album.torrent")),
-        bytes,
-        info,
-    }];
+    let items = vec![
+        AddItem::Torrent {
+            path: Some(PathBuf::from("album.torrent")),
+            bytes,
+            info,
+        };
+        count
+    ];
     let (dialog, cx) = cx
         .add_window_view(|window, cx| AddDialog::new(Mode::Files, items, vec![], ctx, window, cx));
     cx.run_until_parked();
@@ -79,7 +88,7 @@ fn open(cx: &mut TestAppContext, duplicate: bool) -> (Entity<AddDialog>, &mut Vi
 
 #[gpui::test]
 fn folder_checkbox_skips_everything_inside(cx: &mut TestAppContext) {
-    let (dialog, cx) = open(cx, false);
+    let (dialog, cx) = open(cx, false, 1);
     // Rows: disc1, a.flac, b.flac, cover.jpg (folders first).
     let check = cx
         .debug_bounds("add-file-check-0")
@@ -98,7 +107,7 @@ fn folder_checkbox_skips_everything_inside(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn duplicates_offer_to_merge_new_trackers(cx: &mut TestAppContext) {
-    let (dialog, cx) = open(cx, true);
+    let (dialog, cx) = open(cx, true, 1);
     let add = cx.debug_bounds("add-ok").unwrap();
     cx.simulate_click(add.center(), Modifiers::none());
     assert_eq!(
@@ -110,4 +119,37 @@ fn duplicates_offer_to_merge_new_trackers(cx: &mut TestAppContext) {
         cx.debug_bounds("add-merge").is_some(),
         "Merge trackers is offered"
     );
+}
+
+#[gpui::test]
+fn backspace_edits_save_path_for_a_batch(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        blackbird_app::actions::bind(cx);
+        blackbird_app::prompt::bind(cx);
+        cx.bind_keys(mkit::text_field::default_key_bindings());
+    });
+    let (dialog, cx) = open(cx, false, 10);
+    let directories = Rc::new(RefCell::new(Vec::new()));
+    let seen = directories.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&dialog, move |_, event: &AddEvent, _| {
+            if let AddEvent::Add(requests, _) = event {
+                seen.borrow_mut().extend(
+                    requests
+                        .iter()
+                        .flat_map(|request| &request.options)
+                        .filter_map(|option| match option {
+                            LoadOption::Directory(path) => Some(path.clone()),
+                            _ => None,
+                        }),
+                );
+            }
+        })
+        .detach();
+    });
+
+    cx.simulate_input("/downloads/PS2x");
+    cx.simulate_keystrokes("backspace enter");
+
+    assert_eq!(*directories.borrow(), vec!["/downloads/PS2"; 10]);
 }

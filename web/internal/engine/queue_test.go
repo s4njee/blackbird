@@ -116,9 +116,45 @@ func TestQueueLeaseEnforcementAndRelease(t *testing.T) {
 	config.Enabled = false
 	e.SetQueue(config)
 	run()
-	if len(calls) != 2 || !slices.Equal(calls[0].Params, []any{"B", queuedKey, ""}) ||
-		calls[1].Method != "d.start" || calls[1].Params[0] != "B" || e.QueueState().Enforcing {
+	if len(calls) != 2 || !slices.Equal(calls[1].Params, []any{"B", queuedKey, ""}) ||
+		calls[0].Method != "d.start" || calls[0].Params[0] != "B" || e.QueueState().Enforcing {
 		t.Fatalf("disabling did not release waiting torrent: %+v", calls)
+	}
+}
+
+func TestQueueCountsStartingAndNotManuallyPaused(t *testing.T) {
+	config := QueueConfig{Enabled: true, MaxDownloads: 2}
+	entries := []queueEntry{
+		{hash: "hashing", flags: Started | Hashing, position: queueAt(1)},
+		{hash: "starting", flags: Started, position: queueAt(2)},
+		{hash: "paused", flags: Started | PausedByUs, position: queueAt(3)},
+		{hash: "waiting", flags: Queued, position: queueAt(4)},
+		{hash: "external pause", flags: Started | Open, position: queueAt(5)},
+	}
+	q := queueRunner{starting: map[string]struct{}{"starting": {}}}
+	if start, hold := q.decide(entries, config, time.Now()); len(start)+len(hold) != 0 {
+		t.Fatalf("while starting: start %v, hold %v", start, hold)
+	}
+	entries[1].flags = Started | Complete
+	if start, hold := q.decide(entries, config, time.Now()); !slices.Equal(start, []string{"waiting"}) || len(hold) != 0 {
+		t.Fatalf("after completion: start %v, hold %v", start, hold)
+	}
+}
+
+func TestQueueStartFailureKeepsWaiting(t *testing.T) {
+	e := newEngine(nil, Config{QueueOwner: "web:test"})
+	e.connection.Phase = Connected
+	cfg := QueueConfig{Enabled: true, MaxDownloads: 1}
+	e.SetQueue(cfg)
+	e.SetQueueLease(QueueLease{Owner: "web:test", ExpiresAt: time.Now().Add(time.Minute)})
+	var calls []rpc.Call
+	s := scheduler{engine: e, client: pollStub{batch: func(batch []rpc.Call, _ map[int]rpc.RowFunc) ([]rpc.Result, error) {
+		calls = append(calls, batch...)
+		return []rpc.Result{{Fault: &rpc.Fault{Message: "start failed"}}}, nil
+	}}}
+	if err := s.applyQueueDecision(t.Context(), cfg, []string{"A"}, nil); err == nil ||
+		len(calls) != 1 || calls[0].Method != "d.start" || !s.queue.needsFresh {
+		t.Fatalf("failed start should keep the marker and require reconciliation: %v, %+v", err, calls)
 	}
 }
 

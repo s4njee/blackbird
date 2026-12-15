@@ -7,7 +7,7 @@
 # Create the first user with `docker exec -it CONTAINER blackbird user add NAME`, or open the
 # setup link the log prints.
 FROM alpine:3.22.2
-RUN apk add --no-cache ca-certificates tini \
+RUN apk add --no-cache ca-certificates tini ffmpeg \
  && adduser -D -u 1000 -h /data blackbird \
  && mkdir -p /downloads && chown blackbird:blackbird /downloads
 COPY dist-docker/bin/blackbird /opt/blackbird/bin/blackbird

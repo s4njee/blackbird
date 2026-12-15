@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -15,8 +16,10 @@ import (
 	"net/url"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"blackbird/web/internal/accounting"
 	"blackbird/web/internal/auth"
 	"blackbird/web/internal/automation"
 	"blackbird/web/internal/config"
@@ -28,6 +31,7 @@ import (
 	"blackbird/web/internal/hub"
 	"blackbird/web/internal/meta"
 	"blackbird/web/internal/rpc"
+	"blackbird/web/internal/support"
 	"blackbird/web/protocol"
 	"blackbird/web/ui"
 )
@@ -50,13 +54,24 @@ type Options struct {
 
 // Server is one web console: its configuration, sign-in and routes.
 type Server struct {
-	cfg      config.Config
-	opts     Options
-	log      *slog.Logger
-	users    *auth.Users
-	sessions *auth.Sessions
-	auth     *auth.Service
-	daemon   *daemon // nil without [daemon] url
+	rss                    *rssState
+	disk                   diskMonitor
+	scheduleMu             sync.Mutex
+	cfg                    config.Config
+	opts                   Options
+	log                    *slog.Logger
+	journal                *support.Journal
+	accounting             *accounting.Ledger
+	accountWake            chan struct{}
+	accountConnection      atomic.Uint64
+	accountTried           bool
+	accountTriedGeneration uint64
+	accountHadMarker       bool
+	accountSession         string
+	users                  *auth.Users
+	sessions               *auth.Sessions
+	auth                   *auth.Service
+	daemon                 *daemon // nil without [daemon] url
 	// rtorrent supervises the rtorrent Blackbird runs itself (E35.1); nil
 	// when [daemon] url points at another one.
 	rtorrent    *managed.Supervisor
@@ -71,14 +86,16 @@ type Server struct {
 	meta *meta.Reader
 	// automation runs the server's own rules (E28.2); nil without a daemon.
 	automation *automation.Runner
+	extract    *extraction
 	// ratioCache holds rtorrent's ratio group settings for the share limits.
 	ratioCache ratioGroupCache
 	limitsRule *automation.ShareLimits
 	// downloads bounds each user's data downloads (E32.1).
-	downloads downloadLimiter
-	prefs     *prefsStore
-	observer  observer
-	handler   http.Handler
+	downloads  downloadLimiter
+	mediaSlots chan struct{}
+	prefs      *prefsStore
+	observer   observer
+	handler    http.Handler
 }
 
 func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) {
@@ -103,9 +120,21 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	if err != nil {
 		return nil, err
 	}
+	extraction, err := openExtraction(cfg.StateFile + ".extract.json")
+	if err != nil {
+		return nil, err
+	}
+	journal := support.Open(cfg.StateFile + ".system-log")
+	logger = slog.New(support.Capture(logger.Handler(), journal))
+	rss, err := openRSS(cfg.StateFile + ".rss.json")
+	if err != nil {
+		return nil, err
+	}
 	s := &Server{
-		cfg: cfg, opts: opts, log: logger, users: users, sessions: sessions, idem: newIdempotency(),
-		roots: fsops.NewRoots(cfg.DownloadRoots), state: state,
+		disk:       newDiskMonitor(),
+		mediaSlots: make(chan struct{}, 2),
+		cfg:        cfg, opts: opts, log: logger, rss: rss, journal: journal, accountWake: make(chan struct{}, 1), accountSession: rand.Text(), users: users, sessions: sessions, idem: newIdempotency(),
+		roots: fsops.NewRoots(cfg.DownloadRoots), state: state, extract: extraction,
 		prefs: &prefsStore{path: filepath.Join(filepath.Dir(cfg.Auth.UsersFile), "prefs.json")},
 	}
 	s.auth = auth.New(auth.Options{
@@ -116,11 +145,19 @@ func New(cfg config.Config, logger *slog.Logger, opts Options) (*Server, error) 
 	if err := s.connectDaemon(); err != nil {
 		return nil, err
 	}
+	s.connectAccounting()
 	if s.daemon != nil {
 		s.daemon.engine.SetQueue(state.queueConfig())
+		if stored := state.transferSchedule(); stored != nil {
+			schedule, err := engine.NewTransferSchedule(*stored)
+			if err != nil {
+				return nil, fmt.Errorf("transfer schedule: %w", err)
+			}
+			s.daemon.engine.SetTransferSchedule(schedule)
+		}
 		s.limitsRule = &automation.ShareLimits{Settings: state.shareLimits, Group: s.ratioGroup, RemoveData: s.removeDataFor}
 		runner, err := automation.New(s.source, automationExecutor{s}, s.daemon.engine.Record, state, automation.Config{Logger: logger}, s.limitsRule, automation.IncompleteMoves{MoveError: s.moveError},
-			automation.Watch{Folders: state.watchFolders, Inside: s.insideRoots, Add: s.addWatched})
+			automation.Watch{Folders: state.watchFolders, Inside: s.insideRoots, Add: s.addWatched, Resolve: s.watchRoute, Report: s.recordWatchImport})
 		if err != nil {
 			return nil, err
 		}
@@ -172,9 +209,24 @@ func (s *Server) connectDaemon() error {
 	d := &daemon{transport: transport, protocol: protocol, log: s.log}
 	d.engine = engine.New(transport, protocol, engine.Config{
 		Intervals: s.cfg.Polling.Intervals(), Logger: s.log,
+		QueueOwner: "web:" + rand.Text(), ManageQueueLease: true,
 		// The hub exists before Run starts the engine.
 		OnUpdate: func(update engine.Update) {
 			s.observer.observe(update)
+			if update.Connection != nil && update.Connection.Phase == engine.Connected {
+				s.accountConnection.Add(1)
+				s.nudgeAccounting()
+				s.rss.signal()
+			}
+			if update.Event != nil {
+				switch update.Event.Kind {
+				case engine.EventAdded, engine.EventCompleted, engine.EventRemoved:
+					s.nudgeAccounting()
+				}
+			}
+			if update.Event != nil {
+				s.journalEvent(*update.Event)
+			}
 			s.hub.Handle(update)
 			// Engine events (a completion, a command's result) may make a
 			// rule due; the runner coalesces nudges.
@@ -297,6 +349,7 @@ func (s *Server) Run(ctx context.Context) error {
 		close(rtorrentDone)
 	}
 	go s.hub.Run(background)
+	go s.runDiskSpace(background)
 	if s.daemon != nil {
 		go func() {
 			if err := s.daemon.engine.Run(background); err != nil && !errors.Is(err, context.Canceled) {
@@ -306,6 +359,9 @@ func (s *Server) Run(ctx context.Context) error {
 		go s.runAltSchedule(background)
 		go s.runPortCheck(background)
 		go s.automation.Run(background)
+		go s.runExtraction(background)
+		go s.runAccounting(background)
+		go s.runRSS(background)
 	} else {
 		s.log.Warn("no [daemon] url configured and [rtorrent] managed = false; the console shows rtorrent as disconnected")
 	}

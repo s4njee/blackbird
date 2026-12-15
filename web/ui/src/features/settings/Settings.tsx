@@ -8,21 +8,28 @@ import { href } from "../../lib/links";
 import type { SettingKey, Settings, SettingsResult, SettingValue } from "../../lib/live/protocol";
 import { Account } from "./sections/Account";
 import { Advanced } from "./sections/Advanced";
+import { AutoExtract } from "./sections/AutoExtract";
 import { Directories } from "./sections/Directories";
+import { DiskSpacePanel } from "./sections/DiskSpace";
 import { Labels } from "./sections/Labels";
 import { Tags } from "./sections/Tags";
 import { Queue } from "./sections/Queue";
+import { DiagnosticsPanel, SystemLogPanel } from "./sections/Support";
+import { RSSPanel } from "./sections/RSS";
+import { TransferScheduler } from "./sections/TransferScheduler";
 import { Seeding } from "./sections/Seeding";
 import { Interface } from "./sections/Interface";
 import { StatusBar } from "../statusbar/StatusBar";
 import { type SettingInput, validateSetting } from "./validation";
 import "./settings.css";
 
-const sections = ["General", "Connection", "Bandwidth", "Queue", "Seeding", "Directories", "Labels", "Interface", "Advanced"] as const;
+const sections = ["General", "Connection", "Bandwidth", "Schedule", "Queue", "Seeding", "Directories", "Disk space", "AutoExtract", "RSS", "Labels", "Interface", "Advanced", "System Log", "Diagnostics"] as const;
+
+const slug = (label: string) => label.toLowerCase().replaceAll(" ", "-");
 
 export function SettingsPage() {
   const params = useParams<{ section?: string }>();
-  const section = () => sections.find((label) => label.toLowerCase() === params.section) ?? "General";
+  const section = () => sections.find((label) => slug(label) === params.section) ?? "General";
   const [data, setData] = createSignal<Settings | undefined>(undefined, { ownedWrite: true });
   const [draft, setDraft] = createSignal<Record<string, SettingInput>>({}, { ownedWrite: true });
   const [faults, setFaults] = createSignal<Record<string, string>>({}, { ownedWrite: true });
@@ -117,7 +124,7 @@ export function SettingsPage() {
         <div class="settings-panel">
           <nav class="settings-nav" aria-label="Settings sections">
             <For each={sections}>
-              {(label) => <a href={href(`/settings/${label.toLowerCase()}`)} aria-current={section() === label ? "page" : undefined}>{label}</a>}
+              {(label) => <a href={href(`/settings/${slug(label)}`)} aria-current={section() === label ? "page" : undefined}>{label}</a>}
             </For>
           </nav>
           <form class="settings-content" novalidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -126,6 +133,9 @@ export function SettingsPage() {
               {section() === "General" && <Account />}
               {section() === "Advanced" && <Advanced settings={data()} />}
               {section() === "Interface" && <Interface />}
+              {section() === "AutoExtract" && <AutoExtract />}
+              {section() === "RSS" && <RSSPanel />}
+              {section() === "Disk space" && <DiskSpacePanel />}
               {editable().length === 0 && ["Connection", "Bandwidth", "Queue", "Directories"].includes(section()) && (
                 loadError() ? <div role="alert">{loadError()} <Button onClick={load}>Retry</Button></div> : <p role="status">Loading settings…</p>
               )}
@@ -159,6 +169,9 @@ export function SettingsPage() {
                 </For>
               </fieldset>
               {section() === "Queue" && <Queue />}
+              {section() === "Schedule" && <TransferScheduler />}
+              {section() === "System Log" && <SystemLogPanel />}
+              {section() === "Diagnostics" && <DiagnosticsPanel />}
               {section() === "Seeding" && <Seeding />}
               {section() === "Directories" && <Directories />}
               {section() === "Labels" && (

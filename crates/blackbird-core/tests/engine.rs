@@ -633,6 +633,73 @@ fn queue_limits_active_downloads() {
 }
 
 #[test]
+fn queue_waits_for_the_other_engine_to_release_ownership() {
+    use blackbird_core::queue::QueueConfig;
+    use blackbird_core::{AddRequest, AddSource};
+    let mock = MockServer::start(MockConfig::default().with_torrents(0)).unwrap();
+    let url = mock.endpoint().to_string();
+    let owner = || {
+        mock.sim()
+            .globals
+            .variables
+            .get("rstorrent.queue.owner")
+            .and_then(|value| value.as_str())
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let (first, events) = start(Profile::new("first", url.clone()), fast());
+    first.set_queue(Some(QueueConfig {
+        max_downloads: 1,
+        ..Default::default()
+    }));
+    wait_for(&events, 5, |_| !owner().is_empty());
+    let original_owner = owner();
+
+    let (second, second_events) = start(Profile::new("second", url), fast());
+    let mut hashes = Vec::new();
+    for marker in ["C9", "CA"] {
+        let hash = marker.repeat(20);
+        hashes.push(hash.clone());
+        let id = second.send(
+            Action::Add(AddRequest {
+                source: AddSource::Uri {
+                    uri: format!("magnet:?xt=urn:btih:{hash}"),
+                    hash: Some(hash.parse().unwrap()),
+                },
+                start: true,
+                options: Vec::new(),
+                priorities: Vec::new(),
+            }),
+            vec![],
+        );
+        wait_for(
+            &second_events,
+            5,
+            |e| matches!(e, Event::CommandDone { id: i, error: None } if *i == id),
+        );
+    }
+    let active = || {
+        let sim = mock.sim();
+        hashes
+            .iter()
+            .filter(|h| sim.get(h).is_some_and(|t| t.state == 1 && t.is_active))
+            .count()
+    };
+    wait_for(&second_events, 5, |_| active() == 1);
+    second.set_queue(Some(QueueConfig {
+        max_downloads: 2,
+        ..Default::default()
+    }));
+    wait_for(&second_events, 5, |e| matches!(e, Event::Stats(_)));
+    assert_eq!(owner(), original_owner);
+    assert_eq!(active(), 1);
+    drop(first);
+    wait_for(&second_events, 10, |_| {
+        owner() != original_owner && active() == 2
+    });
+}
+
+#[test]
 fn reordering_a_thousand_takes_under_a_second() {
     use blackbird_core::queue::QueueMove;
     let mock = MockServer::start(MockConfig::default().with_torrents(1000)).unwrap();
@@ -1012,7 +1079,10 @@ fn moves_and_deletes_are_guarded() {
 fn move_storage_moves_data_and_rolls_back() {
     let mock = MockServer::start(MockConfig::default().with_torrents(20)).unwrap();
     let (h, ev) = start(Profile::new("mock", mock.endpoint().to_string()), fast());
-    wait_for(&ev, 10, |_| h.store.read().unwrap().len() == 20);
+    wait_for(&ev, 10, |_| {
+        let store = h.store.read().unwrap();
+        store.len() == 20 && store.needs_static().is_empty()
+    });
     let target = hash_of(&h, |hot| hot.status == Status::Seeding);
     let (old_dir, path) = {
         let store = h.store.read().unwrap();
@@ -1120,4 +1190,117 @@ fn expected_dir(dir: &str, name: &str, files: usize) -> String {
     } else {
         dir.to_owned()
     }
+}
+
+#[test]
+fn transfer_scheduler_holds_downloads_and_releases_only_its_own() {
+    use blackbird_core::transfer_schedule::{Mode, TransferSchedule};
+    let mock = MockServer::start(MockConfig::default().with_torrents(30)).unwrap();
+    let (handle, events) = start(
+        Profile::new("schedule", mock.endpoint().to_string()),
+        fast(),
+    );
+    wait_for(&events, 10, |_| handle.store.read().unwrap().len() == 30);
+    let download = hash_of(&handle, |row| {
+        row.has(flag::ACTIVE) && !row.has(flag::COMPLETE)
+    });
+    let seed = hash_of(&handle, |row| {
+        row.has(flag::ACTIVE) && row.has(flag::COMPLETE)
+    });
+    let state = |hash: InfoHash| {
+        let store = handle.store.read().unwrap();
+        store.hot(store.id(&hash).unwrap()).has(flag::STARTED)
+    };
+    let mode = |mode| {
+        let mut schedule = TransferSchedule {
+            enabled: true,
+            ..TransferSchedule::default()
+        };
+        schedule.hours.fill(mode);
+        handle.set_transfer_schedule(Some(schedule));
+    };
+    mode(Mode::Seed);
+    wait_for(&events, 10, |_| !state(download));
+    assert!(state(seed), "seeding-only leaves existing seeds running");
+    mode(Mode::Pause);
+    wait_for(&events, 10, |_| !state(seed));
+    let id = handle.send(Action::Stop, vec![download]);
+    wait_for(
+        &events,
+        10,
+        |e| matches!(e, Event::CommandDone { id: done, error: None } if *done == id),
+    );
+    mode(Mode::Normal);
+    wait_for(&events, 10, |_| state(seed));
+    assert!(
+        !state(download),
+        "a manual stop cancels the schedule's hold"
+    );
+}
+
+#[test]
+fn support_probe_reads_the_registered_hooks_without_installing_them() {
+    let mock = MockServer::start(MockConfig::default().with_torrents(0)).unwrap();
+    let profile = Profile::new("support-test", mock.endpoint().to_string());
+    let (engine, handle, events) = engine(profile, None, fast());
+    handle.enable_support_events();
+    std::thread::spawn(move || smol::block_on(engine.run()));
+    wait_for(
+        &events,
+        5,
+        |event| matches!(event, Event::SupportLog { entry, daemon: false } if entry.message.starts_with("Connected to rtorrent")),
+    );
+    let check = |count| {
+        let id = handle.send(Action::InspectSupportHooks, vec![]);
+        wait_for(
+            &events,
+            5,
+            |event| matches!(event, Event::SupportHooks { id: answer, count: Some(found) } if *answer == id && *found == count),
+        );
+    };
+    check(0);
+    check(0);
+    let id = handle.send(Action::SetMoveTemplate("/downloads/final".into()), vec![]);
+    wait_for(
+        &events,
+        5,
+        |event| matches!(event, Event::CommandDone { id: done, error: None } if *done == id),
+    );
+    check(2);
+}
+
+#[test]
+fn desktop_activity_reads_counters_and_primary_trackers() {
+    let mock = MockServer::start(MockConfig::default().with_torrents(6)).unwrap();
+    let (engine, handle, events) = engine(
+        Profile::new("activity", mock.endpoint().to_string()),
+        None,
+        fast(),
+    );
+    handle.enable_activity();
+    std::thread::spawn(move || smol::block_on(engine.run()));
+    let event = wait_for(
+        &events,
+        10,
+        |e| matches!(e,Event::Activity(sample) if sample.torrents.as_ref().is_some_and(|rows| rows.len()==6)),
+    );
+    let Event::Activity(sample) = event else {
+        panic!("activity event expected")
+    };
+    assert!(
+        sample.global.is_some(),
+        "transport failure must not fabricate global totals"
+    );
+    assert!(
+        sample.process.starts_with("instance:"),
+        "expected a volatile daemon marker, got {}",
+        sample.process
+    );
+    assert!(
+        sample
+            .torrents
+            .unwrap()
+            .iter()
+            .all(|row| !row.tracker.contains("://") && !row.tracker.contains('?'))
+    );
 }

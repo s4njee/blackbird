@@ -11,7 +11,9 @@ use blackbird_app::theme::{AppTheme, ThemeChoice};
 use blackbird_core::Store;
 use blackbird_core::rows::{SlimRow, StaticRow};
 use blackbird_core::store::Scope;
-use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{
+    Entity, Focusable, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px,
+};
 
 fn store(n: usize) -> Store {
     let hash = |i: usize| format!("{i:040X}");
@@ -133,6 +135,19 @@ fn clicking_headers_sorts_and_clicking_rows_selects(cx: &mut TestAppContext) {
     let row1 = cx.debug_bounds("row-1").unwrap();
     cx.simulate_click(row1.center(), Modifiers::secondary_key());
     assert_eq!(selected_names(&table, cx).len(), 5);
+}
+
+#[gpui::test]
+fn pressing_a_selected_row_to_drag_does_not_deselect_it(cx: &mut TestAppContext) {
+    let (table, cx) = setup(cx, 5);
+    let start = cx.debug_bounds("row-0").unwrap().center();
+    cx.simulate_click(start, Modifiers::none());
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+    assert_eq!(selected_names(&table, cx), vec!["torrent 000"]);
+    let end = point(start.x + px(24.), start.y);
+    cx.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    assert_eq!(selected_names(&table, cx), vec!["torrent 000"]);
 }
 
 #[gpui::test]

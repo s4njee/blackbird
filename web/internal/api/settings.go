@@ -31,15 +31,19 @@ type limits struct {
 // value of rtorrent keys that can't be read back, and the normal limits
 // while alternative limits are on.
 type serverState struct {
-	Values         map[string]any `json:"values"`
-	Normal         *limits        `json:"normal,omitempty"`
-	ScheduleActive bool           `json:"scheduleActive"`
+	Values           map[string]any              `json:"values"`
+	Normal           *limits                     `json:"normal,omitempty"`
+	ScheduleActive   bool                        `json:"scheduleActive"`
+	TransferSchedule *protocol.TransferSchedule  `json:"transferSchedule,omitempty"`
+	TransferRateMode string                      `json:"transferRateMode,omitempty"`
+	DiskSpace        *protocol.DiskSpaceSettings `json:"diskSpace,omitempty"`
 	// Automation is the runner's memory: what each rule already did (E28.2).
 	Automation map[string]*automation.RuleState `json:"automation,omitempty"`
 	// ShareLimits are the label and global share limits (E31.1).
 	ShareLimits automation.LimitSettings `json:"shareLimits"`
 	// WatchFolders are the watched folders (E31.4).
 	WatchFolders []automation.WatchFolder `json:"watchFolders,omitempty"`
+	WatchHistory []protocol.WatchImport   `json:"watchHistory,omitempty"`
 	// QbtCategories are categories created through the qBittorrent API
 	// (E32.2), name → save path, kept even with no torrent in them.
 	QbtCategories map[string]string `json:"qbtCategories,omitempty"`
@@ -76,6 +80,10 @@ func openState(path string) (*stateStore, error) {
 	store.data.Automation = saved.Automation
 	store.data.ShareLimits = saved.ShareLimits
 	store.data.WatchFolders = saved.WatchFolders
+	store.data.WatchHistory = saved.WatchHistory
+	store.data.TransferSchedule = saved.TransferSchedule
+	store.data.TransferRateMode = saved.TransferRateMode
+	store.data.DiskSpace = saved.DiskSpace
 	store.data.QbtCategories = saved.QbtCategories
 	return store, nil
 }
@@ -320,6 +328,8 @@ func (s *Server) applySetting(ctx context.Context, key settings.Key, value any) 
 		}
 		st.mu.Unlock()
 	case settings.AltEnabled:
+		s.scheduleMu.Lock()
+		defer s.scheduleMu.Unlock()
 		return s.setAlt(ctx, value.(bool))
 	case settings.RatioEnabled:
 		return s.setRatioGroup(ctx, value.(bool))
@@ -371,6 +381,11 @@ func (s *Server) applySetting(ctx context.Context, key settings.Key, value any) 
 // setAlt turns alternative limits on or off. Turning them on remembers the
 // normal limits so turning them off restores them exactly.
 func (s *Server) setAlt(ctx context.Context, on bool) error {
+	return s.setRateMode(ctx, on, s.altCaps(engine.ScheduleAlt))
+}
+
+func (s *Server) setRateMode(ctx context.Context, on bool, caps limits) error {
+
 	st := s.state
 	st.mu.Lock()
 	wasOn := st.data.Normal != nil
@@ -389,7 +404,11 @@ func (s *Server) setAlt(ctx context.Context, on bool) error {
 		if err != nil {
 			return err
 		}
-		if err := s.applyAltLimits(ctx); err != nil {
+		if err := s.writeLimits(ctx, caps); err != nil {
+			return err
+		}
+	case on && wasOn:
+		if err := s.writeLimits(ctx, caps); err != nil {
 			return err
 		}
 	case !on && wasOn:
@@ -413,9 +432,22 @@ func (s *Server) setAlt(ctx context.Context, on bool) error {
 }
 
 func (s *Server) applyAltLimits(ctx context.Context) error {
+	s.state.mu.Lock()
+	mode := engine.ScheduleMode(s.state.data.TransferRateMode)
+	s.state.mu.Unlock()
+	return s.writeLimits(ctx, s.altCaps(mode))
+}
+
+func (s *Server) altCaps(mode engine.ScheduleMode) limits {
+	if i := mode.ProfileIndex(); i >= 0 {
+		if schedule := s.state.transferSchedule(); schedule != nil && len(schedule.Profiles) > i {
+			profile := schedule.Profiles[i]
+			return limits{Down: profile.DownKiB, Up: profile.UpKiB}
+		}
+	}
 	down, _ := s.state.value(settings.AltDown)
 	up, _ := s.state.value(settings.AltUp)
-	return s.writeLimits(ctx, limits{Down: intValue(down, 0), Up: intValue(up, 0)})
+	return limits{Down: intValue(down, 0), Up: intValue(up, 0)}
 }
 
 func (s *Server) readLimits(ctx context.Context) (limits, error) {
@@ -440,38 +472,62 @@ func (s *Server) writeLimits(ctx context.Context, l limits) error {
 // limits after it restarts. The schedule acts on its edges, so a manual
 // toggle holds until the next start or end of the window.
 func (s *Server) altTick(ctx context.Context, now time.Time) {
+	s.scheduleMu.Lock()
+	defer s.scheduleMu.Unlock()
 	if s.daemon == nil || s.daemon.engine.Connection().Phase != engine.Connected {
 		return
 	}
-	text, _ := s.state.value(settings.AltSchedule)
-	if schedule, err := settings.ParseSchedule(fmt.Sprint(text)); err == nil {
-		active := schedule.Active(now)
-		s.state.mu.Lock()
-		edge := active != s.state.data.ScheduleActive
-		s.state.data.ScheduleActive = active
-		if edge {
-			s.state.saveLocked()
+	mode := s.daemon.engine.TransferMode(now)
+	s.state.mu.Lock()
+	previousRate := s.state.data.TransferRateMode
+	s.state.mu.Unlock()
+	// Explicit Alternative/Normal modes replace the corresponding legacy hour.
+	// Seed/Pause retain the current caps; only transfer admission changes.
+	active, decide := false, false
+	switch mode {
+	case engine.ScheduleAlt, engine.ScheduleLimit1, engine.ScheduleLimit2, engine.ScheduleLimit3:
+		active, decide = true, true
+	case engine.ScheduleNormal:
+		decide = true
+	case engine.ScheduleLegacy:
+		text, _ := s.state.value(settings.AltSchedule)
+		if schedule, err := settings.ParseSchedule(fmt.Sprint(text)); err == nil {
+			active, decide = schedule.Active(now), true
+		} else if previousRate != "" && previousRate != string(engine.ScheduleLegacy) {
+			decide = true // leaving a weekly profile restores normal caps without a legacy rule
 		}
+	}
+	if decide {
+		s.state.mu.Lock()
+		edge := active != s.state.data.ScheduleActive || (s.state.data.TransferRateMode != string(mode) && (mode != engine.ScheduleLegacy || previousRate != ""))
 		s.state.mu.Unlock()
 		if edge {
-			if err := s.setAlt(ctx, active); err != nil {
-				s.log.Warn("alternative limits schedule", "error", err)
+			if err := s.setRateMode(ctx, active, s.altCaps(mode)); err != nil {
+				s.log.Warn("transfer schedule bandwidth", "error", err)
 			} else {
-				s.log.Info("alternative limits switched by the schedule", "on", active)
+				s.state.mu.Lock()
+				s.state.data.ScheduleActive = active
+				s.state.data.TransferRateMode = string(mode)
+				if err := s.state.saveLocked(); err != nil {
+					s.log.Warn("save schedule state", "error", err)
+				}
+				s.state.mu.Unlock()
+				s.log.Info("transfer schedule switched alternative limits", "on", active)
 			}
 		}
 	}
+
 	s.state.mu.Lock()
 	altOn := s.state.data.Normal != nil
+	capsMode := engine.ScheduleMode(s.state.data.TransferRateMode)
 	s.state.mu.Unlock()
 	s.hub.SetAltLimits(altOn)
 	if altOn {
 		global := s.source.Snapshot().Global
-		down, _ := s.state.value(settings.AltDown)
-		up, _ := s.state.value(settings.AltUp)
-		if int64(global.DownLimit) != intValue(down, 0)*1024 || int64(global.UpLimit) != intValue(up, 0)*1024 {
-			if err := s.applyAltLimits(ctx); err != nil {
-				s.log.Warn("restore alternative limits", "error", err)
+		caps := s.altCaps(capsMode)
+		if int64(global.DownLimit) != caps.Down*1024 || int64(global.UpLimit) != caps.Up*1024 {
+			if err := s.writeLimits(ctx, caps); err != nil {
+				s.log.Warn("restore scheduled limits", "error", err)
 			}
 		}
 	}

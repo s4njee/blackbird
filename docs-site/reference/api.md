@@ -52,14 +52,28 @@ Use JSON unless otherwise specified. In production the session cookie identifies
 | POST `/torrents/remove` | `RemoveRequest`, e.g. `{"hashes":["0000000000000000000000000000000000000007"],"withData":false}` | `BatchResult` |
 | POST `/torrents/move` | `MoveRequest`, e.g. `{"selector":{"filter":{"label":"iso"},"except":[]},"directory":"/mnt/data/iso"}` | `BatchResult` |
 | GET `/torrents/{hash}/general` | — | `General`: the General tab, e.g. `{"hash":"…","name":"debian.iso","size":100000,"completed":50000,"downloadedSession":50000,"uploaded":25000,"ratio":0.5,"pieceSize":16384,"pieces":7,"swarmSeeds":40,"nextAnnounce":1795000600,"added":1795000000,"metadata":true,"createdBy":"mktorrent 1.1","comment":"Official image",…}`. Times are Unix seconds, 0 when unknown. `metadata` is false when the server couldn't read rtorrent's session copy of the .torrent (`session_dir`), in which case `createdBy` and `comment` are unknown. |
+| GET `/traffic` | Optional `period=day\|month\|year`, `group=total\|label\|tracker`, `from`, `to`, `key`, `export=csv` | `TrafficReport`: UTC period totals or estimated label/tracker totals. A group filter uses the opaque `key` returned by the report. Export returns exact byte counts as CSV. |
+| GET `/torrent-history` | Optional `kind`, `label`, `tracker`, `q`, `offset`, `limit`, `export=csv` | `TorrentHistory`: observed adds, completions and removals, newest first. An empty label selects unlabeled torrents. CSV exports all matching retained records. |
+| GET `/rss` | — | Administrator-only `RSSView` with subscriptions, status and recent outcomes. |
+| PUT `/rss` | `RSSSettings` | Replaces administrator-managed subscriptions and ordered rules. Empty feed IDs are assigned by the server. |
+| POST `/rss/preview` | `RSSFeed` | `RSSPreview`: recent titles and the first matching rule, without saving, opening attachments, or adding torrents. |
+| POST `/rss/{id}/check` | — | Schedules an enabled subscription for a check using its saved settings. |
+| GET `/system-log` | Optional `source`, `level`, `q`, `hours`, `limit`, `export=1` | Administrator-only `SystemLog`. Export returns a redacted text attachment with timestamps, levels, sources and safe summaries. |
+| GET `/diagnostics` | — | Administrator-only `DiagnosticReport` with read-only checks and a redacted preview. |
+| POST `/diagnostics/port` | — | Administrator-only `PortStatus` from the configured external checker. No checker URL can be supplied by the browser. |
+| GET `/transfer-schedule` | — | `TransferScheduleStatus`: saved Monday-first schedule, current mode and next transition. |
+| PUT `/transfer-schedule` | `TransferSchedule` | The same status after saving the weekly schedule. |
 | GET `/watch-folders` | — | `WatchFolders`: the watched folders (E31.4). |
-| PUT `/watch-folders` | `WatchFolders` | The same, as saved. Each path must be absolute, inside a download root and not a `.added` folder, and is created if missing; `destination`, `label` and `tags` follow the add options' rules. Every 10 seconds the server adds the `.torrent` and `.magnet` files it finds (not hidden ones, and not ones changed in the last 2 seconds) through the normal add path, then moves each to `<folder>/.added` (keeping both if a name is taken) or deletes it (`delete`). Files it can't use (invalid, unreadable, larger than 10 MiB, or a link leading outside the roots) and duplicates are reported once each, as warnings in the event log; a file that changes is considered again. |
+| PUT `/watch-folders` | `WatchFolders` | The same, as saved. Watched paths must be absolute, inside a download root and outside `.added`. Optional recursive routing mirrors subfolders and applies an inferred label only if no explicit label is set. |
+| POST `/watch-folders/preview` | `WatchPreview` | `WatchRoute`: resolved placement and label for a relative .torrent or .magnet path, without saving or importing. |
+| GET `/watch-folders/history` | — | `WatchHistory`: the most recent 200 import results and skips, newest first. |
 | GET `/share-limits` | — | `ShareLimitSettings`: the label and global share limits and the minimum seeding time (docs/spec/share-limits.md). `global.ratio` mirrors rtorrent's seeding ratio group: its minimum ratio when the group is on, -1 when it's off. |
 | PUT `/share-limits` | `ShareLimitSettings` without `global.ratio` | The same, as saved. Limits are checked as in the spec; a label with an empty object is dropped. |
 | GET `/torrents/{hash}/share-limits` | — | `TorrentShareLimits`: the torrent's own limits and the limits in force, each with its level (`torrent`, `label`, `global`, or `rtorrent` for the ratio group). The General payload carries the same `shareLimits`. |
 | GET `/share-limits/torrents` | — | `TorrentLimitList`: every torrent with limits of its own, by hash. |
 | POST `/share-limits/preview` | `ShareLimitSettings` | `AutomationPreview`: what the share limits would do now with these settings, without saving or running anything. `global.ratio` is ignored. |
 | GET `/torrents/{hash}/files/{index}/data` | — | The file's bytes (E32.1), as an attachment with its type from the extension, `Accept-Ranges: bytes` and range requests (206, 416), `Cache-Control: no-store, private`. The path comes from rtorrent's file list and the torrent's folder, never the request; a multi-file torrent's file must stay inside its folder, and the resolved path (symlinks followed) must be inside `download_roots` (403 otherwise). 409 without roots or when the file isn't fully downloaded. `?check=1` runs every check and answers 204 without sending data. |
+| GET `/torrents/{hash}/files/{index}/media-info` | — | `MediaInfo`: container and stream metadata for one completed file inside `download_roots`. Returns 409 for an incomplete file, 422 for unsupported media and 503 when the server has no suitable `ffprobe`. The client supplies an index, never a path. |
 | GET `/torrents/{hash}/data.zip?folder=` | — | A folder of the torrent (a path inside it; empty for all of it) as an uncompressed zip, streamed file by file without buffering; entries are named from the folder (`Name/…`). Files set to Skip are left out; 409 while any other file there isn't complete; 404 when nothing matches. A failure halfway aborts the connection rather than sending a broken zip. `?check=1` as above. Downloads are audited and limited per user to 4 at once and 60 a minute (429 with `Retry-After`). |
 | GET `/torrents/{hash}/why` | — | `Why`: why the torrent isn't downloading, e.g. `{"hash":"…","answers":[{"code":"stopped","severity":"blocking","message":"Stopped. Start it to download.","action":"start"}]}`. Answers come most important first and there is always at least one; codes, severities, actions and wording are in [docs/spec/why.md](https://github.com/s4njee/blackbird/blob/main/docs/spec/why.md). The server reads free space and file priorities from rtorrent only when a rule needs them. Focusing the `why` tab over the live connection polls nothing; the console fetches this endpoint instead. |
 | GET `/torrents/{hash}/files` | — | `Files`, e.g. `[{"path":"debian.iso","size":100000,"done":50000,"priority":"normal"}]` |
@@ -74,6 +88,8 @@ Use JSON unless otherwise specified. In production the session cookie identifies
 | GET, PATCH `/settings` | For PATCH, `Settings` with only changed keys, e.g. `{"values":{"protocol.pex":true}}` | GET: `Settings`; PATCH: `SettingsResult` with every value and the keys that failed |
 | GET `/settings/rc-snippet` | — | `RCSnippet`, e.g. `{"text":"protocol.pex.set = yes\n"}` |
 | GET `/stats` | — | `Stats`, e.g. `{"volumes":[{"path":"/mnt/data","total":8000000,"free":4900000}],"labels":[{"label":"iso","bytes":100000}]}` |
+| GET `/disk-space` | — | `DiskSpaceView`: saved thresholds, latest check, and per-filesystem status for monitored download folders. Unavailable folders have null capacity and free space. |
+| PUT `/disk-space` | `DiskSpaceSettings` | Administrator-only. Saves percentage and GiB thresholds and requests a check. Zero disables that threshold. Custom paths must be inside download roots. Returns `DiskSpaceView`. |
 | GET `/automation/preview` | — | `AutomationPreview`, e.g. `{"actions":[{"rule":"share-limits","reason":"Ratio 2.00 reached the label's limit of 2.00","hashes":["0000000000000000000000000000000000000007"]}]}`: what the server's automation rules would do now, without doing it. `blocked` says why an action is waiting (for example, another client owns the queue). |
 | GET `/fs/complete?path=` | URL-encoded path prefix | `CompletePath`, e.g. `{"paths":["/mnt/data/iso"]}` |
 | GET, PATCH, PUT `/prefs` | For PATCH, changed `Preferences` fields, e.g. `{"sort":"down","descending":true}`; PUT replaces them all | `Preferences` |
@@ -247,6 +263,26 @@ object or object or object or object or object or object.
 
 one of `general`, `files`, `peers`, `trackers`, `transfer`, `pieces`, `why`.
 
+### DiagnosticCheck
+
+| Field | Type | Description |
+|---|---|---|
+| `evidence`* | string |  |
+| `group`* | string |  |
+| `id`* | string |  |
+| `label`* | string |  |
+| `next`* | string |  |
+| `status`* | one of `pass`, `warning`, `failure`, `unavailable` |  |
+
+### DiagnosticReport
+
+| Field | Type | Description |
+|---|---|---|
+| `at`* | string |  |
+| `checks`* | list of [DiagnosticCheck](#diagnosticcheck) |  |
+| `externalPortCheck`* | boolean |  |
+| `redacted`* | string |  |
+
 ### Dictionary
 
 | Field | Type | Description |
@@ -266,6 +302,34 @@ one of `general`, `files`, `peers`, `trackers`, `transfer`, `pieces`, `why`.
 | `messages`* | integer |  |
 | `tags`* | integer |  |
 | `trackers`* | integer |  |
+
+### DiskSpaceSettings
+
+| Field | Type | Description |
+|---|---|---|
+| `automatic`* | boolean |  |
+| `enabled`* | boolean |  |
+| `folders`* | list of string |  |
+| `minimumGiB`* | integer |  |
+| `minimumPercent`* | integer |  |
+
+### DiskSpaceView
+
+| Field | Type | Description |
+|---|---|---|
+| `checked` | string |  |
+| `settings`* | [DiskSpaceSettings](#diskspacesettings) |  |
+| `volumes`* | list of [DiskSpaceVolume](#diskspacevolume) |  |
+
+### DiskSpaceVolume
+
+| Field | Type | Description |
+|---|---|---|
+| `free`* | integer or null |  |
+| `id`* | string |  |
+| `paths`* | list of string |  |
+| `status`* | one of `ok`, `low`, `unavailable` |  |
+| `total`* | integer or null |  |
 
 ### EffectiveAction
 
@@ -472,6 +536,28 @@ one of `info`, `warn`, `error`.
 |---|---|---|
 | `uri`* | string |  |
 
+### MediaField
+
+| Field | Type | Description |
+|---|---|---|
+| `label`* | string |  |
+| `value`* | string |  |
+
+### MediaInfo
+
+| Field | Type | Description |
+|---|---|---|
+| `name`* | string |  |
+| `tracks`* | list of [MediaTrack](#mediatrack) |  |
+| `truncated`* | boolean |  |
+
+### MediaTrack
+
+| Field | Type | Description |
+|---|---|---|
+| `fields`* | list of [MediaField](#mediafield) |  |
+| `title`* | string |  |
+
 ### MoveRequest
 
 object or object.
@@ -565,6 +651,82 @@ list of [Peer](#peer).
 | Field | Type | Description |
 |---|---|---|
 | `text`* | string |  |
+
+### RSSActivity
+
+| Field | Type | Description |
+|---|---|---|
+| `at`* | string |  |
+| `feed`* | string |  |
+| `feedId`* | string |  |
+| `hash` | string |  |
+| `message`* | string |  |
+| `rule` | string |  |
+| `status`* | one of `added`, `duplicate`, `skipped`, `failed` |  |
+| `title`* | string |  |
+
+### RSSFeed
+
+| Field | Type | Description |
+|---|---|---|
+| `enabled`* | boolean |  |
+| `id` | string |  |
+| `includeExisting`* | boolean |  |
+| `intervalMinutes`* | integer |  |
+| `name`* | string |  |
+| `rules`* | list of [RSSRule](#rssrule) |  |
+| `url`* | string |  |
+
+### RSSPreview
+
+| Field | Type | Description |
+|---|---|---|
+| `items`* | list of [RSSPreviewItem](#rsspreviewitem) |  |
+
+### RSSPreviewItem
+
+| Field | Type | Description |
+|---|---|---|
+| `download`* | boolean |  |
+| `rule` | string |  |
+| `title`* | string |  |
+
+### RSSRule
+
+| Field | Type | Description |
+|---|---|---|
+| `destination` | string |  |
+| `enabled`* | boolean |  |
+| `exclude` | string |  |
+| `include`* | string |  |
+| `label` | string |  |
+| `match`* | one of `words`, `regex` |  |
+| `name`* | string |  |
+| `start`* | boolean |  |
+| `tags` | list of string |  |
+
+### RSSSettings
+
+| Field | Type | Description |
+|---|---|---|
+| `feeds`* | list of [RSSFeed](#rssfeed) |  |
+
+### RSSStatus
+
+| Field | Type | Description |
+|---|---|---|
+| `checked` | string |  |
+| `error` | string |  |
+| `feedId`* | string |  |
+| `initialized`* | boolean |  |
+
+### RSSView
+
+| Field | Type | Description |
+|---|---|---|
+| `feeds`* | list of [RSSFeed](#rssfeed) |  |
+| `history`* | list of [RSSActivity](#rssactivity) |  |
+| `statuses`* | list of [RSSStatus](#rssstatus) |  |
 
 ### RemoveRequest
 
@@ -728,9 +890,55 @@ one of `Checking`, `Errored`, `Queued`, `Paused`, `Downloading`, `Stalled`, `See
 | `t`* | any |  |
 | `torrents`* | boolean |  |
 
+### SystemLog
+
+| Field | Type | Description |
+|---|---|---|
+| `entries`* | list of [SystemLogEntry](#systemlogentry) |  |
+| `hostLog`* | string |  |
+| `retained`* | boolean |  |
+
+### SystemLogEntry
+
+| Field | Type | Description |
+|---|---|---|
+| `approximateTime` | boolean |  |
+| `at`* | string |  |
+| `hash` | string |  |
+| `jobId` | string |  |
+| `level`* | one of `info`, `warn`, `error` |  |
+| `message`* | string |  |
+| `source`* | one of `blackbird`, `automation`, `audit`, `rtorrent-rpc`, `rtorrent` |  |
+| `summary`* | string |  |
+
 ### Targets
 
 object or object.
+
+### TorrentActivity
+
+| Field | Type | Description |
+|---|---|---|
+| `at`* | string |  |
+| `hash`* | string |  |
+| `kind`* | one of `added`, `completed`, `removed` |  |
+| `label`* | string |  |
+| `live` | boolean |  |
+| `name`* | string |  |
+| `tracker`* | string |  |
+
+### TorrentHistory
+
+| Field | Type | Description |
+|---|---|---|
+| `entries`* | list of [TorrentActivity](#torrentactivity) |  |
+| `labels`* | list of string |  |
+| `problem` | string |  |
+| `retained`* | boolean |  |
+| `since` | string |  |
+| `total`* | integer |  |
+| `trackers`* | list of string |  |
+| `updated` | string |  |
 
 ### TorrentLimitList
 
@@ -765,6 +973,37 @@ object or object.
 
 list of [Tracker](#tracker).
 
+### TrafficGroup
+
+| Field | Type | Description |
+|---|---|---|
+| `downloaded`* | integer |  |
+| `key`* | string |  |
+| `name`* | string |  |
+| `uploaded`* | integer |  |
+
+### TrafficReport
+
+| Field | Type | Description |
+|---|---|---|
+| `filtered`* | boolean |  |
+| `group`* | one of `total`, `label`, `tracker` |  |
+| `groups`* | list of [TrafficGroup](#trafficgroup) |  |
+| `period`* | one of `day`, `month`, `year` |  |
+| `problem` | string |  |
+| `retained`* | boolean |  |
+| `rows`* | list of [TrafficRow](#trafficrow) |  |
+| `since` | string |  |
+| `updated` | string |  |
+
+### TrafficRow
+
+| Field | Type | Description |
+|---|---|---|
+| `downloaded`* | integer |  |
+| `period`* | string |  |
+| `uploaded`* | integer |  |
+
 ### Transfer
 
 | Field | Type | Description |
@@ -789,6 +1028,32 @@ list of [Tracker](#tracker).
 | `up`* | integer |  |
 | `uploaded`* | integer |  |
 | `wasted`* | integer |  |
+
+### TransferRateProfile
+
+| Field | Type | Description |
+|---|---|---|
+| `downKiB`* | integer |  |
+| `name`* | string |  |
+| `upKiB`* | integer |  |
+
+### TransferSchedule
+
+| Field | Type | Description |
+|---|---|---|
+| `enabled`* | boolean |  |
+| `hours`* | list of one of `legacy`, `normal`, `alternative`, `seed`, `pause`, `limit1`, `limit2`, `limit3` |  |
+| `profiles` | list of [TransferRateProfile](#transferrateprofile) |  |
+| `timezone`* | string |  |
+
+### TransferScheduleStatus
+
+| Field | Type | Description |
+|---|---|---|
+| `active`* | one of `legacy`, `normal`, `alternative`, `seed`, `pause`, `limit1`, `limit2`, `limit3` |  |
+| `nextAt` | string |  |
+| `nextMode` | one of `legacy`, `normal`, `alternative`, `seed`, `pause`, `limit1`, `limit2`, `limit3` |  |
+| `schedule`* | [TransferSchedule](#transferschedule) |  |
 
 ### User
 
@@ -826,10 +1091,14 @@ A watched folder (plan E31.4).
 
 | Field | Type | Description |
 |---|---|---|
+| `completedDestination` | string |  |
 | `delete` | boolean |  |
 | `destination` | string |  |
 | `label` | string |  |
+| `labelFromPath` | boolean |  |
+| `mirrorPath` | boolean |  |
 | `path`* | string |  |
+| `recursive` | boolean |  |
 | `start`* | boolean |  |
 | `tags` | list of string |  |
 
@@ -838,6 +1107,41 @@ A watched folder (plan E31.4).
 | Field | Type | Description |
 |---|---|---|
 | `folders`* | list of [WatchFolder](#watchfolder) |  |
+
+### WatchHistory
+
+| Field | Type | Description |
+|---|---|---|
+| `imports`* | list of [WatchImport](#watchimport) |  |
+
+### WatchImport
+
+| Field | Type | Description |
+|---|---|---|
+| `at`* | string |  |
+| `completedDestination` | string |  |
+| `destination` | string |  |
+| `file`* | string |  |
+| `folder`* | string |  |
+| `hash` | string |  |
+| `label` | string |  |
+| `message`* | string |  |
+| `status`* | string |  |
+
+### WatchPreview
+
+| Field | Type | Description |
+|---|---|---|
+| `folder`* | [WatchFolder](#watchfolder) |  |
+| `relativePath`* | string |  |
+
+### WatchRoute
+
+| Field | Type | Description |
+|---|---|---|
+| `completedDestination` | string |  |
+| `destination` | string |  |
+| `label` | string |  |
 
 ### Why
 

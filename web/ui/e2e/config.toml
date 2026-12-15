@@ -18,6 +18,10 @@ sessions_file = ".state/sessions.json"
 [polling]
 full = "1s"
 
+# RSS specs use a disposable local HTTP feed.
+[fetch]
+allow_private = true
+
 # Sample incoming peers every 2 s instead of every 5 minutes (E32.3).
 [port_check]
 interval = "2s"

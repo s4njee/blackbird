@@ -72,6 +72,11 @@ func (e *Engine) Run(ctx context.Context) error {
 			if err == nil {
 				attempt = 0
 				err = session.run(ctx)
+				if ctx.Err() != nil {
+					release, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+					_ = session.relinquishQueueLease(release) // it expires if the daemon is gone
+					cancel()
+				}
 			}
 		}
 		if ctx.Err() != nil {

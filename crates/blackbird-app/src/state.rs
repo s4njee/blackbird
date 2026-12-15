@@ -102,8 +102,9 @@ pub struct UiState {
     pub notify_errors: bool,
     /// Notify when all of a torrent's trackers start failing (E25.6).
     pub notify_trackers: bool,
-    /// Notify when the downloads disk passes 90% (E25.6).
+    /// Enable low disk space warnings. The per-profile thresholds live below.
     pub notify_disk: bool,
+    pub disk_alerts: std::collections::BTreeMap<String, crate::shell::disk_space::Config>,
     /// Notify when a server's connection drops (E25.6).
     pub notify_connection: bool,
     /// Play the notification sound (E25.6).
@@ -111,6 +112,11 @@ pub struct UiState {
     pub alt: AltLimits,
     pub polling: Polling,
     pub queue: QueuePrefs,
+    pub extract: crate::shell::extract::ExtractPrefs,
+    pub transfer_schedules:
+        std::collections::BTreeMap<String, blackbird_core::transfer_schedule::TransferSchedule>,
+    pub weekly_normal: std::collections::BTreeMap<String, (u64, u64)>,
+    pub extract_jobs: Vec<crate::shell::extract::ExtractJob>,
     /// Compact table rows (22 px instead of 26).
     pub compact: bool,
     /// Show a tray icon with rates and quick actions (E9.3).
@@ -121,8 +127,12 @@ pub struct UiState {
     pub tray_rates: bool,
     /// Move a local `.torrent` file to the trash once it has been added (E25.4).
     pub trash_torrent_files: bool,
-    /// Add `.torrent` files that appear in this local folder (E25.4); empty: off.
+    /// Legacy single watch folder, moved to watch_folders on first connection.
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub watch_folder: String,
+    pub rss_feeds: Vec<crate::rss_feed::Feed>,
+    pub watch_folders: Vec<crate::shell::autotools::WatchFolder>,
+    pub watch_history: Vec<crate::shell::autotools::WatchImport>,
     /// A MaxMind-format country database for peer flags (E7.3); empty for none.
     pub geoip_db: String,
 }
@@ -320,17 +330,25 @@ impl Default for UiState {
             notify_errors: true,
             notify_trackers: true,
             notify_disk: true,
+            disk_alerts: Default::default(),
             notify_connection: true,
             notify_sound: false,
             alt: AltLimits::default(),
             polling: Polling::default(),
             queue: QueuePrefs::default(),
+            extract: Default::default(),
+            transfer_schedules: Default::default(),
+            weekly_normal: Default::default(),
+            extract_jobs: Vec::new(),
             compact: false,
             tray: true,
             close_to_tray: false,
             tray_rates: true,
             trash_torrent_files: false,
             watch_folder: String::new(),
+            rss_feeds: Vec::new(),
+            watch_folders: Vec::new(),
+            watch_history: Vec::new(),
             geoip_db: String::new(),
         }
     }
@@ -376,9 +394,25 @@ impl UiState {
             std::fs::create_dir_all(dir)?;
         }
         let text = toml::to_string_pretty(self).expect("state serializes");
-        let tmp = path.with_extension("toml.tmp");
-        std::fs::write(&tmp, text)?;
-        std::fs::rename(tmp, path)
+        // Feed URLs may contain private tracker passkeys.
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let tmp = path.with_extension(format!("toml.{}.tmp", std::process::id()));
+        let result = (|| {
+            let mut file = std::fs::OpenOptions::new()
+                .create(true)
+                .truncate(true)
+                .write(true)
+                .mode(0o600)
+                .open(&tmp)?;
+            std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+            file.write_all(text.as_bytes())?;
+            std::fs::rename(&tmp, path)
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(tmp);
+        }
+        result
     }
 }
 

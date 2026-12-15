@@ -23,6 +23,19 @@ use crate::state::{UiState, parse_hhmm};
 use crate::theme::{Palette, ThemeChoice, palette};
 use crate::ui::{checkbox, icon, mono};
 
+#[path = "settings_activity.rs"]
+mod activity_settings;
+#[path = "settings_disk_space.rs"]
+mod disk_settings;
+#[path = "settings_rss.rs"]
+mod rss_settings;
+#[path = "settings_schedule.rs"]
+mod schedule_settings;
+#[path = "settings_support.rs"]
+mod support_settings;
+#[path = "settings_watch.rs"]
+mod watch_settings;
+
 /// A saved connection, for the Servers tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerEntry {
@@ -34,7 +47,7 @@ pub struct ServerEntry {
 /// An edit to the client's settings; the shell applies it to its state and saves.
 pub type Edit = Rc<dyn Fn(&mut UiState)>;
 
-pub enum SettingsEvent {
+pub(crate) enum SettingsEvent {
     Close,
     /// Servers: edit a saved connection, or add one (E25.4).
     EditServer(String),
@@ -49,6 +62,19 @@ pub enum SettingsEvent {
     RestartEngine,
     CategoryPaths(BTreeMap<String, String>),
     ResetColumns,
+    RetryExtraction(String),
+    RefreshSupportLog,
+    RefreshRSSStatus,
+    SaveRSSFeeds(Vec<crate::rss_feed::Feed>),
+    PreviewRSS(crate::rss_feed::Feed, u64),
+    CheckRSS(String),
+    RefreshDiskSpace,
+    SaveDiskSpace(String, crate::shell::disk_space::Config),
+    ReadActivity(String, crate::shell::activity_view::Query, u64),
+    ExportActivity(String, crate::shell::activity_view::Query),
+    CheckDiagnostics,
+    OpenSupportTorrent(String, blackbird_core::InfoHash),
+    TransferSchedule(String, blackbird_core::transfer_schedule::TransferSchedule),
 }
 
 /// Frame 2d's tabs (E25.4). v1's sections live inside them: Appearance in General,
@@ -58,30 +84,45 @@ pub enum SettingsEvent {
 pub enum Section {
     General,
     Transfers,
+    Schedule,
     Network,
     Servers,
     Notifications,
     Advanced,
+    SystemLog,
+    Diagnostics,
+    Activity,
+    Rss,
 }
 
 impl Section {
-    pub const ALL: [Section; 6] = [
+    pub const ALL: [Section; 11] = [
         Section::General,
         Section::Transfers,
+        Section::Schedule,
         Section::Network,
         Section::Servers,
         Section::Notifications,
         Section::Advanced,
+        Section::SystemLog,
+        Section::Diagnostics,
+        Section::Activity,
+        Section::Rss,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
             Section::General => "General",
             Section::Transfers => "Transfers",
+            Section::Schedule => "Schedule",
             Section::Network => "Network",
             Section::Servers => "Servers",
             Section::Notifications => "Notifications",
             Section::Advanced => "Advanced",
+            Section::SystemLog => "System Log",
+            Section::Diagnostics => "Diagnostics",
+            Section::Activity => "Activity",
+            Section::Rss => "RSS",
         }
     }
 
@@ -89,10 +130,15 @@ impl Section {
         match self {
             Section::General => "settings",
             Section::Transfers => "transfers",
+            Section::Schedule => "clock",
             Section::Network => "globe",
             Section::Servers => "server",
             Section::Notifications => "bell",
             Section::Advanced => "command",
+            Section::SystemLog => "file",
+            Section::Diagnostics => "info",
+            Section::Activity => "transfers",
+            Section::Rss => "globe",
         }
     }
 
@@ -289,6 +335,12 @@ pub struct SettingsWindow {
     /// The saved connections (Servers tab).
     servers: Vec<ServerEntry>,
     state: UiState,
+    watch_editor: watch_settings::WatchEditor,
+    support: support_settings::Support,
+    activity: activity_settings::ActivityEditor,
+    disk: disk_settings::Editor,
+    rss: rss_settings::Editor,
+    schedule_editor: schedule_settings::Editor,
     daemon: Option<DaemonSettings>,
     global: GlobalStats,
     connected: bool,
@@ -339,6 +391,20 @@ impl SettingsWindow {
             servers,
             section: Section::General,
             daemon: None,
+            watch_editor: Default::default(),
+            support: Default::default(),
+            activity: Default::default(),
+            disk: disk_settings::Editor::new(
+                state.disk_alerts.get(&profile).cloned().unwrap_or_default(),
+            ),
+            rss: rss_settings::Editor::from_state(state.rss_feeds.clone(), &profile),
+            schedule_editor: schedule_settings::Editor::new(
+                state
+                    .transfer_schedules
+                    .get(&profile)
+                    .cloned()
+                    .unwrap_or_default(),
+            ),
             connected,
             profile,
             fields: HashMap::new(),
@@ -378,17 +444,67 @@ impl SettingsWindow {
             ("timeout_secs", p.timeout_secs.to_string()),
             ("batch", p.batch.to_string()),
             ("rpc_log", p.rpc_log.clone()),
-            ("watch_folder", state.watch_folder.clone()),
             ("q_downloads", state.queue.max_downloads.to_string()),
             ("q_seeds", state.queue.max_seeds.to_string()),
             ("q_slow_kib", state.queue.slow_kib.to_string()),
             ("q_slow_minutes", state.queue.slow_minutes.to_string()),
+            ("extract_directory", state.extract.directory.clone()),
+            ("extract_labels", state.extract.labels.clone()),
             ("geoip", state.geoip_db.clone()),
         ];
+        let timezone = state
+            .transfer_schedules
+            .get(&this.profile)
+            .cloned()
+            .unwrap_or_default()
+            .timezone;
+        for ((key, _), value) in
+            schedule_settings::FIELDS
+                .into_iter()
+                .zip([timezone, "9".into(), "17".into()])
+        {
+            this.add_field(key, value, cx);
+        }
+        for ((key, _), value) in schedule_settings::PROFILE_FIELDS
+            .into_iter()
+            .zip(this.schedule_editor.profile_values())
+        {
+            this.add_field(key, value, cx);
+        }
+        for (key, _) in watch_settings::FIELDS {
+            this.add_field(key, String::new(), cx);
+        }
         for (key, value) in initial {
             this.add_field(key, value, cx);
         }
         for (key, _, _) in DAEMON_FIELDS {
+            this.add_field(key, String::new(), cx);
+        }
+        for key in [
+            "rss_name",
+            "rss_url",
+            "rss_interval",
+            "rss_rule_name",
+            "rss_include",
+            "rss_exclude",
+            "rss_destination",
+            "rss_label",
+            "rss_tags",
+        ] {
+            this.add_field(key, String::new(), cx);
+        }
+        this.add_field("support_search", String::new(), cx);
+        for (key, value) in this.disk.fields() {
+            this.add_field(key, value, cx);
+        }
+        for key in [
+            "activity_search",
+            "activity_from",
+            "activity_through",
+            "activity_group",
+            "activity_label",
+            "activity_tracker",
+        ] {
             this.add_field(key, String::new(), cx);
         }
         this.add_field("move_completed", String::new(), cx);
@@ -437,6 +553,14 @@ impl SettingsWindow {
 
     pub fn open_section(&mut self, section: Section, cx: &mut Context<Self>) {
         self.section = section;
+        match section {
+            Section::Diagnostics => cx.emit(SettingsEvent::CheckDiagnostics),
+            Section::SystemLog => cx.emit(SettingsEvent::RefreshSupportLog),
+            Section::Activity => self.refresh_activity(cx),
+            Section::Rss => self.open_rss_settings(cx),
+            Section::Notifications => cx.emit(SettingsEvent::RefreshDiskSpace),
+            _ => {}
+        }
         cx.notify();
     }
 
@@ -534,6 +658,18 @@ impl SettingsWindow {
         };
         let result: Result<(), String> = (|| {
             match key {
+                "disk_percent" | "disk_gib" | "disk_folder" => self.disk.clear_message(),
+                "extract_directory" => {
+                    let path = text.trim().to_owned();
+                    if !path.is_empty()
+                        && (!std::path::Path::new(&path).is_absolute()
+                            || !std::path::Path::new(&path).is_dir())
+                    {
+                        return Err("Choose an existing absolute folder".into());
+                    }
+                    self.edit(move |s| s.extract.directory = path.clone(), cx);
+                }
+                "extract_labels" => self.edit(move |s| s.extract.labels = text.clone(), cx),
                 "down" | "up" => {
                     let down = parse_kib(self.text("down", cx).as_str())?;
                     let up = parse_kib(self.text("up", cx).as_str())?;
@@ -572,13 +708,11 @@ impl SettingsWindow {
                     self.edit(move |s| s.polling.rpc_log = path.clone(), cx);
                     self.debounce("polling", cx, |_, cx| cx.emit(SettingsEvent::RestartEngine));
                 }
-                "watch_folder" => {
-                    let path = text.trim().to_owned();
-                    if !path.is_empty() && !std::path::Path::new(&path).is_dir() {
-                        return Err("Not a folder on this machine".into());
-                    }
-                    self.edit(move |s| s.watch_folder = path.clone(), cx);
-                }
+                "support_search" => self.set_support_search(&text, cx),
+                key if key.starts_with("rss_") => self.rss_input(key, &text, cx),
+                key if key.starts_with("activity_") => self.edit_activity(key, &text, cx),
+                key if key.starts_with("weekly_") => self.weekly_text(key, &text, cx),
+                key if key.starts_with("watch_") => self.watch_text(key, &text, cx),
                 "geoip" => {
                     let path = text.trim().to_owned();
                     if !path.is_empty() {
@@ -784,6 +918,14 @@ impl SettingsWindow {
             "set-notify-sound" => |s| s.notify_sound = !s.notify_sound,
             "set-schedule" => |s| s.alt.schedule = !s.alt.schedule,
             "set-queue" => |s| s.queue.enabled = !s.queue.enabled,
+            "set-extract" => |s| {
+                s.extract.enabled = !s.extract.enabled;
+                if s.extract.enabled {
+                    s.extract.since = blackbird_core::log::unix_now();
+                }
+            },
+            "set-extract-label" => |s| s.extract.by_label = !s.extract.by_label,
+            "set-extract-torrent" => |s| s.extract.by_torrent = !s.extract.by_torrent,
             "set-faceted" => |s| s.faceted_counts = !s.faceted_counts,
             "set-collapse" => |s| s.collapse_trackers = !s.collapse_trackers,
             "set-remember" => |s| s.remember_filter = !s.remember_filter,
@@ -861,8 +1003,6 @@ impl SettingsWindow {
                 p,
                 cx,
             ))
-            .child(self.row("Watch folder", "watch_folder", p, cx))
-            .child(hint("Blackbird adds each .torrent file that appears in this local folder, with the options above, then moves it to the trash (or renames it .added).", p))
             .child(
                 div()
                     .pt(px(6.))
@@ -882,7 +1022,7 @@ impl SettingsWindow {
         {
             let on = a.days[i];
             days = days.child(
-                self.ring(chip(p, ("set-day", i), d, on), format!("day-{i}"), p, cx)
+                self.ring(chip(p, ("set-day", i), *d, on), format!("day-{i}"), p, cx)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.edit(move |s| s.alt.days[i] = !s.alt.days[i], cx)
                     })),
@@ -987,7 +1127,7 @@ impl SettingsWindow {
             let on = self.encryption == Some(i);
             enc = enc.child(
                 self.ring(
-                    chip(p, ("set-enc", i), label, on),
+                    chip(p, ("set-enc", i), *label, on),
                     format!("enc-{i}"),
                     p,
                     cx,
@@ -1040,9 +1180,9 @@ impl SettingsWindow {
             .flex_col()
             .gap(px(10.))
             .child(section_title("Queue"))
-            .child(hint("rtorrent has no download queue, so Blackbird keeps one. It's enforced only while Blackbird is running and connected; positions are stored on the daemon, so they survive restarts and other Blackbird clients see them.", p))
+            .child(hint("The desktop app or an always-on Blackbird web server can run the queue. Only one client runs it at a time, and both see the same order.", p))
             .child(self.check("set-queue", "Limit how many torrents run at once", q.enabled, p, cx))
-            .child(self.row("Active downloads", "q_downloads", p, cx))
+            .child(self.row("Active downloads (0: no limit)", "q_downloads", p, cx))
             .child(self.row("Active seeds (0: no limit)", "q_seeds", p, cx))
             .child(self.row("Slow below (KiB/s, 0: off)", "q_slow_kib", p, cx))
             .child(self.row("…for at least (minutes)", "q_slow_minutes", p, cx))
@@ -1217,7 +1357,69 @@ impl SettingsWindow {
             .gap(px(18.))
             .child(self.downloads(p, cx))
             .child(self.queue_section(p, cx))
+            .child(self.watch_folders(p, cx))
+            .child(self.autoextract(p, cx))
             .into_any_element()
+    }
+
+    pub(crate) fn set_extract_jobs(
+        &mut self,
+        jobs: Vec<crate::shell::extract::ExtractJob>,
+        cx: &mut Context<Self>,
+    ) {
+        self.state.extract_jobs = jobs;
+        cx.notify();
+    }
+
+    fn autoextract(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let prefs = &self.state.extract;
+        let mut panel = div().flex().flex_col().gap(px(7.))
+            .child(section_title("AutoExtract"))
+            .child(hint("Unpack ZIP and RAR archives after the final move. Original files stay intact for seeding. The desktop app must be running.", p))
+            .child(self.row("Output folder", "extract_directory", p, cx))
+            .child(self.row("Automatic labels (blank: all)", "extract_labels", p, cx))
+            .child(self.check("set-extract", "Extract on completion", prefs.enabled, p, cx))
+            .child(self.check("set-extract-label", "Group by label", prefs.by_label, p, cx))
+            .child(self.check("set-extract-torrent", "Group by torrent", prefs.by_torrent, p, cx))
+            .child(hint("ZIP uses bsdtar and RAR uses unrar on this computer.", p));
+        let mut jobs: Vec<_> = self
+            .state
+            .extract_jobs
+            .iter()
+            .filter(|j| j.state != "skipped")
+            .collect();
+        jobs.sort_by_key(|j| std::cmp::Reverse(j.updated));
+        for (index, job) in jobs.into_iter().take(30).enumerate() {
+            let status = match job.state.as_str() {
+                "queued" => "Queued",
+                "running" => "Extracting",
+                "waiting" => "Waiting for final move",
+                "done" => "Extracted",
+                "failed" => "Failed",
+                _ => "Unknown",
+            };
+            let mut row = div()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .child(hint(format!("{status} · {} · {}", job.name, job.server), p));
+            if !job.message.is_empty() {
+                row = row.child(hint(&job.message, p));
+            }
+            for path in &job.outputs {
+                row = row.child(hint(path, p));
+            }
+            if job.state == "failed" {
+                let id = job.id.clone();
+                row = row.child(
+                    small(p, ("extract-retry", index), "Retry extraction").on_click(cx.listener(
+                        move |_, _, _, cx| cx.emit(SettingsEvent::RetryExtraction(id.clone())),
+                    )),
+                );
+            }
+            panel = panel.child(row);
+        }
+        panel.into_any_element()
     }
 
     /// Network: speed limits and the daemon's connection settings.
@@ -1352,13 +1554,6 @@ impl SettingsWindow {
                 cx,
             ))
             .child(self.check(
-                "set-notify-disk",
-                "When the downloads disk passes 90% (rtorrent on this computer, or mapped)",
-                s.notify_disk,
-                p,
-                cx,
-            ))
-            .child(self.check(
                 "set-notify-connection",
                 "When the connection to a server drops",
                 s.notify_connection,
@@ -1373,6 +1568,7 @@ impl SettingsWindow {
                 cx,
             ))
             .child(hint("Finished downloads say where they ended up (after move on complete), with Show in folder and Copy path where your desktop's notifications have buttons. Servers in the background notify too.", p))
+            .child(self.disk_space_section(p, cx))
             .into_any_element()
     }
 
@@ -1449,7 +1645,7 @@ fn small(
 fn chip(
     p: &Palette,
     id: impl Into<gpui::ElementId>,
-    text: &'static str,
+    text: impl Into<SharedString>,
     on: bool,
 ) -> gpui::Stateful<gpui::Div> {
     let hover = p.control_hover;
@@ -1464,7 +1660,7 @@ fn chip(
         .border_color(if on { p.accent_bright } else { p.input_border })
         .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
         .when(!on, move |d| d.hover(move |s| s.bg(hover)))
-        .child(text)
+        .child(text.into())
 }
 
 impl Render for SettingsWindow {
@@ -1489,7 +1685,7 @@ impl Render for SettingsWindow {
                     cx,
                 )
                 .debug_selector(move || format!("set-nav-{}", sec.label()))
-                .w(px(84.))
+                .w(px(62.))
                 .py(px(6.))
                 .flex()
                 .flex_col()
@@ -1514,10 +1710,15 @@ impl Render for SettingsWindow {
         let body = match self.section {
             Section::General => self.general(&p, cx),
             Section::Transfers => self.transfers(&p, cx),
+            Section::Schedule => self.weekly_schedule(&p, cx),
             Section::Network => self.network(&p, cx),
             Section::Servers => self.servers(&p, cx),
             Section::Notifications => self.notifications(&p, cx),
             Section::Advanced => self.advanced(&p, cx),
+            Section::SystemLog => self.system_log(&p, cx),
+            Section::Diagnostics => self.diagnostics(&p, cx),
+            Section::Activity => self.activity_section(&p, cx),
+            Section::Rss => self.rss_section(&p, cx),
         };
         div()
             .id("settings-backdrop")

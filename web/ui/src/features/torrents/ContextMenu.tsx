@@ -5,6 +5,7 @@ import { openDialog } from "../../lib/dialogs";
 import { labelMenuItems } from "../actions/labelItems";
 import { downloadTorrent } from "../../lib/download";
 import { tagMenuItems } from "../../lib/tags";
+import { requestExtraction } from "../../lib/extract";
 
 /** Labels in use, for the Set label submenu. */
 export function knownLabels(): string[] {
@@ -41,6 +42,7 @@ export function TorrentMenu(props: { x: number; y: number; hash: string; onClose
       })),
     },
     { id: "move", label: "Move data…", disabled: offline, onSelect: () => openDialog({ kind: "move" }) },
+    { id: "extract", label: "Extract now", disabled: offline || !filesAvailable(), onSelect: () => void requestExtraction(props.hash) },
     { id: "limits", label: "Share limits…", disabled: offline, onSelect: () => openDialog({ kind: "limits" }) },
     {
       id: "download",

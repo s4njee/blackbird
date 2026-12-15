@@ -13,7 +13,7 @@ license = "MIT"
 # GUI. Pinned to exactly what mkit pins (ADR-0001).
 gpui = { package = "gpui-pre", version = "=0.3.5" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.5", features = ["wayland", "x11", "font-kit"] }
-mkit = { git = "https://github.com/s4njee/mkit", rev = "7d4511a3ae6948ce02e08ed507cc84eab6f2b1ad", default-features = false }
+mkit = { git = "https://github.com/s4njee/mkit", rev = "2435bb5756bb7d2a491e0f449dbac8d38eb01bb8", default-features = false }
 
 # Internal crates
 rtorrent-rpc = { path = "crates/rtorrent-rpc" }

@@ -5,6 +5,7 @@
 mod files;
 mod general;
 mod log_tab;
+mod mediainfo;
 mod peers;
 mod trackers;
 pub mod tree;
@@ -30,7 +31,9 @@ use tree::FileTree;
 
 pub enum DetailEvent {
     TabChanged(Tab),
+    Dismiss,
     Toast(String, bool),
+    Extract(InfoHash, Vec<usize>),
     /// "Add trackers…": the shell asks for URLs.
     AddTrackers,
     /// "Edit URL…" on a tracker: the shell asks for the new URL (E7.5).
@@ -81,6 +84,7 @@ pub struct DetailPane {
     file_sel: HashSet<String>,
     file_anchor: Option<usize>,
     file_scroll: UniformListScrollHandle,
+    media: Option<mediainfo::Inspection>,
 
     trackers_for: Option<InfoHash>,
     trackers: Vec<TrackerRow>,
@@ -95,6 +99,7 @@ pub struct DetailPane {
     focus: FocusHandle,
     /// Tab stops for the tab bar (E11.3).
     tab_focus: Vec<FocusHandle>,
+    dismiss_focus: FocusHandle,
 }
 
 impl EventEmitter<DetailEvent> for DetailPane {}
@@ -129,6 +134,7 @@ impl DetailPane {
             file_sel: HashSet::new(),
             file_anchor: None,
             file_scroll: UniformListScrollHandle::new(),
+            media: None,
             trackers_for: None,
             trackers: Vec::new(),
             tracker_sel: None,
@@ -142,6 +148,7 @@ impl DetailPane {
                 .iter()
                 .map(|_| cx.focus_handle().tab_stop(true))
                 .collect(),
+            dismiss_focus: cx.focus_handle().tab_stop(true),
         }
     }
 
@@ -194,6 +201,7 @@ impl DetailPane {
         self.general = None;
         self.peers_for = None;
         self.files_for = None;
+        self.media = None;
         self.trackers_for = None;
     }
 
@@ -209,6 +217,7 @@ impl DetailPane {
             self.peer_sel.clear();
             self.file_sel.clear();
             self.file_anchor = None;
+            self.media = None;
             self.tracker_sel = None;
             self.log_seen = 0;
             self.poll();
@@ -255,6 +264,7 @@ impl DetailPane {
     fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if self.tab != tab {
             self.tab = tab;
+            self.media = None;
             self.poll();
             cx.emit(DetailEvent::TabChanged(tab));
             cx.notify();
@@ -416,7 +426,22 @@ impl DetailPane {
                                     .text_ellipsis()
                                     .child(sub),
                             ),
-                    ),
+                    )
+                    .child(crate::ui::tab_stop(
+                        crate::ui::icon_button(
+                            "dismiss-inspector",
+                            "x",
+                            "Close inspector",
+                            "Deselect torrents and close inspector",
+                            p.text_muted,
+                            p,
+                            true,
+                            cx.listener(|_, _, _, cx| cx.emit(DetailEvent::Dismiss)),
+                        )
+                        .debug_selector(|| "dismiss-inspector".into()),
+                        Some(&self.dismiss_focus),
+                        p,
+                    )),
             )
             .child(tabs)
     }

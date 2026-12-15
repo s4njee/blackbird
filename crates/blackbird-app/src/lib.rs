@@ -22,3 +22,7 @@ pub mod theme;
 pub mod tray;
 pub mod tray_popover;
 pub mod ui;
+
+pub(crate) mod activity_ledger;
+
+pub mod rss_feed;

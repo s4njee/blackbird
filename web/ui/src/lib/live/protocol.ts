@@ -439,6 +439,44 @@ export interface FilePriority {
   indexes: [number, ...number[]];
   priority: "skip" | "normal" | "high";
 }
+export interface DiskSpaceSettings {
+  enabled: boolean;
+  automatic: boolean;
+  minimumGiB: number;
+  minimumPercent: number;
+  /**
+   * @maxItems 24
+   */
+  folders: string[];
+}
+export interface DiskSpaceVolume {
+  id: string;
+  /**
+   * @minItems 1
+   */
+  paths: [string, ...string[]];
+  status: "ok" | "low" | "unavailable";
+  free: number | null;
+  total: number | null;
+}
+export interface DiskSpaceView {
+  settings: DiskSpaceSettings;
+  checked?: string;
+  volumes: DiskSpaceVolume[];
+}
+export interface MediaInfo {
+  name: string;
+  tracks: MediaTrack[];
+  truncated: boolean;
+}
+export interface MediaTrack {
+  title: string;
+  fields: MediaField[];
+}
+export interface MediaField {
+  label: string;
+  value: string;
+}
 export interface Magnet {
   uri: string;
 }
@@ -681,6 +719,322 @@ export interface TorrentLimitList {
     [k: string]: ShareLimits;
   };
 }
+export interface TrafficRow {
+  period: string;
+  downloaded: number;
+  uploaded: number;
+}
+export interface TrafficGroup {
+  key: string;
+  name: string;
+  downloaded: number;
+  uploaded: number;
+}
+export interface TrafficReport {
+  since?: string;
+  updated?: string;
+  retained: boolean;
+  problem?: string;
+  period: "day" | "month" | "year";
+  group: "total" | "label" | "tracker";
+  filtered: boolean;
+  rows: TrafficRow[];
+  groups: TrafficGroup[];
+}
+export interface TorrentActivity {
+  at: string;
+  kind: "added" | "completed" | "removed";
+  hash: string;
+  name: string;
+  label: string;
+  tracker: string;
+  live?: boolean;
+}
+export interface TorrentHistory {
+  since?: string;
+  updated?: string;
+  retained: boolean;
+  problem?: string;
+  entries: TorrentActivity[];
+  labels: string[];
+  trackers: string[];
+  total: number;
+}
+export interface RSSRule {
+  name: string;
+  enabled: boolean;
+  match: "words" | "regex";
+  include: string;
+  exclude?: string;
+  destination?: string;
+  label?: string;
+  tags?: string[];
+  start: boolean;
+}
+export interface RSSFeed {
+  id?: string;
+  name: string;
+  url: string;
+  enabled: boolean;
+  intervalMinutes: number;
+  includeExisting: boolean;
+  rules: RSSRule[];
+}
+export interface RSSSettings {
+  feeds: RSSFeed[];
+}
+export interface RSSView {
+  feeds: RSSFeed[];
+  statuses: RSSStatus[];
+  history: RSSActivity[];
+}
+export interface RSSStatus {
+  feedId: string;
+  checked?: string;
+  error?: string;
+  initialized: boolean;
+}
+export interface RSSActivity {
+  at: string;
+  feedId: string;
+  feed: string;
+  title: string;
+  rule?: string;
+  hash?: string;
+  status: "added" | "duplicate" | "skipped" | "failed";
+  message: string;
+}
+export interface RSSPreviewItem {
+  title: string;
+  rule?: string;
+  download: boolean;
+}
+export interface RSSPreview {
+  items: RSSPreviewItem[];
+}
+export interface SystemLogEntry {
+  at: string;
+  source: "blackbird" | "automation" | "audit" | "rtorrent-rpc" | "rtorrent";
+  level: "info" | "warn" | "error";
+  message: string;
+  summary: string;
+  hash?: string;
+  jobId?: string;
+  approximateTime?: boolean;
+}
+export interface SystemLog {
+  entries: SystemLogEntry[];
+  hostLog: string;
+  retained: boolean;
+}
+export interface DiagnosticCheck {
+  id: string;
+  group: string;
+  label: string;
+  status: "pass" | "warning" | "failure" | "unavailable";
+  evidence: string;
+  next: string;
+}
+export interface DiagnosticReport {
+  at: string;
+  checks: DiagnosticCheck[];
+  redacted: string;
+  externalPortCheck: boolean;
+}
+export interface TransferSchedule {
+  enabled: boolean;
+  timezone: string;
+  /**
+   * @maxItems 3
+   */
+  profiles?: TransferRateProfile[];
+  /**
+   * @minItems 168
+   * @maxItems 168
+   */
+  hours: [
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3",
+    ...("legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3")[]
+  ];
+}
+export interface TransferRateProfile {
+  name: string;
+  downKiB: number;
+  upKiB: number;
+}
+export interface TransferScheduleStatus {
+  schedule: TransferSchedule;
+  active: "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3";
+  nextAt?: string;
+  nextMode?: "legacy" | "normal" | "alternative" | "seed" | "pause" | "limit1" | "limit2" | "limit3";
+}
 /**
  * A watched folder (plan E31.4).
  */
@@ -692,8 +1046,35 @@ export interface WatchFolder {
    * @maxItems 32
    */
   tags?: string[];
+  completedDestination?: string;
+  recursive?: boolean;
+  mirrorPath?: boolean;
+  labelFromPath?: boolean;
   start: boolean;
   delete?: boolean;
+}
+export interface WatchPreview {
+  folder: WatchFolder;
+  relativePath: string;
+}
+export interface WatchRoute {
+  destination?: string;
+  completedDestination?: string;
+  label?: string;
+}
+export interface WatchImport {
+  at: string;
+  folder: string;
+  file: string;
+  hash?: string;
+  status: string;
+  message: string;
+  destination?: string;
+  completedDestination?: string;
+  label?: string;
+}
+export interface WatchHistory {
+  imports: WatchImport[];
 }
 export interface WatchFolders {
   /**

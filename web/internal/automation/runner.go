@@ -319,6 +319,20 @@ func (r *Runner) Preview(ctx context.Context, rule Rule) ([]Planned, error) {
 func (r *Runner) Remember(rule, key string, value any) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.rememberLocked(rule, key, value)
+}
+
+type effectRunnerKey struct{}
+
+// RememberContext also accepts a synchronous Effect's context, whose runner already owns the lock.
+func (r *Runner) RememberContext(ctx context.Context, rule, key string, value any) error {
+	if owner, _ := ctx.Value(effectRunnerKey{}).(*Runner); owner == r {
+		return r.rememberLocked(rule, key, value)
+	}
+	return r.Remember(rule, key, value)
+}
+
+func (r *Runner) rememberLocked(rule, key string, value any) error {
 	memory := r.memoryLocked(rule)
 	if err := memory.Set(key, value); err != nil {
 		return err
@@ -420,7 +434,7 @@ func validate(action Action) error {
 
 func (r *Runner) execute(ctx context.Context, action Action) error {
 	if action.Effect != nil {
-		return action.Effect(ctx)
+		return action.Effect(context.WithValue(ctx, effectRunnerKey{}, r))
 	}
 	command := *action.Command
 	command.UserID = User

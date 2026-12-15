@@ -449,6 +449,26 @@ impl Sim {
                 self.globals.variables.insert(name, initial);
                 Ok(Value::Int(0))
             }
+            "rstorrent.queue.claim" if self.globals.methods.contains_key(method) => {
+                // Model the single daemon-side compare and grant used by both engines.
+                let owner = params.get(1).and_then(Value::as_str).unwrap_or_default();
+                let until = params.get(2).and_then(Value::as_i64).unwrap_or(0);
+                let previous = self.globals.variables.get("rstorrent.queue.owner");
+                let expires = self.globals.variables.get("rstorrent.queue.until");
+                if previous.and_then(Value::as_str) == Some(owner)
+                    || expires.and_then(Value::as_i64).unwrap_or(0) < self.now()
+                {
+                    self.globals
+                        .variables
+                        .insert("rstorrent.queue.owner".into(), owner.into());
+                    self.globals
+                        .variables
+                        .insert("rstorrent.queue.until".into(), Value::Int(until));
+                    Ok(Value::Int(until))
+                } else {
+                    Ok(Value::Int(0))
+                }
+            }
             m if self.globals.variables.contains_key(m) => Ok(self.globals.variables[m].clone()),
             m if m.ends_with(".set") && self.globals.variables.contains_key(&m[..m.len() - 4]) => {
                 let v = params

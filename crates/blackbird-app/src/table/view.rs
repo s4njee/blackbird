@@ -6,7 +6,7 @@ use std::sync::{Arc, RwLock};
 
 use blackbird_core::{InfoHash, Status, Store, StoreDelta};
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    AnyElement, App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
     Point, Render, ScrollHandle, ScrollStrategy, SharedString, Styled, Subscription,
     UniformListScrollHandle, Window, div, prelude::*, px, relative, uniform_list,
@@ -90,6 +90,13 @@ pub enum Phase {
     Ready,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TablePress {
+    Background,
+    Row,
+    SelectedRow(InfoHash),
+}
+
 pub struct TorrentTable {
     pub model: TableModel,
     store: Arc<RwLock<Store>>,
@@ -100,6 +107,7 @@ pub struct TorrentTable {
     visible: Range<usize>,
     published: Range<usize>,
     resizing: Option<(ColumnId, Pixels, f32)>,
+    press: TablePress,
     pub freeze_on_hover: bool,
     hovered: bool,
     pub phase: Phase,
@@ -138,6 +146,7 @@ impl TorrentTable {
             visible: 0..0,
             published: 0..0,
             resizing: None,
+            press: TablePress::Background,
             freeze_on_hover: true,
             hovered: false,
             phase: Phase::Disconnected,
@@ -203,6 +212,13 @@ impl TorrentTable {
         cx.notify();
     }
 
+    pub fn clear_selection(&mut self, cx: &mut Context<Self>) {
+        if !self.model.selection.is_empty() || self.focused().is_some() {
+            self.model.clear_selection();
+            self.select_changed(None, cx);
+        }
+    }
+
     pub fn reset_columns(&mut self, cx: &mut Context<Self>) {
         self.layout = ColumnLayout::default();
         cx.emit(TableEvent::LayoutChanged);
@@ -241,16 +257,36 @@ impl TorrentTable {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.press = TablePress::Row;
         window.focus(&self.focus, cx);
         let store = self.store.clone();
         if ev.modifiers.shift {
             self.model.extend_to(&store.read().unwrap(), i);
         } else if ev.modifiers.secondary() {
             self.model.toggle(i);
+        } else if let Some(row) = self.model.row(i)
+            && self.model.selection.len() == 1
+            && self.model.selection.contains(&row.hash)
+        {
+            // Wait for the completed click so pressing a selected row to
+            // start a drag does not deselect it or resize the table.
+            self.press = TablePress::SelectedRow(row.hash);
+            return;
         } else {
             self.model.click(i);
         }
         self.select_changed(None, cx);
+    }
+
+    fn row_clicked(&mut self, hash: InfoHash, event: &ClickEvent, cx: &mut Context<Self>) {
+        let press = std::mem::replace(&mut self.press, TablePress::Row);
+        if press == TablePress::SelectedRow(hash)
+            && event.standard_click()
+            && self.model.selection.len() == 1
+            && self.model.selection.contains(&hash)
+        {
+            self.clear_selection(cx);
+        }
     }
 
     fn row_right_click(
@@ -300,6 +336,7 @@ impl TorrentTable {
         ];
         if self.local_files {
             items.insert(5, MenuItem::new("open-folder", "Open folder"));
+            items.insert(6, MenuItem::new("extract", "Extract now"));
         }
         self.open_menu(items, ev.position, window, cx, |_, id, cx| {
             cx.emit(TableEvent::Command(id))
@@ -490,6 +527,7 @@ impl TorrentTable {
     }
 
     fn render_row(&self, i: usize, r: &RowView, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let hash = r.hash;
         let selected = self.model.selection.contains(&r.hash);
         let focused = self.model.selection.focus() == Some(r.hash);
         // Frame 2a: flat rows; the selection is an accent fill with a 3 px inset bar.
@@ -516,7 +554,8 @@ impl TorrentTable {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, ev, w, cx| this.row_right_click(i, ev, w, cx)),
-            );
+            )
+            .on_click(cx.listener(move |this, event, _, cx| this.row_clicked(hash, event, cx)));
         let count = if selected {
             self.model.selection.len()
         } else {
@@ -1018,8 +1057,7 @@ impl Render for TorrentTable {
                 this.select_changed(None, cx);
             }))
             .on_action(cx.listener(|this, _: &ClearSelection, _, cx| {
-                this.model.clear_selection();
-                this.select_changed(None, cx);
+                this.clear_selection(cx);
             }))
             .on_mouse_move(cx.listener(Self::mouse_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
@@ -1038,7 +1076,29 @@ impl Render for TorrentTable {
                             .min_w(px(total))
                             .w_full()
                             .child(self.header(&p, cx))
-                            .child(body),
+                            .child(
+                                div()
+                                    .id("torrent-list-body")
+                                    .debug_selector(|| "torrent-list-body".into())
+                                    .flex()
+                                    .flex_col()
+                                    .flex_1()
+                                    .min_h_0()
+                                    .capture_any_mouse_down(cx.listener(|this, _, _, _| {
+                                        this.press = TablePress::Background;
+                                    }))
+                                    .on_mouse_down(
+                                        MouseButton::Left,
+                                        cx.listener(|this, _, window, cx| {
+                                            // A row's own mouse handler runs before the body bubbles.
+                                            if this.press == TablePress::Background {
+                                                window.focus(&this.focus, cx);
+                                                this.clear_selection(cx);
+                                            }
+                                        }),
+                                    )
+                                    .child(body),
+                            ),
                     ),
             )
             .children(self.menu.as_ref().map(|(m, _)| m.clone()))

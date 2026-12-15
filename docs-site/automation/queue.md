@@ -1,13 +1,15 @@
 # The download queue
 
-rtorrent starts everything you add at once. The download queue (Settings › Queue, off by default) limits how many torrents download and seed at the same time; the rest wait as **Queued** and start in order as others finish.
+Enable **Download queue** in **Settings › Queue** and enter a **Max active downloads** value. With a limit of two, two ordinary downloads can run at once. The rest wait as **Queued** and the next one starts when a download finishes, is paused, or is removed. A torrent you add stopped or pause manually won't resume on its own.
 
 | Setting | Means |
 |---|---|
-| Max active downloads | How many download at once (0: no limit) |
+| Max active downloads | How many incomplete torrents can run at once, including ones checking files or fetching magnet metadata as they start (0: no limit) |
 | Max active seeds | How many seed at once (0: no limit) |
 | Don't count torrents slower than … for at least … | A torrent crawling below this speed stops counting toward the limits, so a stuck one doesn't hold up the queue |
 
 Reorder the queue from the row menu (**Move to top**, **Move up**, **Move down**, **Move to bottom**); the **Queue #** column shows each position. **Force start** runs a torrent now, outside the queue.
 
-The queue's order is stored in rtorrent, so the desktop app and the web console share it, and it survives restarts. Only one client enforces it at a time; the other shows the same order. The queue acts only while Blackbird runs, since rtorrent has no queue of its own; [rtorrent configuration](../reference/rtorrent#the-download-queue-without-blackbird) has lines that let rtorrent start queued torrents by itself.
+Queue order is stored in rTorrent, so desktop and web see the same order after a restart. If both have queueing enabled, the first active owner keeps running the queue until it turns the queue off or its lease expires. For unattended use, enable it on the web server. It keeps scheduling even with every browser closed.
+
+The download cap applies to ordinary Blackbird starts, including the qBittorrent-compatible API. **Force start** and the optional slow-torrent setting can exceed it, and starts made directly in rTorrent can bypass it. If only rTorrent is running, an [optional configuration](../reference/rtorrent#the-download-queue-without-blackbird) can advance already queued downloads. Use it separately from Blackbird's queue enforcement.

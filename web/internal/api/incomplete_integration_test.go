@@ -5,7 +5,6 @@ package api
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
 	"log/slog"
@@ -148,17 +147,4 @@ func waitRow(t *testing.T, h *harness, hash string, ok func(engine.Torrent) bool
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-}
-
-// realTorrent builds a single-file .torrent for data, with correct piece hashes.
-func realTorrent(name string, data []byte) ([]byte, string) {
-	const pieceLength = 16384
-	var pieces []byte
-	for start := 0; start < len(data); start += pieceLength {
-		sum := sha1.Sum(data[start:min(start+pieceLength, len(data))])
-		pieces = append(pieces, sum[:]...)
-	}
-	info := fmt.Sprintf("d6:lengthi%de4:name%d:%s12:piece lengthi%de6:pieces%d:%se", len(data), len(name), name, pieceLength, len(pieces), pieces)
-	sum := sha1.Sum([]byte(info))
-	return []byte("d8:announce17:http://t.invalid/4:info" + info + "e"), strings.ToUpper(hex.EncodeToString(sum[:]))
 }

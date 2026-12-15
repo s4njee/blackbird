@@ -65,6 +65,16 @@ func DownloadFilteredMulticall(view, filter string, fields ...DownloadField) (Ro
 	return request, nil
 }
 
+// DownloadScheduleRows adds an internal scheduler marker to the live flags.
+func DownloadScheduleRows() RowRequest {
+	request, _ := DownloadMulticall("main", DownloadHash, DownloadComplete, DownloadState,
+		DownloadIsActive, DownloadHashing, DownloadPausedByRstorrent)
+	column := Field{Method: "d.custom=rstorrent.schedule_held", Kind: FieldString, Unit: UnitFlag}
+	request.call.Params = append(request.call.Params, column.Method)
+	request.columns = append(request.columns, column)
+	return request
+}
+
 func TrackerMulticall(hash string, fields ...TrackerField) (RowRequest, error) {
 	return multicallRows("t.multicall", hash, "", fields)
 }

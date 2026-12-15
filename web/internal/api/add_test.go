@@ -2,6 +2,8 @@ package api
 
 import (
 	"bytes"
+	"crypto/sha1"
+	"encoding/hex"
 	"fmt"
 	"mime/multipart"
 	"net/http"
@@ -16,6 +18,20 @@ import (
 	"blackbird/web/internal/torrentfile"
 	"blackbird/web/protocol"
 )
+
+// realTorrent builds a single-file .torrent for data with correct piece hashes.
+func realTorrent(name string, data []byte) ([]byte, string) {
+	const pieceLength = 16384
+	const tracker = "http://127.0.0.1:9/announce"
+	var pieces []byte
+	for start := 0; start < len(data); start += pieceLength {
+		sum := sha1.Sum(data[start:min(start+pieceLength, len(data))])
+		pieces = append(pieces, sum[:]...)
+	}
+	info := fmt.Sprintf("d6:lengthi%de4:name%d:%s12:piece lengthi%de6:pieces%d:%se", len(data), len(name), name, pieceLength, len(pieces), pieces)
+	sum := sha1.Sum([]byte(info))
+	return []byte(fmt.Sprintf("d8:announce%d:%s4:info%se", len(tracker), tracker, info)), strings.ToUpper(hex.EncodeToString(sum[:]))
+}
 
 // torrentBytes builds a single-file .torrent of size bytes.
 func torrentBytes(t *testing.T, name string, size int64, trackers ...string) []byte {

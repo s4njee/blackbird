@@ -50,13 +50,20 @@ fn store() -> Store {
 }
 
 fn setup(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
+    setup_with_store(cx, store())
+}
+
+fn setup_with_store(
+    cx: &mut TestAppContext,
+    store: Store,
+) -> (Entity<Shell>, &mut VisualTestContext) {
     cx.update(|cx| {
         blackbird_app::actions::bind(cx);
         let theme = AppTheme::resolve(ThemeChoice::Navy, true);
         mkit::core::theme::set_theme(cx, theme.mkit());
         cx.set_global(theme);
     });
-    let store = Arc::new(RwLock::new(store()));
+    let store = Arc::new(RwLock::new(store));
     let state = UiState {
         inspector_width: 340.0,
         ..Default::default()
@@ -68,6 +75,103 @@ fn setup(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     });
     cx.run_until_parked();
     (shell, cx)
+}
+
+#[gpui::test]
+fn deselecting_hides_the_inspector_and_a_new_selection_reopens_it(cx: &mut TestAppContext) {
+    let (shell, cx) = setup(cx);
+    let inspector_is_open = |cx: &mut VisualTestContext| cx.debug_bounds("tab-General").is_some();
+    let selected =
+        |cx: &mut VisualTestContext| shell.read_with(cx, |s, cx| s.table.read(cx).selected().len());
+    assert!(!inspector_is_open(cx));
+
+    let row = cx.debug_bounds("row-0").unwrap().center();
+    cx.simulate_click(row, Modifiers::none());
+    assert_eq!(selected(cx), 1);
+    assert!(inspector_is_open(cx));
+    cx.simulate_click(row, Modifiers::none());
+    assert_eq!(selected(cx), 0);
+    assert!(!inspector_is_open(cx));
+
+    cx.simulate_click(row, Modifiers::none());
+    let list = cx.debug_bounds("torrent-list-body").unwrap();
+    let empty = gpui::point(row.x, list.bottom() - gpui::px(10.));
+    assert!(empty.y > cx.debug_bounds("row-4").unwrap().bottom());
+    cx.simulate_click(empty, Modifiers::none());
+    assert_eq!(selected(cx), 0);
+    assert!(!inspector_is_open(cx));
+
+    cx.simulate_click(row, Modifiers::none());
+    let dismiss = cx.debug_bounds("dismiss-inspector").unwrap().center();
+    cx.simulate_click(dismiss, Modifiers::none());
+    assert_eq!(selected(cx), 0);
+    assert!(!inspector_is_open(cx));
+    assert!(
+        shell.read_with(cx, |s, _| s.state.detail_visible),
+        "dismissing does not disable the inspector"
+    );
+    cx.simulate_click(row, Modifiers::none());
+    assert!(inspector_is_open(cx));
+    cx.simulate_click(row, Modifiers::secondary_key());
+    assert!(!inspector_is_open(cx));
+    assert!(shell.read_with(cx, |s, cx| s.table.read(cx).focused().is_none()));
+}
+
+#[gpui::test]
+fn media_info_opens_for_a_completed_file_and_returns_to_files(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let fixture = include_bytes!("../../../web/internal/mediainfo/testdata/tone.wav");
+    std::fs::write(dir.path().join("tone.wav"), fixture).unwrap();
+    let mut store = store();
+    let time = Instant::now();
+    store.apply_static(
+        (0..5)
+            .map(|i| StaticRow {
+                hash: hash(i),
+                name: format!("torrent {i}"),
+                directory: dir.path().to_string_lossy().into_owned(),
+                size_bytes: fixture.len() as u64,
+                size_chunks: 1,
+                chunk_size: 16_384,
+                ..Default::default()
+            })
+            .collect(),
+        time,
+    );
+    let (shell, cx) = setup_with_store(cx, store);
+    let row = cx.debug_bounds("row-0").unwrap();
+    cx.simulate_click(row.center(), Modifiers::none());
+    let tab = cx.debug_bounds("tab-Files").unwrap();
+    cx.simulate_click(tab.center(), Modifiers::none());
+    let focused = shell.read_with(cx, |s, cx| s.table.read(cx).focused().unwrap());
+    shell.update(cx, |s, cx| {
+        s.detail.update(cx, |d, cx| {
+            d.paths.same_machine = true;
+            d.apply(
+                Detail::Files(
+                    focused,
+                    vec![FileRow {
+                        path: "tone.wav".into(),
+                        size_bytes: fixture.len() as u64,
+                        size_chunks: 1,
+                        completed_chunks: 1,
+                        priority: 1,
+                    }],
+                ),
+                cx,
+            );
+        })
+    });
+    cx.run_until_parked();
+    let file = cx.debug_bounds("file-row-0").unwrap();
+    cx.simulate_click(file.center(), Modifiers::none());
+    let action = cx
+        .debug_bounds("file-media")
+        .expect("completed file exposes MediaInfo");
+    cx.simulate_click(action.center(), Modifiers::none());
+    let back = cx.debug_bounds("media-back").expect("media panel is open");
+    cx.simulate_click(back.center(), Modifiers::none());
+    assert!(cx.debug_bounds("file-row-0").is_some());
 }
 
 fn peer(addr: &str, client: &str, down: u64) -> PeerRow {
@@ -198,8 +302,8 @@ fn tab_reaches_the_detail_tabs_and_enter_opens_one(cx: &mut TestAppContext) {
     let (shell, cx) = setup(cx);
     let row = cx.debug_bounds("row-0").unwrap();
     cx.simulate_click(row.center(), Modifiers::none());
-    // Table → General tab → Files tab (frame 2a's order, E24.5).
-    cx.simulate_keystrokes("tab tab");
+    // Table → Close inspector → General tab → Files tab.
+    cx.simulate_keystrokes("tab tab tab");
     cx.run_until_parked();
     let on_files = shell.update_in(cx, |s, window, cx| {
         s.detail.read(cx).tab_focus(1).is_focused(window)
@@ -216,10 +320,17 @@ fn tab_reaches_the_detail_tabs_and_enter_opens_one(cx: &mut TestAppContext) {
         Tab::Files,
         "Enter activates the focused tab"
     );
-    cx.simulate_keystrokes("shift-tab shift-tab");
+    cx.simulate_keystrokes("shift-tab shift-tab shift-tab");
     cx.run_until_parked();
     let on_table = shell.update_in(cx, |s, window, cx| {
         s.table.focus_handle(cx).is_focused(window)
     });
     assert!(on_table, "Shift+Tab walks back to the table");
+
+    cx.simulate_keystrokes("tab enter");
+    cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("enter").unwrap(),
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("tab-General").is_none());
 }

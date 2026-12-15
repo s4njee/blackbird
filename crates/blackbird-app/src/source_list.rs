@@ -235,10 +235,10 @@ impl Shell {
             .when(!selected, move |d| d.hover(move |s| s.bg(hover)))
     }
 
-    /// The downloads disk: path, free space and a used-space bar (local profiles only).
+    /// The default download disk, using the same cached sample as the space monitor.
     fn disk_footer(&self, p: &Palette) -> Option<AnyElement> {
         let dir = self.global.default_dir.clone();
-        let (avail, total) = self.disk_space()?;
+        let (avail, total) = self.disk_space.meter(&self.profile.as_ref()?.name, &dir)?;
         let used = if total == 0 {
             0.
         } else {

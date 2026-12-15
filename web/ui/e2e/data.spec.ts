@@ -1,5 +1,6 @@
 import { expect, test, type Download, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { downloads } from "../playwright.config";
 import { signIn } from "./auth";
@@ -72,6 +73,44 @@ test("download a file and folders from the browser (E32.1)", async ({ page }) =>
     await expect(page.locator(".toast-message").filter({ hasText: "isn't fully downloaded yet" })).toHaveCount(1);
   } finally {
     await cleanUp(page, [single.hash, album.hash, pending.hash]).catch(() => undefined);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("inspect and copy a media report from the Files tab", async ({ page, context }) => {
+  const protocols = spawnSync("ffprobe", ["-v", "error", "-protocols"], { encoding: "utf8" });
+  test.skip(!protocols.stdout?.includes("\n  fd\n"), "needs ffprobe with the fd protocol");
+  const dir = `${downloads}/media-inspection`;
+  fs.mkdirSync(dir, { recursive: true });
+  const name = "fixture-episode.wav";
+  const tone = fs.readFileSync(new URL("../../internal/mediainfo/testdata/tone.wav", import.meta.url));
+  fs.writeFileSync(`${dir}/${name}`, tone);
+  const completed = torrentFile(name, tone.length);
+  const pending = torrentFile("fixture-unfinished.wav", tone.length);
+  await signIn(page, "/");
+  await ready(page);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  try {
+    await upload(page, name, completed.data, { directory: dir, start: false, skipHashCheck: true });
+    await upload(page, "fixture-unfinished.wav", pending.data, { directory: dir, start: false });
+    await pick(page, name);
+    await detail(page).getByRole("tab", { name: "Files" }).click();
+    await detail(page).getByRole("button", { name: `MediaInfo for ${name}` }).click();
+    const dialog = page.getByRole("dialog", { name: "MediaInfo" });
+    await expect(dialog.getByRole("heading", { name: "Audio 1" })).toBeVisible();
+    await expect(dialog.getByText("8000 Hz", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Copy report" }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Sample rate: 8000 Hz");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await detail(page).getByRole("row", { name: /fixture-episode\.wav/ }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "MediaInfo" }).click();
+    await expect(dialog.getByRole("heading", { name: "Audio 1" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await pick(page, "fixture-unfinished.wav");
+    await expect(detail(page).getByRole("button", { name: "MediaInfo for fixture-unfinished.wav" })).toBeDisabled();
+  } finally {
+    await cleanUp(page, [completed.hash, pending.hash]).catch(() => undefined);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

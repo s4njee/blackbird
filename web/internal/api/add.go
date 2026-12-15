@@ -82,18 +82,26 @@ func validAddOptions(options protocol.AddOptions) (protocol.AddOptions, error) {
 // addItems loads items into rtorrent; the REST add and watched folders use it.
 // The error is set only when rtorrent can't be reached; per-item problems are in the result.
 func (s *Server) addItems(ctx context.Context, options protocol.AddOptions, items []addItem) (protocol.AddResult, []string, error) {
+	return s.addPlacedItems(ctx, options, items, nil, false)
+}
+
+func (s *Server) addPlacedItems(ctx context.Context, options protocol.AddOptions, items []addItem, override *placement, watch bool) (protocol.AddResult, []string, error) {
 	client, err := s.daemon.Client(ctx)
 	if err != nil {
 		return protocol.AddResult{}, nil, s.daemon.check(err)
 	}
 
 	place := s.placementFor(ctx, options)
+	if override != nil {
+		place = *override
+	}
 	s.prepareItems(ctx, items, place.resumeDir(), options)
 	result := protocol.AddResult{Accepted: []string{}, Failed: []protocol.AddFailure{}}
 	var calls []rpc.Call
 	var callers []int
 	var hashes []string
 	seen := map[string]int{}
+	queueStart := s.daemon.engine.QueueStarts()
 	for i := range items {
 		item := &items[i]
 		if item.fault == "" && item.hash != "" {
@@ -114,7 +122,7 @@ func (s *Server) addItems(ctx context.Context, options protocol.AddOptions, item
 			continue
 		}
 		item.directory, item.moveTo = s.forItem(place, item)
-		calls = append(calls, s.loadCall(item, options))
+		calls = append(calls, s.loadCall(item, options, queueStart))
 		callers = append(callers, i)
 		if item.hash != "" {
 			hashes = append(hashes, item.hash)
@@ -123,6 +131,9 @@ func (s *Server) addItems(ctx context.Context, options protocol.AddOptions, item
 	if place.incomplete != "" && len(calls) > 0 {
 		// The move to the final folder is rtorrent's rule; make sure it's there.
 		if err := s.ensureMoveRule(ctx); err != nil {
+			if override != nil {
+				return protocol.AddResult{}, nil, fmt.Errorf("set up move on completion: %w", err)
+			}
 			s.log.Warn("move-on-complete rule", "error", err)
 		}
 	}
@@ -137,7 +148,9 @@ func (s *Server) addItems(ctx context.Context, options protocol.AddOptions, item
 				items[i].fault = fmt.Sprintf("rtorrent did not answer: %v", err)
 			}
 		}
-		s.confirmAdded(ctx, client, items)
+		if err := s.confirmAdded(ctx, client, items); err != nil && watch {
+			return protocol.AddResult{}, nil, fmt.Errorf("could not confirm the torrent in rtorrent: %w", err)
+		}
 		s.daemon.engine.Refresh()
 	}
 	for _, item := range items {
@@ -146,7 +159,7 @@ func (s *Server) addItems(ctx context.Context, options protocol.AddOptions, item
 		} else {
 			result.Accepted = append(result.Accepted, item.source)
 			if item.moveTo != "" && item.hash != "" {
-				s.rememberIncomplete(item.hash, item.directory, item.moveTo)
+				s.rememberIncomplete(ctx, item.hash, item.directory, item.moveTo)
 			}
 		}
 	}
@@ -325,7 +338,7 @@ func (s *Server) fastResume(info torrentfile.Torrent, directory string) ([]byte,
 	return info.WithFastResume(resolved)
 }
 
-func (s *Server) loadCall(item *addItem, options protocol.AddOptions) rpc.Call {
+func (s *Server) loadCall(item *addItem, options protocol.AddOptions, queueStart bool) rpc.Call {
 	load := []rpc.LoadOption{rpc.LoadCustom("addtime", strconv.FormatInt(time.Now().Unix(), 10))}
 	if item.directory != "" {
 		load = append(load, rpc.LoadDirectory(item.directory))
@@ -344,6 +357,13 @@ func (s *Server) loadCall(item *addItem, options protocol.AddOptions) rpc.Call {
 		load = append(load, rpc.LoadCustom(queuePosition, "0"))
 	}
 	start := options.Start == nil || *options.Start
+	if start && s.daemon != nil && s.daemon.engine.TransferMode(time.Now()).Blocks(false) {
+		start = false
+		load = append(load, rpc.LoadCustom(engine.ScheduleHoldKey, "1"))
+	} else if start && queueStart {
+		start = false
+		load = append(load, rpc.LoadCustom(engine.QueueWaitingKey, "1"))
+	}
 	if item.magnet != "" {
 		return rpc.LoadURI(item.magnet, start, load...)
 	}
@@ -386,35 +406,55 @@ func (s *Server) mergeTrackers(ctx context.Context, client *rpc.Client, hash, ex
 }
 
 // confirmAdded checks that rtorrent really created each loaded torrent whose
-// hash is known. rtorrent creates downloads from .torrent data and magnet
-// links at once, but a load that fails (a magnet with no tracker while DHT
-// is off: "Could not find any trackers") still answers 0; the reason only
-// reaches rtorrent's log. Links rtorrent fetches over HTTP can't be checked.
-func (s *Server) confirmAdded(ctx context.Context, client *rpc.Client, items []addItem) {
-	var calls []rpc.Call
-	var owners []int
+// hash is known. A successful load reply can precede insertion into the
+// daemon's inventory. Retry only missing hashes for a short bounded window.
+// A load that failed asynchronously still answers 0 and explains why in
+// rtorrent's log. URL loads with no known hash cannot be confirmed here.
+func (s *Server) confirmAdded(ctx context.Context, client *rpc.Client, items []addItem) error {
+	pending := make([]int, 0, len(items))
 	for i, item := range items {
 		if item.fault == "" && item.hash != "" {
-			calls = append(calls, rpc.Call{Method: "d.hash", Params: []any{item.hash}})
-			owners = append(owners, i)
+			pending = append(pending, i)
 		}
 	}
-	if len(calls) == 0 {
-		return
-	}
-	results, err := client.Batch(ctx, calls, nil)
-	if err != nil {
-		return // unknown; the live view will show what happened
-	}
-	for j, result := range results {
-		if result.Fault == nil {
-			continue
+	for _, delay := range []time.Duration{
+		0, 20 * time.Millisecond, 50 * time.Millisecond, 100 * time.Millisecond, 200 * time.Millisecond, 350 * time.Millisecond,
+	} {
+		if len(pending) == 0 {
+			return nil
 		}
-		item := &items[owners[j]]
+		if delay > 0 {
+			wait := time.NewTimer(delay)
+			select {
+			case <-wait.C:
+			case <-ctx.Done():
+				wait.Stop()
+				return ctx.Err()
+			}
+		}
+		calls := make([]rpc.Call, len(pending))
+		for i, owner := range pending {
+			calls[i] = rpc.Call{Method: "d.hash", Params: []any{items[owner].hash}}
+		}
+		results, err := client.Batch(ctx, calls, nil)
+		if err != nil {
+			return err
+		}
+		retry := pending[:0]
+		for i, result := range results {
+			if result.Fault != nil {
+				retry = append(retry, pending[i])
+			}
+		}
+		pending = retry
+	}
+	for _, owner := range pending {
+		item := &items[owner]
 		if item.magnet != "" {
 			item.fault = "rtorrent didn't add it: a magnet link needs DHT, or a tracker in the link (rtorrent's log has the reason)"
 		} else {
 			item.fault = "rtorrent didn't add it (rtorrent's log has the reason)"
 		}
 	}
+	return nil
 }

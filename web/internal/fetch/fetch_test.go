@@ -18,10 +18,32 @@ func TestPublic(t *testing.T) {
 		"169.254.169.254": false, "fe80::1": false, "fc00::1": false, "0.0.0.0": false, "::": false,
 		"100.64.0.1": false, "224.0.0.1": false, "255.255.255.255": false, "::ffff:127.0.0.1": false,
 		"::ffff:10.0.0.1": false, "198.18.0.1": false,
+		"64:ff9b::127.0.0.1": false,
 	} {
 		if got := Public(netip.MustParseAddr(addr)); got != want {
 			t.Errorf("Public(%s) = %v", addr, got)
 		}
+	}
+}
+
+func TestGetResourceResolvesRedirectWithoutLeakingReferrer(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Referer() != "" {
+			t.Error("redirect included the private source URL as a referrer")
+		}
+		if r.Header.Get("Accept") != "application/rss+xml" {
+			t.Error("redirect did not preserve the accept header")
+		}
+		w.Write([]byte("<rss/>"))
+	}))
+	defer target.Close()
+	feed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/final.xml", http.StatusFound)
+	}))
+	defer feed.Close()
+	got, final, err := New(true, time.Second, 1024).GetResource(t.Context(), feed.URL+"/start?passkey=secret", "application/rss+xml")
+	if err != nil || string(got) != "<rss/>" || final.String() != target.URL+"/final.xml" {
+		t.Fatalf("body %q, final URL %v, error %v", got, final, err)
 	}
 }
 

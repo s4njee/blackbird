@@ -706,7 +706,12 @@ impl TableModel {
     /// Ctrl/Cmd-click: toggle this row.
     pub fn toggle(&mut self, i: usize) {
         if let Some(h) = self.hash_at(i) {
-            if !self.selection.set.remove(&h) {
+            if self.selection.set.remove(&h) {
+                if self.selection.is_empty() {
+                    self.clear_selection();
+                    return;
+                }
+            } else {
                 self.selection.set.insert(h);
             }
             self.selection.anchor = Some(h);

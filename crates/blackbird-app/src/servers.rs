@@ -48,11 +48,17 @@ impl Shell {
         password: Option<String>,
         cx: &mut Context<Self>,
     ) -> EngineHandle {
+        self.autotools.reset(&profile.name);
+        self.reset_rss_engine(&profile.name);
+        self.disk_space.reset(&profile.name);
+        self.extraction.connect(profile, password.as_deref());
         let (eng, handle, events) = engine(
             profile.clone(),
             password,
             self.state.polling.engine_config(),
         );
+        handle.enable_support_events();
+        handle.enable_activity();
         cx.background_executor().spawn(eng.run()).detach();
         let name = profile.name.clone();
         let task = cx.spawn(async move |this, cx| {
@@ -72,6 +78,7 @@ impl Shell {
         // engine (its command channel closes once the handle is gone too).
         self.tasks.insert(profile.name.clone(), task);
         handle.set_queue(self.state.queue.config());
+        handle.set_transfer_schedule(self.state.transfer_schedules.get(&profile.name).cloned());
         handle
     }
 
@@ -171,6 +178,21 @@ impl Shell {
     /// An engine's event: the server in front handles it fully; another keeps only what
     /// the source list shows.
     pub(super) fn on_server_event(&mut self, name: &str, ev: Event, cx: &mut Context<Self>) {
+        if let Event::Activity(sample) = ev {
+            self.record_activity(name, sample, cx);
+            return;
+        }
+        if self.rss_event(name, &ev, cx) || self.support_event(name, &ev, cx) {
+            return;
+        }
+        if self.weekly_command(name, &ev) || self.watch_event(name, &ev, cx) {
+            return;
+        }
+        if matches!(ev, Event::Stats(_)) {
+            self.tick_extraction(name, cx);
+            self.tick_weekly_rates(name);
+            self.tick_disk_space(name, cx);
+        }
         if self.profile.as_ref().is_some_and(|p| p.name == name) {
             self.on_engine_event(ev, cx);
             return;

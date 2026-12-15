@@ -760,13 +760,19 @@ dependencies = [
  "mkit",
  "notify-rust",
  "png 0.17.16",
+ "quick-xml",
+ "regex",
  "rtorrent-rpc",
  "serde",
+ "serde_json",
+ "sha2 0.11.1",
  "tempfile",
  "toml 1.1.8+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
  "trash",
+ "ureq",
+ "url",
 ]
 
 [[package]]
@@ -3205,6 +3211,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "httparse"
+version = "1.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
+
+[[package]]
 name = "hybrid-array"
 version = "0.4.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4029,7 +4041,7 @@ dependencies = [
 [[package]]
 name = "mkit"
 version = "0.1.0"
-source = "git+https://github.com/s4njee/mkit?rev=7d4511a3ae6948ce02e08ed507cc84eab6f2b1ad#7d4511a3ae6948ce02e08ed507cc84eab6f2b1ad"
+source = "git+https://github.com/s4njee/mkit?rev=2435bb5756bb7d2a491e0f449dbac8d38eb01bb8#2435bb5756bb7d2a491e0f449dbac8d38eb01bb8"
 dependencies = [
  "gpui-pre",
  "mkit-core",
@@ -4038,7 +4050,7 @@ dependencies = [
 [[package]]
 name = "mkit-core"
 version = "0.1.0"
-source = "git+https://github.com/s4njee/mkit?rev=7d4511a3ae6948ce02e08ed507cc84eab6f2b1ad#7d4511a3ae6948ce02e08ed507cc84eab6f2b1ad"
+source = "git+https://github.com/s4njee/mkit?rev=2435bb5756bb7d2a491e0f449dbac8d38eb01bb8#2435bb5756bb7d2a491e0f449dbac8d38eb01bb8"
 dependencies = [
  "block2 0.6.2",
  "futures",
@@ -5115,6 +5127,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
 dependencies = [
  "memchr",
+ "serde",
 ]
 
 [[package]]
@@ -6862,6 +6875,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
 
 [[package]]
+name = "ureq"
+version = "3.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ac5cecf619ca81f66a96482db09687c9f7465af65f4300a8c30cca05bd5a59d"
+dependencies = [
+ "base64 0.23.1",
+ "flate2",
+ "log",
+ "percent-encoding",
+ "rustls",
+ "rustls-pki-types",
+ "ureq-proto",
+ "utf8-zero",
+ "webpki-roots",
+]
+
+[[package]]
+name = "ureq-proto"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "622dce33c252115466d83f63e9744a18f12b4406aae51a01c15ad8fcf1185eb3"
+dependencies = [
+ "base64 0.23.1",
+ "http",
+ "httparse",
+ "log",
+]
+
+[[package]]
 name = "url"
 version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6905,6 +6947,12 @@ dependencies = [
  "unicode-vo",
  "xmlwriter",
 ]
+
+[[package]]
+name = "utf8-zero"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
 
 [[package]]
 name = "utf8_iter"
@@ -7243,6 +7291,15 @@ checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "webpki-roots"
+version = "1.0.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
+dependencies = [
+ "rustls-pki-types",
 ]
 
 [[package]]

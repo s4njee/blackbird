@@ -5,10 +5,10 @@ The desktop app notifies you through the system's notifications. Choose which in
 - **A download finishes**: its name, size and where it ended up (after [move on complete](../automation/move-on-complete)), with **Show in folder** and **Copy path** buttons where your desktop's notifications have buttons (KDE and GNOME do). Several at once make one notification.
 - **A torrent errors**, with rtorrent's message.
 - **All of a torrent's trackers stop working**.
-- **The downloads disk passes 90%** (when rtorrent runs on this computer, or its folders are [mapped](./#connecting) here).
+- **[Disk space runs low](../automation/disk-space)** on a monitored download filesystem. Choose the free-space thresholds and locations for each server profile.
 - **The connection to a server drops**.
 
-Each can be turned off, and a sound added. [Servers in the background](./#several-servers) notify too, with the server's name. Nothing is announced for the first seconds after connecting, so a restart doesn't repeat what was already true.
+Each can be turned off, and a sound added. [Servers in the background](./#several-servers) notify too, with the server's name. Torrent change notifications wait for the initial sync. Disk warnings can appear on the first check so you can see locations that are already low.
 
 On Linux it also shows a tray icon (StatusNotifierItem) with the current rates in its tooltip (Preferences › General can leave them out).
 
