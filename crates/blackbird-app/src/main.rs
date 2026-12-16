@@ -115,7 +115,11 @@ fn main() {
         }
         // A theme must exist before the first frame; it is re-resolved once the window
         // knows the system appearance.
-        cx.set_global(AppTheme::resolve(state.theme, true));
+        cx.set_global(
+            AppTheme::resolve(state.theme, true)
+                .with_tint(state.tint)
+                .with_accent(state.accent),
+        );
 
         let bounds = match state.window {
             Some(w) => {
@@ -144,7 +148,13 @@ fn main() {
                     ..Default::default()
                 },
                 |window, cx| {
-                    theme::apply(state.theme, window.appearance(), cx);
+                    theme::apply(
+                        state.theme,
+                        state.accent,
+                        state.tint,
+                        window.appearance(),
+                        cx,
+                    );
                     let shell = cx.new(|cx| Shell::new(config_path, state_path, state, window, cx));
                     window.on_window_should_close(cx, main_window_close(&shell));
                     shell

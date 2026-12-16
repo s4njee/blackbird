@@ -728,7 +728,7 @@ impl TorrentTable {
             }
             ColumnId::Down => div()
                 .text_color(if r.down_active && !selected {
-                    p.accent_bright
+                    p.rate_down
                 } else if r.down_active {
                     p.accent_text
                 } else {
