@@ -26,7 +26,7 @@
   <a href="docs-site/changelog.md">Changelog</a>
 </p>
 
-![Blackbird's web console: the torrent list with status, label and tracker filters](docs-site/public/shots/torrent-list.png)
+![The Blackbird desktop app in its dark theme with the red tint: servers, status and label filters in the sidebar, the torrent list with live rates, and a torrent's details on the right](docs-site/public/shots/desktop.png)
 
 ## Download
 

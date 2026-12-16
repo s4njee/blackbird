@@ -33,8 +33,11 @@ if [ "${BLACKBIRD_SHOT_SERVERS:-1}" -ge 2 ]; then
   printf '\n[[profile]]\nname = "mars.local"\nurl = "scgi://127.0.0.1:%s"\nconnect_at_launch = true\n' \
     "$((port + 1))" >>"$tmp/config.toml"
 fi
-# A saved window: 1440×880 at the top left of the virtual screen.
-printf '[window]\nx = 0.0\ny = 0.0\nwidth = 1440.0\nheight = 880.0\nmaximized = false\n' >"$tmp/state.toml"
+# A saved window: 1440×880 at the top left of the virtual screen. BLACKBIRD_SHOT_TINT picks a
+# background tint for the dark themes (blue, violet, green, teal, red, brown).
+: >"$tmp/state.toml"
+[ -n "${BLACKBIRD_SHOT_TINT:-}" ] && printf 'tint = "%s"\n\n' "$BLACKBIRD_SHOT_TINT" >>"$tmp/state.toml"
+printf '[window]\nx = 0.0\ny = 0.0\nwidth = 1440.0\nheight = 880.0\nmaximized = false\n' >>"$tmp/state.toml"
 shot=a
 [ -n "${BLACKBIRD_SHOT_FULL:-}" ] && shot=f
 cat >"$tmp/session.sh" <<EOF

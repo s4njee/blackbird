@@ -702,9 +702,11 @@ impl TorrentTable {
                 )
                 .child(
                     div()
-                        .w(px(40.))
+                        // Wide enough for "100.0%" in the sidebar's font; never wrapped.
+                        .w(px(44.))
                         .flex_none()
                         .text_right()
+                        .whitespace_nowrap()
                         .text_size(px(11.))
                         .text_color(muted)
                         .child(r.progress_text.clone()),
