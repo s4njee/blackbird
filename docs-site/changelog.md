@@ -2,7 +2,13 @@
 
 What changed in each release, for people who use Blackbird. Each release's archives, checksums and rtorrent source are on its [GitHub release](https://github.com/s4njee/blackbird/releases).
 
-## Unreleased
+## 0.0.2 (2026-12-16)
+
+### Desktop look
+- The sidebar matches XXplorer's Dark theme: its font, sizes and spacing, a grey accent, and quieter selections.
+- **Settings › Appearance**: choose the accent (Blue, Purple, Pink, Red, Orange, Yellow, Green, Graphite, the system's, or your own colour) and a background tint for the dark themes (Neutral, Blue, Violet, Green, Teal, Red or Brown), which takes the backgrounds almost to black.
+- The Blackbird theme draws its content as a rounded panel beside the sidebar.
+- Fixes: "100.0%" no longer wraps in the Done column, and the Settings tabs fit their names.
 
 ### One download
 - The AppImage carries rtorrent. On first launch the desktop app starts it and connects, with no Connect sheet; another rtorrent is under **Connect to another rtorrent…** in the **⋯** menu.

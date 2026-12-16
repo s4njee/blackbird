@@ -1,6 +1,6 @@
 # Maintainer: Blackbird contributors
 pkgname=blackbird-git
-pkgver=0.0.1.r0.g0000000
+pkgver=0.0.2.r0.g0000000
 pkgrel=1
 pkgdesc='Blackbird: a fast desktop client for rtorrent 0.15 (Rust, GPUI), development version'
 arch=('x86_64' 'aarch64')

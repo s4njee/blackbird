@@ -48,7 +48,7 @@ Check a download against `SHA256SUMS` from the same release (`sha256sum -c SHA25
 - **The CLI** (`blackbird-cli`): a headless client for scripts and debugging.
 - **rtorrent 0.15.7**, built static, as a separate program next to them.
 
-**Status:** [v0.0.1](https://github.com/s4njee/blackbird/releases/tag/v0.0.1) (2026-12-15) is the first release. Both apps are in daily use; [plan.md](plan.md) tracks the work and [backlog-prod.md](backlog-prod.md) the road to a one-download client that needs no terminal.
+**Status:** [v0.0.2](https://github.com/s4njee/blackbird/releases/tag/v0.0.2) (2026-12-16) is the latest release: one download for the desktop, with rtorrent included. Both apps are in daily use; [plan.md](plan.md) tracks the work and [backlog-prod.md](backlog-prod.md) the road to a one-download client that needs no terminal.
 
 ## Building from source
 

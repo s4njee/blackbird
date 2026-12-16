@@ -743,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "blackbird-app"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "async-channel",
  "blackbird-core",
@@ -777,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "blackbird-cli"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "async-io",
@@ -793,7 +793,7 @@ dependencies = [
 
 [[package]]
 name = "blackbird-core"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "async-channel",
  "async-io",
@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "blackbird-testkit"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5528,7 +5528,7 @@ dependencies = [
 
 [[package]]
 name = "rtorrent-rpc"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "async-io",
  "async-lock",

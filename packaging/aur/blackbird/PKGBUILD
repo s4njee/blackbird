@@ -1,7 +1,7 @@
 # Maintainer: Blackbird contributors
 # Release package. Before publishing: set the source URL and sha256sums for the tagged release.
 pkgname=blackbird
-pkgver=0.0.1
+pkgver=0.0.2
 pkgrel=1
 pkgdesc='Blackbird: a fast desktop client for rtorrent 0.15 (Rust, GPUI), built for tens of thousands of torrents'
 arch=('x86_64' 'aarch64')
