@@ -20,7 +20,7 @@ use crate::actions::{FocusNext, FocusPrevious, SHORTCUTS, keys};
 use crate::limits_dialog::parse_kib;
 use crate::prompt::{CONTEXT, Cancel};
 use crate::state::{UiState, parse_hhmm};
-use crate::theme::{Palette, ThemeChoice, palette};
+use crate::theme::{Accent, PRESETS, Palette, ThemeChoice, palette};
 use crate::ui::{checkbox, icon, mono};
 
 #[path = "settings_activity.rs"]
@@ -508,6 +508,11 @@ impl SettingsWindow {
             this.add_field(key, String::new(), cx);
         }
         this.add_field("move_completed", String::new(), cx);
+        let hex = match this.state.accent {
+            Accent::Custom(_) => this.state.accent.token(),
+            _ => String::new(),
+        };
+        this.add_field("accent_hex", hex, cx);
         for (cat, path) in category_paths {
             let f = cx.new(|cx| {
                 let mut f = TextField::new(cx).with_placeholder("rtorrent's default directory");
@@ -670,6 +675,22 @@ impl SettingsWindow {
                     self.edit(move |s| s.extract.directory = path.clone(), cx);
                 }
                 "extract_labels" => self.edit(move |s| s.extract.labels = text.clone(), cx),
+                "accent_hex" => {
+                    // Applied once it reads as a colour, as in XXplorer.
+                    let t = text.trim();
+                    match crate::theme::parse_hex(t) {
+                        Some(c) => {
+                            let accent = Accent::Custom(c);
+                            if self.state.accent != accent {
+                                self.edit(move |s| s.accent = accent, cx);
+                            }
+                        }
+                        None if t.trim_start_matches('#').len() >= 6 => {
+                            return Err("A colour code like #8e8e93".into());
+                        }
+                        None => {}
+                    }
+                }
                 "down" | "up" => {
                     let down = parse_kib(self.text("down", cx).as_str())?;
                     let up = parse_kib(self.text("up", cx).as_str())?;
@@ -1265,6 +1286,7 @@ impl SettingsWindow {
             .gap(px(10.))
             .child(section_title("Appearance"))
             .child(themes)
+            .child(self.accent(p, cx))
             .child(self.row("Peer countries: database file (.mmdb)", "geoip", p, cx))
             .child(hint("DB-IP Lite Country (free, CC BY 4.0) or MaxMind GeoLite2 Country (free account). Blackbird doesn't ship one.", p))
             .child(self.check(
@@ -1307,6 +1329,114 @@ impl SettingsWindow {
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::ResetColumns))),
             )
             .into_any_element()
+    }
+
+    /// The accent colour, with XXplorer's choices: Plasma's, the theme's, or a swatch or
+    /// colour code.
+    fn accent(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let current = self.state.accent;
+        let mut kinds = div().flex().flex_wrap().gap(px(4.));
+        for (i, kind) in Accent::KINDS.into_iter().enumerate() {
+            // Plasma's accent is read from kdeglobals; there is nothing to read on macOS.
+            if kind == Accent::Plasma && cfg!(target_os = "macos") {
+                continue;
+            }
+            let key = format!("accent-kind-{i}");
+            kinds = kinds.child(
+                self.ring(
+                    chip(p, ("set-accent", i), kind.label(), current.same_kind(kind)),
+                    key.clone(),
+                    p,
+                    cx,
+                )
+                .debug_selector(move || key.clone())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let accent = match kind {
+                        Accent::Custom(_) => crate::theme::parse_hex(&this.text("accent_hex", cx))
+                            .map_or(Accent::GRAPHITE, Accent::Custom),
+                        other => other,
+                    };
+                    this.pick_accent(accent, cx);
+                })),
+            );
+        }
+        let mut swatches = div().flex().items_center().gap(px(6.));
+        for (i, &(name, colour)) in PRESETS.iter().enumerate() {
+            let chosen = current == Accent::Custom(colour);
+            let [r, g, b] = colour;
+            let key = format!("accent-swatch-{i}");
+            swatches = swatches.child(
+                self.ring(div().id(("accent-swatch", i)), key.clone(), p, cx)
+                    .debug_selector(move || key.clone())
+                    .role(gpui::Role::RadioButton)
+                    .aria_label(name)
+                    .aria_selected(chosen)
+                    .size(px(20.))
+                    .flex_none()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .bg(gpui::rgb(
+                        (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b),
+                    ))
+                    .border_2()
+                    .border_color(if chosen { p.text } else { p.background })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.pick_accent(Accent::Custom(colour), cx)
+                    })),
+            );
+        }
+        let field = self.fields.get("accent_hex").cloned();
+        if let Some(f) = &field {
+            self.keys.push(f.focus_handle(cx));
+        }
+        swatches = swatches.child(
+            div()
+                .w(px(96.))
+                .ml(px(6.))
+                .debug_selector(|| "accent-hex".into())
+                .children(field),
+        );
+        let about = match current {
+            Accent::Plasma if crate::theme::plasma_accent().is_some() => {
+                "Follows the accent colour set in Plasma."
+            }
+            Accent::Plasma => "No Plasma accent found; using the theme's.",
+            Accent::Theme => "The theme's own accent colour.",
+            Accent::Custom(_) => {
+                "Your own colour, for highlights, focus rings and buttons. Selected rows stay grey in the Blackbird theme."
+            }
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(div().text_color(p.text_muted).child("Accent colour"))
+            .child(kinds)
+            .child(swatches)
+            .children(self.errors.get("accent_hex").map(|e| {
+                div().text_size(px(12.)).text_color(p.danger).child(e.clone())
+            }))
+            .child(hint(about, p))
+            .into_any_element()
+    }
+
+    /// Apply an accent, and show a picked colour in the colour-code field.
+    fn pick_accent(&mut self, accent: Accent, cx: &mut Context<Self>) {
+        if let Accent::Custom(_) = accent
+            && let Some(f) = self.fields.get("accent_hex").cloned()
+        {
+            let token = accent.token();
+            f.update(cx, |f, cx| {
+                if f.text() != token {
+                    f.set_value(token, cx)
+                }
+            });
+        }
+        self.errors.remove("accent_hex");
+        if self.state.accent != accent {
+            self.edit(move |s| s.accent = accent, cx);
+        }
+        cx.notify();
     }
 
     /// General: appearance and the tray.
@@ -1797,6 +1927,7 @@ impl Render for SettingsWindow {
                     .child(
                         div()
                             .id("settings-body")
+                            .debug_selector(|| "settings-body".into())
                             .flex_1()
                             .min_h_0()
                             .overflow_y_scroll()

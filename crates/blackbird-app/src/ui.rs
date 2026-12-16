@@ -25,7 +25,7 @@ pub fn dot(color: Hsla) -> gpui::Div {
 /// Text color for a status label (design: Downloading accent-bright, Seeding green…).
 pub fn status_color(s: Status, p: &Palette) -> Hsla {
     match s {
-        Status::Downloading | Status::Checking => p.accent_bright,
+        Status::Downloading | Status::Checking => p.rate_down,
         Status::Seeding | Status::Completed => p.success,
         Status::Paused | Status::Queued => p.text_muted,
         Status::Stalled => p.warning,
@@ -293,7 +293,7 @@ pub fn dialog_button(
 pub fn label_color(label: &str, p: &crate::theme::Palette) -> Hsla {
     // The web's tones, in its palette order: accent, up, warn, apps, error, neutral.
     let tones = [
-        p.accent_bright,
+        p.rate_down,
         p.rate_up,
         p.warning,
         p.label_apps,
@@ -329,12 +329,12 @@ mod tests {
     #[test]
     fn label_colors_match_the_web() {
         let p = crate::theme::AppTheme::resolve(crate::theme::ThemeChoice::Console, true).palette;
-        assert_eq!(label_color("ISO", &p), p.accent_bright);
+        assert_eq!(label_color("ISO", &p), p.rate_down);
         assert_eq!(label_color("media", &p), p.danger);
         assert_eq!(label_color("", &p), p.text_dim);
         // JavaScript's Math.abs(hash) % 6: "Linux ISOs" 0 (accent), "Archives" 1 (up),
         // "Software" 3 (apps).
-        assert_eq!(label_color("Linux ISOs", &p), p.accent_bright);
+        assert_eq!(label_color("Linux ISOs", &p), p.rate_down);
         assert_eq!(label_color("Archives", &p), p.rate_up);
         assert_eq!(label_color("Software", &p), p.label_apps);
     }

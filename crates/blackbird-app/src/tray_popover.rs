@@ -240,7 +240,7 @@ impl Render for TrayPopover {
                             .flex()
                             .items_center()
                             .gap(px(5.))
-                            .child(icon("triangle-down", 11., p.accent_bright))
+                            .child(icon("triangle-down", 11., p.rate_down))
                             .child(blackbird_core::format::rate(d.down)),
                     )
                     .child(
@@ -313,7 +313,7 @@ fn switch(on: bool, p: &Palette) -> impl IntoElement {
 
 /// The last minutes of the global rates as two lines (down in the accent, up in cyan).
 fn sparkline(samples: Vec<(u32, u32)>, peak: u32, p: &Palette) -> impl IntoElement {
-    let (down, up, base): (Hsla, Hsla, Hsla) = (p.accent_bright, p.rate_up, p.divider);
+    let (down, up, base): (Hsla, Hsla, Hsla) = (p.rate_down, p.rate_up, p.divider);
     div().h(px(44.)).w_full().child(
         canvas(
             move |_, _, _| samples,

@@ -6,7 +6,29 @@ use blackbird_app::shell::Shell;
 use blackbird_app::state::UiState;
 use blackbird_app::theme::{AppTheme, ThemeChoice};
 use blackbird_core::Store;
-use gpui::{Entity, Focusable, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{
+    Bounds, Entity, Focusable, Modifiers, Pixels, ScrollDelta, ScrollWheelEvent, TestAppContext,
+    VisualTestContext, point, px,
+};
+
+/// `selector`'s bounds once the Settings body has scrolled it into view.
+fn reveal(cx: &mut VisualTestContext, selector: &'static str) -> Bounds<Pixels> {
+    for _ in 0..40 {
+        let body = cx.debug_bounds("settings-body").expect("settings body");
+        let b = cx.debug_bounds(selector).expect(selector);
+        if b.center().y < body.bottom() - px(4.) && b.center().y > body.top() + px(4.) {
+            return b;
+        }
+        let down = b.center().y >= body.bottom();
+        cx.simulate_event(ScrollWheelEvent {
+            position: body.center(),
+            delta: ScrollDelta::Pixels(point(px(0.), if down { px(-60.) } else { px(60.) })),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    }
+    panic!("{selector} never scrolled into view")
+}
 
 fn setup(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     cx.update(|cx| {
@@ -74,7 +96,7 @@ fn settings_toggle_preferences_and_close(cx: &mut TestAppContext) {
     let close_tray = cx.debug_bounds("set-close-tray").expect("tray option");
     cx.simulate_click(close_tray.center(), Modifiers::none());
     assert!(shell.read_with(cx, |s, _| s.state.close_to_tray));
-    let faceted = cx.debug_bounds("set-faceted").unwrap();
+    let faceted = reveal(cx, "set-faceted");
     cx.simulate_click(faceted.center(), Modifiers::none());
     assert!(
         !shell.read_with(cx, |s, cx| s.table.read(cx).model.faceted),
@@ -215,5 +237,44 @@ fn connect_sheet_builds_profiles(cx: &mut TestAppContext) {
     assert_eq!(
         line,
         "✓ Connected via ssh tunnel · rtorrent 0.15.7 / libtorrent 0.15.7 · 18 ms · 412 torrents"
+    );
+}
+
+/// XXplorer's accent choices in Settings › General: grey by default, a swatch or the theme's
+/// own, applied to the palette at once.
+#[gpui::test]
+fn settings_accent_picker(cx: &mut TestAppContext) {
+    use blackbird_app::theme::{Accent, palette};
+    let (shell, cx) = setup(cx);
+    assert_eq!(shell.read_with(cx, |s, _| s.state.accent), Accent::GRAPHITE);
+    cx.simulate_keystrokes("secondary-,");
+    cx.run_until_parked();
+    let general = cx.debug_bounds("set-nav-General").unwrap();
+    cx.simulate_click(general.center(), Modifiers::none());
+
+    // Red, the fourth swatch.
+    let red = reveal(cx, "accent-swatch-3");
+    cx.simulate_click(red.center(), Modifiers::none());
+    assert_eq!(
+        shell.read_with(cx, |s, _| s.state.accent),
+        Accent::Custom([0xe5, 0x48, 0x4d])
+    );
+    let fill = cx.update(|_, cx| palette(cx).accent_fill);
+    assert_eq!(fill, gpui::Hsla::from(gpui::rgb(0xe5484d)));
+
+    // The theme's own.
+    let theme = reveal(cx, "accent-kind-1");
+    cx.simulate_click(theme.center(), Modifiers::none());
+    assert_eq!(shell.read_with(cx, |s, _| s.state.accent), Accent::Theme);
+    let fill = cx.update(|_, cx| palette(cx).accent_fill);
+    let choice = shell.read_with(cx, |s, _| s.state.theme);
+    assert_eq!(fill, AppTheme::resolve(choice, true).palette.accent_fill);
+
+    // Custom again: the colour last picked, from the colour-code field.
+    let custom = reveal(cx, "accent-kind-2");
+    cx.simulate_click(custom.center(), Modifiers::none());
+    assert_eq!(
+        shell.read_with(cx, |s, _| s.state.accent),
+        Accent::Custom([0xe5, 0x48, 0x4d])
     );
 }

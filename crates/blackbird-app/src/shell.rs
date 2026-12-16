@@ -316,7 +316,7 @@ impl Shell {
         }));
         subs.push(cx.observe_window_appearance(window, |this, window, cx| {
             if this.state.theme == ThemeChoice::System {
-                theme::apply(ThemeChoice::System, window.appearance(), cx);
+                theme::apply(ThemeChoice::System, this.state.accent, window.appearance(), cx);
             }
         }));
         Shell {
@@ -1947,7 +1947,7 @@ impl Shell {
                 self.show_connection_dialog_for(None, window, cx);
             }
             SettingsEvent::Edit(f) => {
-                let theme = self.state.theme;
+                let (theme, accent) = (self.state.theme, self.state.accent);
                 let queue = self.state.queue.clone();
                 let disk_was_enabled = self.state.notify_disk;
                 f(&mut self.state);
@@ -1963,8 +1963,8 @@ impl Shell {
                 {
                     e.set_queue(self.state.queue.config());
                 }
-                if self.state.theme != theme {
-                    theme::apply(self.state.theme, window.appearance(), cx);
+                if self.state.theme != theme || self.state.accent != accent {
+                    theme::apply(self.state.theme, self.state.accent, window.appearance(), cx);
                 }
                 let (faceted, collapse, freeze) = (
                     self.state.faceted_counts,
@@ -2631,7 +2631,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap(px(4.))
-                    .child(icon("triangle-down", 10., rate_color(p.accent_bright)))
+                    .child(icon("triangle-down", 10., rate_color(p.rate_down)))
                     .child(format::rate(self.global.down_rate)),
             )
             .child(

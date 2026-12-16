@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::table::columns::{ColumnId, ColumnLayout};
 use crate::table::filter::Filter;
-use crate::theme::ThemeChoice;
+use crate::theme::{Accent, ThemeChoice};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct WindowState {
@@ -75,6 +75,8 @@ pub struct UiState {
     pub sidebar_visible: bool,
     pub detail_visible: bool,
     pub theme: ThemeChoice,
+    /// The accent colour (Settings › General › Appearance), as in XXplorer.
+    pub accent: Accent,
     pub columns: ColumnLayout,
     pub sort: SortState,
     pub tab: Tab,
@@ -313,6 +315,7 @@ impl Default for UiState {
             sidebar_visible: true,
             detail_visible: true,
             theme: ThemeChoice::default(),
+            accent: Accent::default(),
             columns: ColumnLayout::default(),
             sort: SortState::default(),
             tab: Tab::default(),
@@ -354,7 +357,8 @@ impl Default for UiState {
     }
 }
 
-pub const SIDEBAR_DEFAULT: f32 = 228.0;
+/// XXplorer's Dark sidebar: 240 wide at its 85 % scale (see `source_list`).
+pub const SIDEBAR_DEFAULT: f32 = 204.0;
 pub const SIDEBAR_MIN: f32 = 140.0;
 pub const SIDEBAR_MAX: f32 = 360.0;
 pub const INSPECTOR_DEFAULT: f32 = 340.0;
@@ -478,6 +482,7 @@ mod tests {
         let mut s = UiState {
             sidebar_width: 9999.0,
             theme: ThemeChoice::Light,
+            accent: crate::theme::Accent::Custom([0xe5, 0x48, 0x4d]),
             ..Default::default()
         };
         s.window = Some(WindowState {

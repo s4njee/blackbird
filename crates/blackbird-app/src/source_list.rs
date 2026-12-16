@@ -1,10 +1,18 @@
 //! The source list (plan E24.2, frame 2a): a full-height sidebar with Servers, Library,
 //! Labels and, collapsed at the bottom, the v1 Trackers filters, over a disk footer.
 
+//!
+//! Its text, rows and spacing are XXplorer's Dark sidebar (xcalibur `xx-ui`: `widgets::
+//! sidebar_column`, `sidebar_row_with` and `section_label`, with `Palette::panels`), so the two
+//! apps read the same side by side: the same font (Blackbird Sans is XXplorer's Inter cut),
+//! 13 on 16 for names and headings, 28 high rows 2 apart, 16 icons. XXplorer draws its design
+//! sizes at its default 85 % scale (`xx_ui::scale::DEFAULT`); [`xx`] does the same here, so
+//! the pixels on screen match. The colours stay Blackbird's.
+
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, Context, FontWeight, Hsla, MouseButton, MouseDownEvent, SharedString, div, px,
-    relative,
+    AnyElement, Context, FontWeight, Hsla, MouseButton, MouseDownEvent, Pixels, SharedString, div,
+    px, relative,
 };
 
 use super::{Shell, TorrentDrag};
@@ -12,8 +20,24 @@ use crate::table::filter::{StatusFilter, TrackerFilter};
 use crate::theme::Palette;
 use crate::ui::{dot, icon, label_color, numerals};
 
-/// Source list rows (frame 2a).
-const ROW_H: f32 = 30.;
+/// XXplorer's UI scale at Plasma's default font size: its design sizes are drawn at 85 %.
+const XX_SCALE: f32 = 0.85;
+
+/// One of XXplorer's design sizes, in pixels as XXplorer draws it.
+fn xx(design: f32) -> Pixels {
+    px(design * XX_SCALE)
+}
+
+/// Names and headings: XXplorer Dark's text size (`Palette::text_size`, 13) on the sidebar's
+/// 16 line height.
+const TEXT: f32 = 13.;
+const LINE: f32 = 16.;
+/// A row: 28 high, 8 inset, its picture 16 wide and 8 from the name, corners of 6.
+const ROW_H: f32 = 28.;
+const ROW_PAD: f32 = 8.;
+const ICON: f32 = 16.;
+/// Rows and headings are 2 apart; a heading has 16 above it (8 for the first) and 4 below.
+const ROW_GAP: f32 = 2.;
 
 impl Shell {
     pub(super) fn source_list(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -22,12 +46,12 @@ impl Shell {
 
         // Servers (E25.1): the one in front, then those connected in the background; click
         // one to bring it to the front.
-        let mut servers = section(p, "Servers");
+        let mut servers = section(p, "Servers", false);
         let rows = self.server_rows();
         if rows.is_empty() {
             servers = servers.child(
                 row(p, "srv-none", false)
-                    .child(dot(p.text_dim))
+                    .child(marker(dot(p.text_dim)))
                     .child(name("Not connected"))
                     .on_click(
                         cx.listener(|this, _, window, cx| this.show_connection_dialog(window, cx)),
@@ -44,13 +68,17 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, _, cx| this.switch_server(&key, cx)))
             };
             entry = entry
-                .child(dot(if r.connected { p.success } else { p.text_dim }))
+                .child(marker(dot(if r.connected {
+                    p.success
+                } else {
+                    p.text_dim
+                })))
                 .child(name(r.name.clone()))
                 .child(if r.connected {
                     count(r.torrents as u32, r.active, p).into_any_element()
                 } else {
                     div()
-                        .text_size(px(11.))
+                        .flex_none()
                         .text_color(p.text_dim)
                         .child("offline")
                         .into_any_element()
@@ -60,7 +88,7 @@ impl Shell {
 
         // Library: the canonical statuses grouped as plan §4.5 does.
         let all_selected = filter.status.is_none();
-        let mut library = section(p, "Library").child(
+        let mut library = section(p, "Library", true).child(
             self.entry(p, "st-all", all_selected)
                 .child(glyph("target", all_selected, p))
                 .child(name("All torrents"))
@@ -80,7 +108,7 @@ impl Shell {
         }
 
         // Labels (rtorrent's custom1, which v1 calls categories), with the web's colours.
-        let mut labels = section(p, "Labels");
+        let mut labels = section(p, "Labels", true);
         for (cat, n) in facets.categories {
             let selected = filter.category.as_deref() == Some(cat.as_str());
             let text: SharedString = if cat.is_empty() {
@@ -92,13 +120,7 @@ impl Shell {
             let accent = p.accent_bright;
             labels = labels.child(
                 self.entry(p, &format!("cat-{cat}"), selected)
-                    .child(
-                        div()
-                            .w(px(12.))
-                            .flex()
-                            .justify_center()
-                            .child(dot(label_color(&cat, p))),
-                    )
+                    .child(marker(dot(label_color(&cat, p))))
                     .child(name(text))
                     .child(count(n, selected, p))
                     .on_click(
@@ -119,44 +141,46 @@ impl Shell {
 
         // Trackers: not in the design; kept from v1, collapsed unless one is selected.
         let open = self.state.trackers_open || filter.tracker.is_some();
-        let mut trackers = div().flex().flex_col().gap(px(1.)).child(
-            self.entry(p, "tr-toggle", false)
-                .h(px(24.))
-                .child(icon(
-                    if open {
-                        "chevron-down"
-                    } else {
-                        "chevron-right"
-                    },
-                    12.,
-                    p.text_muted,
-                ))
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(p.text_muted)
-                        .child("Trackers"),
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.state.trackers_open = !this.state.trackers_open;
-                    this.save_state();
-                    cx.notify();
-                })),
+        // Its heading is a section heading that opens and closes it, with the chevron where
+        // the rows have their pictures.
+        let mut trackers = div().flex().flex_col().gap(xx(ROW_GAP)).child(
+            div().pt(xx(16.)).child(
+                self.entry(p, "tr-toggle", false)
+                    .h_auto()
+                    .pb(xx(4.))
+                    .items_start()
+                    .child(
+                        div()
+                            .w(xx(ICON))
+                            .h(xx(LINE))
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .child(icon(
+                                if open {
+                                    "chevron-down"
+                                } else {
+                                    "chevron-right"
+                                },
+                                12. * XX_SCALE,
+                                p.text_muted,
+                            )),
+                    )
+                    .child(heading_text(p, "Trackers"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.state.trackers_open = !this.state.trackers_open;
+                        this.save_state();
+                        cx.notify();
+                    })),
+            ),
         );
         if open {
             if facets.failing > 0 {
                 let selected = filter.tracker == Some(TrackerFilter::Failing);
                 trackers = trackers.child(
                     self.entry(p, "tr-failing", selected)
-                        .child(
-                            div()
-                                .w(px(12.))
-                                .flex()
-                                .justify_center()
-                                .child(dot(p.danger)),
-                        )
+                        .child(marker(dot(p.danger)))
                         .child(name("All trackers failing"))
                         .child(count(facets.failing, selected, p))
                         .tooltip(|_, cx| {
@@ -200,20 +224,24 @@ impl Shell {
             .flex()
             .flex_col()
             .bg(p.sidebar)
-            .text_color(p.text)
-            .text_size(px(13.))
+            .text_color(p.text_muted)
+            .text_size(xx(TEXT))
+            .line_height(xx(LINE))
             .child(
+                // XXplorer's column: 11 in from the window's edge, 3 from the content, 12
+                // under the last row.
                 div()
                     .id("sidebar-scroll")
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .px(px(10.))
-                    .pt(px(12.))
-                    .pb(px(8.))
+                    .pl(xx(11.))
+                    .pr(xx(3.))
+                    .pt(xx(8.))
+                    .pb(xx(12.))
                     .flex()
                     .flex_col()
-                    .gap(px(16.))
+                    .gap(xx(ROW_GAP))
                     .child(servers)
                     .child(library)
                     .child(labels)
@@ -225,7 +253,8 @@ impl Shell {
     /// A clickable source-list row with its focus stop.
     fn entry(&self, p: &Palette, id: &str, selected: bool) -> gpui::Stateful<gpui::Div> {
         let stop = self.stops.get(id).cloned();
-        let (ring, hover) = (p.focus, p.control_hover);
+        // XXplorer Dark's hover: white at 6 % over the sidebar.
+        let (ring, hover) = (p.focus, gpui::white().opacity(0.06));
         row(p, id, selected)
             .when_some(stop, move |d, h| {
                 d.track_focus(&h)
@@ -251,13 +280,14 @@ impl Shell {
                 .flex_none()
                 .border_t_1()
                 .border_color(p.border)
-                .px(px(19.))
-                .pt(px(10.))
-                .pb(px(12.))
+                // In line with the rows' names and counts.
+                .pl(xx(11. + ROW_PAD))
+                .pr(xx(3. + ROW_PAD))
+                .pt(xx(12.))
+                .pb(xx(12.))
                 .flex()
                 .flex_col()
-                .gap(px(7.))
-                .text_size(px(11.))
+                .gap(xx(8.))
                 .child(
                     div()
                         .flex()
@@ -297,48 +327,66 @@ impl Shell {
     }
 }
 
-/// A section with its heading.
-fn section(p: &Palette, title: &'static str) -> gpui::Div {
-    div().flex().flex_col().gap(px(1.)).child(
+/// A section and its heading (XXplorer's `section_label`): the heading 16 below what is above
+/// it (8 for the first), 4 above its rows, in the rows' inset.
+fn section(p: &Palette, title: &'static str, gap_above: bool) -> gpui::Div {
+    div().flex().flex_col().gap(xx(ROW_GAP)).child(
         div()
-            .px(px(9.))
-            .pb(px(5.))
-            .text_size(px(11.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(p.text_muted)
-            .child(title),
+            .px(xx(ROW_PAD))
+            .pt(xx(if gap_above { 16. } else { 8. }))
+            .pb(xx(4.))
+            .child(heading_text(p, title)),
     )
 }
 
-/// A 30 px row; selected rows get the accent tint and bright text.
+/// A heading's words: the names' size, medium and quiet.
+fn heading_text(p: &Palette, title: &'static str) -> gpui::Div {
+    div()
+        .flex_1()
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(p.text_muted)
+        .child(title)
+}
+
+/// A row (XXplorer's `sidebar_row_with`): 28 high with rounded corners, the picture 8 from
+/// the name. A selected row keeps Blackbird's accent tint, at the names' weight as XXplorer's
+/// Dark does.
 fn row(p: &Palette, id: &str, selected: bool) -> gpui::Stateful<gpui::Div> {
     let selector = id.to_owned();
     div()
         .id(SharedString::from(id.to_owned()))
         .debug_selector(move || selector.clone())
         .flex()
+        .flex_none()
         .items_center()
-        .gap(px(9.))
-        .h(px(ROW_H))
-        .px(px(9.))
-        .rounded(px(6.))
-        .when(selected, |d| {
-            d.bg(p.accent)
-                .text_color(p.accent_text)
-                .font_weight(FontWeight::MEDIUM)
-        })
+        .gap(xx(ROW_PAD))
+        .h(xx(ROW_H))
+        .px(xx(ROW_PAD))
+        .rounded(xx(6.))
+        .when(selected, |d| d.bg(p.accent).text_color(p.accent_text))
 }
 
+/// A row's picture: a 16 icon.
 fn glyph(name: &'static str, selected: bool, p: &Palette) -> impl IntoElement {
-    div().w(px(12.)).flex().justify_center().child(icon(
+    icon(
         name,
-        11.,
+        ICON * XX_SCALE,
         if selected {
             p.accent_bright
         } else {
             p.text_muted
         },
-    ))
+    )
+}
+
+/// A dot in a picture's place, so its name lines up with the icons'.
+fn marker(dot: gpui::Div) -> gpui::Div {
+    div()
+        .w(xx(ICON))
+        .flex()
+        .flex_none()
+        .justify_center()
+        .child(dot)
 }
 
 fn name(text: impl Into<SharedString>) -> gpui::Div {
@@ -351,15 +399,11 @@ fn name(text: impl Into<SharedString>) -> gpui::Div {
         .child(text.into())
 }
 
+/// A row's count, at the names' size and quieter.
 fn count(n: u32, selected: bool, p: &Palette) -> gpui::Div {
-    let color: Hsla = if selected {
-        p.accent_text
-    } else {
-        p.text_muted
-    };
+    let color: Hsla = if selected { p.accent_text } else { p.text_dim };
     numerals(div())
         .flex_none()
-        .text_size(px(11.))
         .text_color(color)
         .child(n.to_string())
 }

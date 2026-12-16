@@ -127,7 +127,7 @@ impl DetailPane {
                 ),
                 p,
             ))
-            .child(fact("Down rate", rate(h.down_rate, p.accent_bright), p))
+            .child(fact("Down rate", rate(h.down_rate, p.rate_down), p))
             .child(fact("Up rate", rate(h.up_rate, p.rate_up), p))
             .child(fact_text("Ratio", format::ratio(h.ratio_permille), p))
             .child(
@@ -418,7 +418,7 @@ fn piece_map(cells: Option<Vec<Cell>>, have: Hsla, p: &Palette) -> gpui::Statefu
 
 /// 5-minute down/up lines with an area under down, gridlines, legend and peak (E7.2).
 fn speed_chart(samples: Vec<(u32, u32)>, peak: u32, p: &Palette) -> gpui::Div {
-    let (down, up, grid, muted) = (p.accent_bright, p.rate_up, p.divider, p.text_muted);
+    let (down, up, grid, muted) = (p.rate_down, p.rate_up, p.divider, p.text_muted);
     let area = Hsla { a: 0.18, ..down };
     let legend = |color: Hsla, text: &'static str| {
         div()

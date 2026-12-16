@@ -212,7 +212,7 @@ impl DetailPane {
                 let (down_c, up_c, muted) = if selected {
                     (p.accent_text, p.accent_text, p.accent_text)
                 } else {
-                    (p.accent_bright, p.rate_up, p.text_muted)
+                    (p.rate_down, p.rate_up, p.text_muted)
                 };
                 let row = div()
                     .id(("peer", i))
