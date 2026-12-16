@@ -23,6 +23,12 @@ done
 [ -x "$stage/$name/bin/blackbird" ] || { echo "archive.sh: $dist has no bin/blackbird" >&2; exit 1; }
 [ -x "$stage/$name/libexec/blackbird/rtorrent" ] || { echo "archive.sh: $dist has no bundled rtorrent" >&2; exit 1; }
 install -m 644 "$root/LICENSE" "$root/THIRD_PARTY_NOTICES.md" "$stage/$name/"
+# Debug info is for crash reports from our own builds; without it the desktop app is 38 MB
+# rather than 250 (backlog-prod U1.4). macOS binaries are signed by bundle.sh, which strips
+# them first.
+case $target in
+  linux-*) command -v strip >/dev/null && strip --strip-debug "$stage/$name"/bin/* "$stage/$name/libexec/blackbird/rtorrent" ;;
+esac
 cat > "$stage/$name/README.txt" <<TEXT
 Blackbird $version ($target)
 

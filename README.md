@@ -1,18 +1,58 @@
-# Blackbird
+<p align="center">
+  <img src="packaging/linux/icons/blackbird-256.png" alt="Blackbird" width="128" height="128">
+</p>
 
-Blackbird is a client for [rtorrent](https://github.com/rakshasa/rtorrent) 0.15, built to stay fast with tens of thousands of torrents. It has three parts:
+<h1 align="center">Blackbird</h1>
 
-- **The web console** (`blackbird`): a Go server with a SolidJS interface that runs next to rtorrent and works from any browser. Live torrent list with filters, labels, tags and saved views; a detail panel (General, Files, Peers, Trackers, Transfer, Pieces, Why?); adding by file, magnet or URL; moving and downloading data; statistics; users and sessions. Automation runs in the server: share limits, move on complete, an incomplete folder, watched folders and a download queue. Sonarr, Radarr and other tools can use it as a qBittorrent download client. See the [web server guide](web/README.md).
-- **The desktop app** (`blackbird-desktop`): a native app written in Rust with [GPUI](https://www.gpui.rs) and the mkit component kit. It connects to rtorrent directly (first-run dialog, profiles, keyring) and has the same live table, filters, detail pane, limits, queue and notifications.
+<p align="center">
+  A fast BitTorrent client for Linux and macOS, built on <a href="https://github.com/rakshasa/rtorrent">rtorrent</a>.<br>
+  One download, rtorrent included: a native desktop app, a web console, and a CLI.
+</p>
+
+<p align="center">
+  <a href="https://github.com/s4njee/blackbird/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/s4njee/blackbird?sort=semver&display_name=tag"></a>
+  <a href="https://github.com/s4njee/blackbird/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/s4njee/blackbird/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/s4njee/blackbird/actions/workflows/release.yml"><img alt="Release build" src="https://github.com/s4njee/blackbird/actions/workflows/release.yml/badge.svg"></a>
+  <a href="https://s4njee.github.io/blackbird/"><img alt="User guide" src="https://github.com/s4njee/blackbird/actions/workflows/docs.yml/badge.svg?branch=main&label=guide"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/s4njee/blackbird"></a>
+  <img alt="Linux and macOS" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-555">
+  <img alt="rtorrent 0.15.7" src="https://img.shields.io/badge/rtorrent-0.15.7-555">
+  <a href="https://github.com/s4njee/blackbird/pkgs/container/blackbird"><img alt="Container image" src="https://img.shields.io/badge/ghcr.io-s4njee%2Fblackbird-555?logo=docker&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/s4njee/blackbird/releases/latest"><b>Download</b></a> ·
+  <a href="https://s4njee.github.io/blackbird/">User guide</a> ·
+  <a href="docs-site/changelog.md">Changelog</a>
+</p>
+
+![Blackbird's web console: the torrent list with status, label and tracker filters](docs-site/public/shots/torrent-list.png)
+
+## Download
+
+Get the file for your system from the [latest release](https://github.com/s4njee/blackbird/releases/latest). Each one carries its own rtorrent; nothing else needs installing.
+
+| Your system | Download | Then |
+|---|---|---|
+| **Linux desktop** (x86_64, aarch64) | `Blackbird-<version>-x86_64.AppImage` (or `-aarch64`) | `chmod +x` it and open it. Blackbird starts its own rtorrent, saving to `~/Downloads`. Needs glibc 2.36+ (Debian 12, Ubuntu 23.04, Fedora 37 or newer). |
+| **macOS** (Apple silicon, Intel) | `blackbird-<version>-macos-arm64.tar.gz` (or `-x86_64`) | Drag `Blackbird.app` to Applications. It isn't notarized yet: open it the first time with **Open** from the Finder's context menu. |
+| **A server, NAS or seedbox** | `blackbird-<version>-linux-x86_64.tar.gz` (or `-aarch64`) | The web console: run `bin/blackbird serve` and open the setup link it prints. |
+| **Containers** | `ghcr.io/s4njee/blackbird:latest` | `docker run … ghcr.io/s4njee/blackbird` runs the web console and its rtorrent ([how](https://s4njee.github.io/blackbird/guide/install#in-a-container)). |
+
+Check a download against `SHA256SUMS` from the same release (`sha256sum -c SHA256SUMS --ignore-missing`). The [install guide](https://s4njee.github.io/blackbird/guide/install) has the details, and the [first run](https://s4njee.github.io/blackbird/guide/first-run) page what to do next. Windows isn't supported: rtorrent doesn't run there.
+
+## What's in it
+
+- **The desktop app** (`blackbird-desktop`): a native app in Rust with [GPUI](https://www.gpui.rs). A live torrent table that stays smooth with tens of thousands of torrents, filters by status, label and tracker, a detail inspector (files, peers, trackers, pieces, speed charts), speed limits and a schedule, a download queue, watched folders, RSS, notifications and a tray icon. It opens `magnet:` links and `.torrent` files, runs its own rtorrent, and also connects to rtorrent on another machine (SSH, TCP, Unix socket or HTTPS, with passwords in the system keyring).
+- **The web console** (`blackbird`): a Go server with a SolidJS interface for any browser. The same live list with saved views and tags, a detail panel with a "Why?" tab that explains a stuck torrent, adding by file, magnet or URL, moving and downloading data, statistics, and users and sessions. Automation runs in the server, browser closed: share limits, move on complete, an incomplete folder, watched folders and the queue. Sonarr, Radarr and other tools can use it as a qBittorrent download client. It manages its own rtorrent and restarts it if it stops.
 - **The CLI** (`blackbird-cli`): a headless client for scripts and debugging.
+- **rtorrent 0.15.7**, built static, as a separate program next to them.
 
-**User guide:** [s4njee.github.io/blackbird](https://s4njee.github.io/blackbird/), built from [docs-site/](docs-site/) and published to GitHub Pages from `main`.
+**Status:** [v0.0.1](https://github.com/s4njee/blackbird/releases/tag/v0.0.1) (2026-12-15) is the first release. Both apps are in daily use; [plan.md](plan.md) tracks the work and [backlog-prod.md](backlog-prod.md) the road to a one-download client that needs no terminal.
 
-**Status:** the web console and desktop app are in daily use; [plan.md](plan.md) tracks the work. Milestone M23 is making installation one build with rtorrent included, and M24 a user guide published on GitHub Pages. The finished desktop v1 plan is in [docs/plans/desktop-v1.md](docs/plans/desktop-v1.md).
+## Building from source
 
-## Install
-
-Blackbird is built from source for now; release archives come with plan M23. One `make` builds everything, rtorrent included, into `dist/`:
+One `make` builds everything, rtorrent included, into `dist/`:
 
 ```bash
 git clone https://github.com/s4njee/blackbird && cd blackbird && make check
@@ -24,27 +64,15 @@ make && make install PREFIX=~/.local
 
 `make check` lists any missing toolchains and libraries with your platform's install command: Rust (pinned in `rust-toolchain.toml`), Go, Node 22.13+ with pnpm, a C++ compiler, and the libcurl, OpenSSL, zlib and ncurses development files for rtorrent (plus xkbcommon, Wayland, X11 and fontconfig for the desktop app on Linux). `make server`, `make desktop` and `make rtorrent` build one part; `make uninstall PREFIX=…` removes the programs and leaves config, state and downloads alone.
 
-**Web console.** Start it with `blackbird serve`, open the address it prints, and follow the one-time setup link to create the first user. The [web server guide](web/README.md) covers its configuration.
+**Arch Linux.** `packaging/aur/blackbird` (release) and `packaging/aur/blackbird-git` hold the PKGBUILDs. Until they're on the AUR, build from a checkout: `cd packaging/aur/blackbird-git && makepkg -si`.
 
-**Desktop app on Arch Linux.** `packaging/aur/blackbird` (release) and `packaging/aur/blackbird-git` hold the PKGBUILDs. Until they're on the AUR, build from a checkout:
-
-```bash
-cd packaging/aur/blackbird-git && makepkg -si
-```
-
-**Desktop app on any Linux.** `packaging/appimage/build.sh` makes an AppImage (needs `appimagetool`). Or build and install into `~/.local`:
-
-```bash
-cargo build --release -p blackbird-app -p blackbird-cli && packaging/linux/install.sh ~/.local target/release
-```
-
-The desktop app needs Vulkan, Wayland or X11, xkbcommon and fontconfig at runtime. Installing its `.desktop` file registers Blackbird for `magnet:` links and `.torrent` files.
+**An AppImage.** `packaging/appimage/build.sh` makes one (needs `appimagetool`). The desktop app needs Vulkan, Wayland or X11, xkbcommon and fontconfig at runtime. Installing its `.desktop` file registers Blackbird for `magnet:` links and `.torrent` files.
 
 **Upgrading from rstorrent.** The programs were called `rstorrent`, `rstorrent-cli` and `rstorrent-web`. On first start Blackbird copies their settings to its own folders (`~/.config/blackbird`, `~/.local/share/blackbird`, `~/.local/state/blackbird`; the desktop app's under `blackbird/desktop`), reads the old `RSTORRENT_*` environment variables with a warning, keeps signed-in browsers signed in, and copies saved passwords from the `rstorrent` keyring entries. The old folders are left in place. Prometheus metrics are now named `blackbird_*`.
 
-## Connecting to rtorrent
+## Connecting to an rtorrent of your own
 
-Blackbird needs rtorrent **0.15.x** with its XML-RPC/JSON-RPC interface open. The desktop app's first launch asks how to reach it and tries the usual socket paths for you.
+Blackbird runs its own rtorrent unless you point it at another one: an existing rtorrent on this machine, or one on a seedbox. It needs rtorrent **0.15.x** with its XML-RPC/JSON-RPC interface open. In the desktop app, use **Connect to another rtorrent…**; it tries the usual socket paths for you.
 
 **Local socket (recommended).** In `~/.rtorrent.rc`:
 
@@ -70,7 +98,7 @@ Then connect to `unix:///home/you/.local/share/rtorrent/session/rpc.socket` (or 
 
 ## License
 
-Blackbird is released under the [MIT License](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the licences of the libraries and fonts built into it; `scripts/third_party_notices.py` regenerates it. rtorrent, which Blackbird talks to (and will bundle as a separate program, plan M23), is GPL-2.0-or-later.
+Blackbird is released under the [MIT License](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the licences of the libraries and fonts built into it; `scripts/third_party_notices.py` regenerates it. rtorrent, which Blackbird bundles as a separate program, is GPL-2.0-or-later; each release carries its source (`rtorrent-source-<version>.tar.gz`).
 
 ## Workspace
 
@@ -136,7 +164,7 @@ Note that the integration suite tears the compose stack down (and deletes its se
 cargo run --release -p blackbird-app
 ```
 
-The first run opens the connection dialog. `BLACKBIRD_CONFIG` and `BLACKBIRD_STATE` point at alternative config and state files. `BLACKBIRD_FRAME_STATS=1` prints frame-time percentiles, and `BLACKBIRD_AUTOSCROLL=3` scrolls continuously as a benchmark. Tab and Shift+Tab move between the toolbar, search, sidebar, table and detail tabs; Enter or Space activates the focused control.
+The first run starts Blackbird's own rtorrent (built by `make rtorrent`, or found on `PATH`). `BLACKBIRD_CONFIG` and `BLACKBIRD_STATE` point at alternative config and state files. `BLACKBIRD_FRAME_STATS=1` prints frame-time percentiles, and `BLACKBIRD_AUTOSCROLL=3` scrolls continuously as a benchmark. Tab and Shift+Tab move between the toolbar, search, sidebar, table and detail tabs; Enter or Space activates the focused control.
 
 Only one instance runs per user. Launching `blackbird-desktop <magnet or .torrent path>` again hands the links to the running window over `$XDG_RUNTIME_DIR/blackbird.sock` (override with `BLACKBIRD_SOCKET`; `BLACKBIRD_MULTI_INSTANCE=1` turns this off). `packaging/linux/blackbird.desktop` registers the app for `magnet:` links and `.torrent` files. Removing with data on a remote profile, and moving data there, only touch paths under the profile's `download_roots`:
 

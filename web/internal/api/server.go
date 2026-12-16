@@ -15,8 +15,10 @@ import (
 	"net/netip"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"blackbird/web/internal/accounting"
@@ -305,6 +307,18 @@ func (s *Server) Run(ctx context.Context) error {
 
 	var sockets net.ListenConfig
 	listener, err := sockets.Listen(ctx, "tcp", s.cfg.Listen)
+	// The default address taken (another console, another app): try the next few
+	// ports rather than not starting (backlog-prod U2.4). The address logged
+	// below, and the setup link, say which.
+	if err != nil && errors.Is(err, syscall.EADDRINUSE) && s.cfg.Listen == config.DefaultListen {
+		host, _, _ := net.SplitHostPort(config.DefaultListen)
+		for port := 8081; port <= 8089 && err != nil; port++ {
+			listener, err = sockets.Listen(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+		}
+		if err == nil {
+			s.log.Warn("the default address is in use; listening on another port", "taken", config.DefaultListen)
+		}
+	}
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}

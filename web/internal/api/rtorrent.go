@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"fmt"
+	"os"
 	"runtime"
+	"strconv"
 	"time"
 
 	"blackbird/web/internal/config"
@@ -27,6 +29,24 @@ func (s *Server) manageRtorrent() error {
 	if version := managed.Version(binary); version == "" || version[:min(len(version), 5)] != "0.15." {
 		s.log.Warn("Blackbird is built and tested against rtorrent 0.15; this one may not work fully",
 			"binary", binary, "version", version)
+	}
+	// Another client on the peer port would make rtorrent exit at once, again and
+	// again: unless the config file asks for that port, move to a free one and keep
+	// it for the next start (backlog-prod U2.4).
+	if !s.cfg.Rtorrent.PortSet && !managed.PortFree(s.cfg.Rtorrent.Port) {
+		port, err := managed.FreePort()
+		if err != nil {
+			return fmt.Errorf("rtorrent: %w", err)
+		}
+		if err := os.MkdirAll(s.cfg.Rtorrent.Dir, 0o700); err != nil {
+			return fmt.Errorf("rtorrent: %w", err)
+		}
+		if err := os.WriteFile(config.PortFile(s.cfg.Rtorrent.Dir), []byte(strconv.Itoa(port)+"\n"), 0o600); err != nil {
+			return fmt.Errorf("rtorrent: %w", err)
+		}
+		s.log.Warn("the peer port is used by another program; rtorrent listens on another one",
+			"taken", s.cfg.Rtorrent.Port, "port", port)
+		s.cfg.Rtorrent.Port = port
 	}
 	s.rtorrentCfg = managed.Config{
 		Binary: binary, Dir: s.cfg.Rtorrent.Dir, Downloads: s.cfg.Rtorrent.Downloads,

@@ -8,8 +8,12 @@ network.scgi.open_local = /STATE/blackbird/rtorrent/rpc.socket
 network.xmlrpc.size_limit.set = 64M
 network.port_range.set = 51413-51413
 network.port_random.set = no
-dht.mode.set = auto
+dht.mode.set = on
 dht.port.set = 51413
+# Bootstrap DHT: a magnet link without trackers finds no peers otherwise.
+schedule2 = dht_bootstrap_1, 10, 3600, "dht.add_node = router.bittorrent.com:6881"
+schedule2 = dht_bootstrap_2, 10, 3600, "dht.add_node = dht.transmissionbt.com:6881"
+schedule2 = dht_bootstrap_3, 10, 3600, "dht.add_node = router.utorrent.com:6881"
 protocol.pex.set = no
 trackers.use_udp.set = yes
 encoding.add = utf8

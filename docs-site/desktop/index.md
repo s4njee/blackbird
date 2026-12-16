@@ -1,6 +1,20 @@
 # Connecting
 
-The desktop app (`blackbird-desktop`, or `Blackbird.app` on macOS) connects to rtorrent directly. On first launch it opens the Connect sheet; later, click the connection in the status bar, or a server in the source list. Give the connection a name and pick how to reach rtorrent:
+The desktop app (`blackbird-desktop`, or `Blackbird.app` on macOS) connects to rtorrent directly.
+
+## Blackbird's own rtorrent
+
+On first launch, when it carries rtorrent (the AppImage, `Blackbird.app` and the release archives do) and finds no other rtorrent on this machine, the app starts its own and connects to it, with no questions: it is **This computer** under **Servers**, and downloads go to `~/Downloads`. Its settings, session and log are in `~/.local/state/blackbird/rtorrent`, the same rtorrent `blackbird serve` runs, so the web console and the desktop app can share it.
+
+- **It keeps running.** If rtorrent stops (after a reboot, or a crash), the app starts it again, at launch or as soon as the connection drops, and says so.
+- **The port.** It listens for peers on 51413. When another program already uses that port (often another BitTorrent client), it picks a free one, keeps it for next time (in the `port` file there) and tells you which; forward that one on your router for the best speeds.
+- **From an AppImage**, it runs a copy of the bundled rtorrent kept in that folder, because rtorrent keeps seeding after the app quits and the AppImage's files go away when it does.
+
+If another rtorrent is found on this machine, or Blackbird has no rtorrent of its own (a build without it), the first launch opens the Connect sheet instead.
+
+## Another rtorrent
+
+To use a seedbox, another computer, or an rtorrent of your own, choose **Connect to another rtorrent…** in the toolbar's **⋯** menu. To change the current connection, click it in the status bar, or choose **Connection…**. Give the connection a name and pick how to reach rtorrent:
 
 - **SCGI over SSH**: the SSH host (`user@host`, and the port if it isn't 22), the path of rtorrent's socket on that machine, and which key to use (your SSH setup's choice, or one of the keys your SSH agent holds). See [Over SSH](#over-ssh).
 - **SCGI / TCP**: the host and port rtorrent listens on (`network.scgi.open_port`).

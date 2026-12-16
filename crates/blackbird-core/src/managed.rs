@@ -16,9 +16,140 @@ pub fn dir() -> Option<PathBuf> {
     Some(state.join(crate::legacy::NAME).join("rtorrent"))
 }
 
+/// The well-known DHT routers the managed rtorrent asks for its first nodes; the same list as
+/// the server's `daemon.DHTBootstrapNodes`.
+pub const DHT_BOOTSTRAP_NODES: [&str; 3] = [
+    "router.bittorrent.com:6881",
+    "dht.transmissionbt.com:6881",
+    "router.utorrent.com:6881",
+];
+
 /// The managed rtorrent's RPC socket.
 pub fn socket() -> Option<PathBuf> {
     dir().map(|d| d.join("rpc.socket"))
+}
+
+/// The name the desktop app gives the profile for Blackbird's own rtorrent.
+pub const PROFILE_NAME: &str = "This computer";
+
+/// The profile for Blackbird's own rtorrent (its Unix socket, files on this machine).
+pub fn profile() -> Option<crate::profile::Profile> {
+    let mut p = crate::profile::Profile::new(PROFILE_NAME, url(&socket()?));
+    p.local_filesystem = true;
+    Some(p)
+}
+
+fn url(socket: &Path) -> String {
+    format!("unix://{}", socket.display())
+}
+
+/// Whether a profile's `url` is Blackbird's own rtorrent, which the desktop app starts (and
+/// restarts) itself.
+pub fn is_managed(url: &str) -> bool {
+    socket().is_some_and(|s| url == self::url(&s))
+}
+
+/// Whether something answers on Blackbird's rtorrent socket.
+pub fn is_running() -> bool {
+    socket().is_some_and(|s| std::os::unix::net::UnixStream::connect(s).is_ok())
+}
+
+/// What [`ensure_running`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ensured {
+    /// It was already answering (started earlier, by the desktop app or `blackbird serve`).
+    Running,
+    /// Started now, listening for peers on `port`; `moved_from` is the port it would have
+    /// used, had another program not held it.
+    Started {
+        pid: u32,
+        port: u16,
+        moved_from: Option<u16>,
+    },
+}
+
+/// The peer port Blackbird's rtorrent starts with, the BitTorrent default.
+pub const DEFAULT_PORT: u16 = 51413;
+
+/// The peer port chosen in place of a taken one, kept for the next start (U2.4).
+fn port_file(dir: &Path) -> PathBuf {
+    dir.join("port")
+}
+
+fn saved_port(dir: &Path) -> Option<u16> {
+    std::fs::read_to_string(port_file(dir))
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|p| *p > 0)
+}
+
+/// Whether rtorrent could listen on `port`: TCP for peers and UDP for DHT, on IPv4 and, where
+/// the system has it, IPv6 (rtorrent listens on `[::]`).
+pub fn port_free(port: u16) -> bool {
+    use std::io::ErrorKind;
+    use std::net::{Ipv4Addr, Ipv6Addr, TcpListener, UdpSocket};
+    let v4 = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).is_ok()
+        && UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)).is_ok();
+    let in_use = |r: std::io::Result<()>| matches!(r, Err(e) if e.kind() == ErrorKind::AddrInUse);
+    let v6 = !in_use(TcpListener::bind((Ipv6Addr::UNSPECIFIED, port)).map(drop))
+        && !in_use(UdpSocket::bind((Ipv6Addr::UNSPECIFIED, port)).map(drop));
+    v4 && v6
+}
+
+/// A free peer port: one the system hands out, checked for UDP and IPv6 too.
+pub fn free_port() -> std::io::Result<u16> {
+    for _ in 0..32 {
+        let port = std::net::TcpListener::bind((std::net::Ipv4Addr::UNSPECIFIED, 0))?
+            .local_addr()?
+            .port();
+        if port_free(port) {
+            return Ok(port);
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AddrInUse,
+        "no free port for rtorrent",
+    ))
+}
+
+/// Make sure Blackbird's own rtorrent is running: nothing to do if its socket answers,
+/// otherwise start the bundled one (backlog-prod U2.1, U4.1). An error says why it couldn't,
+/// for the user.
+pub fn ensure_running(wait: Duration) -> std::io::Result<Ensured> {
+    use std::io::{Error, ErrorKind};
+    if is_running() {
+        return Ok(Ensured::Running);
+    }
+    let binary = find_binary().ok_or_else(|| {
+        Error::new(
+            ErrorKind::NotFound,
+            "Blackbird's rtorrent isn't installed next to the app, and there is none on PATH",
+        )
+    })?;
+    let mut managed = Managed::default_with(binary)
+        .ok_or_else(|| Error::new(ErrorKind::NotFound, "no home folder"))?;
+    // Another client (or another rtorrent) on the port would make rtorrent exit at once:
+    // move to a free one and keep it (U2.4).
+    let mut moved_from = None;
+    if !port_free(managed.port) {
+        let port = free_port()?;
+        moved_from = Some(managed.port);
+        managed.port = port;
+        create_private_dir(&managed.dir)?;
+        std::fs::write(port_file(&managed.dir), format!("{port}\n"))?;
+    }
+    match managed.start(wait) {
+        Ok(pid) => Ok(Ensured::Started {
+            pid,
+            port: managed.port,
+            moved_from,
+        }),
+        // Started by someone else meanwhile.
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(Ensured::Running),
+        Err(e) => Err(e),
+    }
 }
 
 /// The rtorrent to run: bundled next to this program (`../libexec/blackbird/rtorrent`, as
@@ -68,7 +199,7 @@ impl Managed {
             binary,
             dir: dir()?,
             downloads: dirs::home_dir()?.join("Downloads"),
-            port: 51413,
+            port: dir().and_then(|d| saved_port(&d)).unwrap_or(DEFAULT_PORT),
             dht: true,
             pex: true,
             ipv4_only: cfg!(target_os = "macos"),
@@ -100,8 +231,24 @@ impl Managed {
             lines.push("network.bind_address.set = 0.0.0.0".to_owned());
         }
         lines.extend([
-            format!("dht.mode.set = {}", on(self.dht, "auto", "disable")),
+            format!("dht.mode.set = {}", on(self.dht, "on", "disable")),
             format!("dht.port.set = {}", self.port),
+        ]);
+        if self.dht {
+            // DHT starts after the rc is read, so `dht.add_node` here would fail: ask the
+            // routers once it is up, and hourly in case the network wasn't.
+            lines.push(
+                "# Bootstrap DHT: a magnet link without trackers finds no peers otherwise."
+                    .to_owned(),
+            );
+            for (i, node) in DHT_BOOTSTRAP_NODES.iter().enumerate() {
+                lines.push(format!(
+                    "schedule2 = dht_bootstrap_{}, 10, 3600, \"dht.add_node = {node}\"",
+                    i + 1
+                ));
+            }
+        }
+        lines.extend([
             format!("protocol.pex.set = {}", on(self.pex, "yes", "no")),
             "trackers.use_udp.set = yes".to_owned(),
             "encoding.add = utf8".to_owned(),
@@ -132,7 +279,8 @@ impl Managed {
             .create(true)
             .append(true)
             .open(self.dir.join("rtorrent.log"))?;
-        let mut command = std::process::Command::new(&self.binary);
+        let binary = self.runnable_binary()?;
+        let mut command = std::process::Command::new(&binary);
         command
             .arg("-n")
             .arg("-o")
@@ -168,6 +316,37 @@ impl Managed {
             ErrorKind::TimedOut,
             "rtorrent started but its socket didn't appear",
         ))
+    }
+}
+
+impl Managed {
+    /// The rtorrent to run. Inside an AppImage the bundled one lives in a mount that goes
+    /// away when the app quits, and rtorrent outlives the app: run a copy kept in `dir`,
+    /// refreshed when the bundled one changes.
+    fn runnable_binary(&self) -> std::io::Result<PathBuf> {
+        let inside = std::env::var_os("APPDIR")
+            .map(PathBuf::from)
+            .is_some_and(|app| self.binary.starts_with(app));
+        if !inside {
+            return Ok(self.binary.clone());
+        }
+        let copy = self.dir.join("bin").join("rtorrent");
+        let same = |a: &Path, b: &Path| match (std::fs::read(a), std::fs::read(b)) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => false,
+        };
+        if !same(&self.binary, &copy) {
+            create_private_dir(&self.dir.join("bin"))?;
+            let partial = copy.with_extension("partial");
+            std::fs::copy(&self.binary, &partial)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&partial, std::fs::Permissions::from_mode(0o755))?;
+            }
+            std::fs::rename(&partial, &copy)?;
+        }
+        Ok(copy)
     }
 }
 
@@ -242,6 +421,53 @@ mod tests {
             Some(app)
         );
         assert_eq!(find_beside(&root.path().join("elsewhere/bin")), None);
+    }
+
+    /// The desktop app's profile for Blackbird's own rtorrent is recognised as such, and no
+    /// other address is.
+    #[test]
+    fn managed_profile() {
+        let Some(p) = profile() else { return };
+        assert_eq!(p.name, PROFILE_NAME);
+        assert!(p.local_filesystem);
+        assert!(is_managed(&p.url));
+        assert!(!is_managed("unix:///run/rtorrent/rpc.socket"));
+        assert!(!is_managed(&format!("{}x", p.url)));
+    }
+
+    /// DHT is on and bootstraps from every router, after it has started.
+    #[test]
+    fn dht_bootstraps() {
+        let rc = Managed::default_with(PathBuf::from("/usr/bin/rtorrent")).map(|m| m.rc());
+        let Some(rc) = rc else { return };
+        assert!(rc.contains("\ndht.mode.set = on\n"));
+        for node in DHT_BOOTSTRAP_NODES {
+            assert!(
+                rc.contains(&format!("\"dht.add_node = {node}\"\n")),
+                "{node}"
+            );
+        }
+        assert!(
+            !rc.lines().any(|l| l.starts_with("dht.add_node")),
+            "fatal before DHT starts"
+        );
+    }
+
+    /// A taken port is seen as taken, and a free one found instead.
+    #[test]
+    fn ports() {
+        let held = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
+        let port = held.local_addr().unwrap().port();
+        assert!(!port_free(port));
+        let free = free_port().unwrap();
+        assert_ne!(free, port);
+        assert!(port_free(free));
+        let dir = std::env::temp_dir().join(format!("bb-port-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(saved_port(&dir), None);
+        std::fs::write(port_file(&dir), "50123\n").unwrap();
+        assert_eq!(saved_port(&dir), Some(50123));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// The same rc as the server writes, checked against the shared golden file.

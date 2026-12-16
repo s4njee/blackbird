@@ -122,10 +122,13 @@ func DefaultPath() (string, error) {
 	return filepath.Join(dir, Folder, "config.toml"), nil
 }
 
+// DefaultListen is the console's address when the config file sets none.
+const DefaultListen = "127.0.0.1:8080"
+
 // Load applies defaults, the TOML file, and environment overrides in that order.
 // A missing default file is normal on the first run.
 func Load(path string) (Config, error) {
-	cfg := Config{Listen: "127.0.0.1:8080", Auth: defaultAuth()}
+	cfg := Config{Listen: DefaultListen, Auth: defaultAuth()}
 	implicit := path == ""
 	if implicit {
 		var err error

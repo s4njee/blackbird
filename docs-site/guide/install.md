@@ -23,7 +23,7 @@ Check the download against `SHA256SUMS` from the same release (`sha256sum -c SHA
 
 On macOS the desktop app is `Blackbird.app` in the archive: drag it to Applications. It carries its own rtorrent, opens `magnet:` links and `.torrent` files, and isn't notarized, so the first time, open it with **Open** from the Finder's context menu (or run `xattr -dr com.apple.quarantine Blackbird.app`).
 
-The Linux rtorrent is built fully static, so it runs on any distribution. The desktop app also comes as an AppImage (`Blackbird-<version>-x86_64.AppImage`); it needs Vulkan, Wayland or X11 and fontconfig from your system. When no package has installed Blackbird's menu entry, the desktop app adds one for itself on first start (`~/.local/share/applications/blackbird.desktop`, with its icons), so the window and taskbar show the Blackbird icon on Wayland. It leaves an entry from a package or `make install` alone.
+The Linux rtorrent is built fully static, so it runs on any distribution. The desktop app also comes as an AppImage (`Blackbird-<version>-x86_64.AppImage`), the one file a desktop needs: it carries rtorrent too, and starts it on first launch ([Blackbird's own rtorrent](../desktop/#blackbird-s-own-rtorrent)). Make it executable (`chmod +x`) and open it. It needs glibc 2.36 or newer (Debian 12, Ubuntu 23.04, Fedora 37 and later), and Vulkan, Wayland or X11 and fontconfig from your system. When no package has installed Blackbird's menu entry, the desktop app adds one for itself on first start (`~/.local/share/applications/blackbird.desktop`, with its icons), so the window and taskbar show the Blackbird icon on Wayland. It leaves an entry from a package or `make install` alone.
 
 ## In a container
 

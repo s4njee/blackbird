@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use blackbird_core::engine::{ConnectionState, GlobalStats, MoveData, PollStats};
 use blackbird_core::format;
+use blackbird_core::managed;
 use blackbird_core::profile::KeyringStore;
 use blackbird_core::store::flag;
 use blackbird_core::{Action, Config, EngineHandle, Event, InfoHash, Profile, SecretStore, Store};
@@ -207,6 +208,8 @@ pub struct Shell {
     pending_alt: Option<bool>,
     /// Deltas seen, for the screenshot hook (it waits until rates have sorted the table).
     demo_deltas: u32,
+    /// Blackbird's own rtorrent is being started or restarted (backlog-prod U2.1, U4.1).
+    managed_starting: bool,
     pending_links: bool,
     /// Items given on the command line / by another instance, shown once connected.
     pending_add: Vec<AddItem>,
@@ -373,6 +376,7 @@ impl Shell {
             deferred: None,
             pending_alt: None,
             demo_deltas: 0,
+            managed_starting: false,
             pending_links: false,
             pending_add: Vec::new(),
             splitter: None,
@@ -437,11 +441,22 @@ impl Shell {
                 .and_then(|_| KeyringStore.get(&p.name).ok().flatten())
         };
         match config.active_profile().cloned() {
+            // Blackbird's own rtorrent: start it if it isn't running (after a reboot, U4.1).
+            Some(p) if managed::is_managed(&p.url) => shell.run_managed(Some(p), window, cx),
             Some(p) => {
                 let pw = password(&p);
                 shell.connect(p, pw, cx);
             }
-            // First run (plan E1.6 → E3.1): ask how to reach rtorrent.
+            // First run (backlog-prod U2.1): with rtorrent bundled and no other rtorrent on
+            // this machine, start Blackbird's own and connect, no questions asked.
+            None if blackbird_core::connect::detect_sockets()
+                .iter()
+                .all(|s| Some(s) == managed::socket().as_ref())
+                && managed::find_binary().is_some() =>
+            {
+                shell.run_managed(None, window, cx)
+            }
+            // Otherwise ask how to reach rtorrent (plan E1.6 → E3.1).
             None => shell.show_connection_dialog(window, cx),
         }
         // The other servers marked "connect at launch" join in the background (E25.1).
@@ -449,6 +464,93 @@ impl Shell {
             let pw = password(p);
             shell.connect_background(p.clone(), pw, cx);
         }
+    }
+
+    /// Start Blackbird's own rtorrent if it isn't running, then connect to it: `profile` is its
+    /// saved profile, or None on a first run, which saves one and makes it the default. If it
+    /// can't start, say why, and on a first run open the Connect sheet instead.
+    fn run_managed(
+        &mut self,
+        profile: Option<Profile>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let first_run = profile.is_none();
+        let Some(profile) = profile.or_else(managed::profile) else {
+            self.show_connection_dialog(window, cx);
+            return;
+        };
+        self.managed_starting = true;
+        self.connection = Some(ConnectionState::Connecting);
+        let task = cx.background_spawn(async { managed::ensure_running(Duration::from_secs(15)) });
+        let config_path = self.config_path.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let result = task.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.managed_starting = false;
+                match result {
+                    Ok(ensured) => {
+                        if let Some(note) = moved_note(ensured) {
+                            this.toast(note, false);
+                        }
+                        if first_run {
+                            let mut config = Config::load(&config_path).unwrap_or_default();
+                            config.upsert(profile.clone());
+                            config.default_profile = Some(profile.name.clone());
+                            if let Err(e) = config.save(&config_path) {
+                                this.toast(format!("Could not save the profile: {e}"), true);
+                            }
+                        }
+                        this.connect(profile, None, cx);
+                    }
+                    Err(e) => {
+                        this.connection = None;
+                        this.toast(format!("Couldn't start Blackbird's rtorrent: {e}"), true);
+                        if first_run {
+                            this.show_connection_dialog(window, cx);
+                        } else {
+                            this.connect(profile, None, cx);
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The connection to Blackbird's own rtorrent dropped: if it has stopped (a crash, or it
+    /// was killed), start it again; the engine reconnects on its next attempt (U4.1).
+    fn restart_managed(&mut self, cx: &mut Context<Self>) {
+        if self.managed_starting
+            || !self
+                .profile
+                .as_ref()
+                .is_some_and(|p| managed::is_managed(&p.url))
+        {
+            return;
+        }
+        self.managed_starting = true;
+        let task = cx.background_spawn(async { managed::ensure_running(Duration::from_secs(15)) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.managed_starting = false;
+                match result {
+                    Ok(ensured @ managed::Ensured::Started { .. }) => this.toast(
+                        moved_note(ensured)
+                            .unwrap_or_else(|| "Restarted Blackbird's rtorrent".to_owned()),
+                        false,
+                    ),
+                    Ok(managed::Ensured::Running) => {}
+                    Err(e) => {
+                        this.toast(format!("Couldn't restart Blackbird's rtorrent: {e}"), true)
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn toast(&mut self, text: impl Into<SharedString>, error: bool) {
@@ -496,6 +598,7 @@ impl Shell {
         match ev {
             Event::Connection(c) => {
                 if let ConnectionState::Reconnecting { error, .. } = &c {
+                    self.restart_managed(cx);
                     let server = self
                         .profile
                         .as_ref()
@@ -1752,6 +1855,8 @@ impl Shell {
                 .disabled(!(has_sel && connected)),
             MenuItem::new("settings", "Settings…").shortcut(keys("secondary-,")),
             MenuItem::new("connection", "Connection…"),
+            // Blackbird runs its own rtorrent; this is for a seedbox or an rtorrent of yours.
+            MenuItem::new("connect-other", "Connect to another rtorrent…"),
             MenuItem::new("alt", "Alternative speed limits")
                 .checked(self.state.alt.on)
                 .shortcut(keys("secondary-l")),
@@ -1767,6 +1872,7 @@ impl Shell {
                 "queue-down" => this.send(Action::QueueMove(QueueMove::Down), cx),
                 "settings" => this.open_settings(window, cx),
                 "connection" => this.show_connection_dialog(window, cx),
+                "connect-other" => this.show_connection_dialog_for(None, window, cx),
                 "alt" => {
                     let on = !this.state.alt.on;
                     this.set_alt(on, cx)
@@ -3447,6 +3553,20 @@ fn storage_dir(h: &blackbird_core::store::Hot, c: &blackbird_core::store::Cold) 
             .unwrap_or_default()
     } else {
         dir.to_owned()
+    }
+}
+
+/// What to tell the user when Blackbird's rtorrent had to leave its peer port (U2.4).
+fn moved_note(ensured: managed::Ensured) -> Option<String> {
+    match ensured {
+        managed::Ensured::Started {
+            port,
+            moved_from: Some(from),
+            ..
+        } => Some(format!(
+            "Port {from} is used by another program; Blackbird's rtorrent listens on {port} instead"
+        )),
+        _ => None,
     }
 }
 

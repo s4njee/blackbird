@@ -4,6 +4,15 @@ What changed in each release, for people who use Blackbird. Each release's archi
 
 ## Unreleased
 
+### One download
+- The AppImage carries rtorrent. On first launch the desktop app starts it and connects, with no Connect sheet; another rtorrent is under **Connect to another rtorrent…** in the **⋯** menu.
+- The desktop app starts its rtorrent again after a reboot or a crash.
+- Blackbird's rtorrent finds peers for magnet links without trackers: DHT is on and bootstraps from the well-known routers.
+- A taken peer port (another BitTorrent client on 51413) no longer stops rtorrent: Blackbird picks a free port, keeps it, and says which. `blackbird serve` moves to 8081–8089 when 8080 is taken, unless the config file sets `listen`.
+- Smaller downloads: the Linux archive is about 28 MB rather than 84, and the AppImage 23 MB rather than 61, without debug information or (in the AppImage) the CLI.
+
+## 0.0.1 (2026-12-15)
+
 The first release with everything in one download.
 
 ### Installing

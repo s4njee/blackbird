@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -144,8 +145,18 @@ func (c Config) RC() string {
 			"network.bind_address.set = 0.0.0.0")
 	}
 	lines = append(lines,
-		"dht.mode.set = "+onOff(c.DHT, "auto", "disable"),
+		"dht.mode.set = "+onOff(c.DHT, "on", "disable"),
 		fmt.Sprintf("dht.port.set = %d", c.Port),
+	)
+	if c.DHT {
+		// DHT starts after this file is read, so dht.add_node here would fail; ask the
+		// routers once it is up, and hourly in case the network wasn't (backlog-prod U3.1).
+		lines = append(lines, "# Bootstrap DHT: a magnet link without trackers finds no peers otherwise.")
+		for i, node := range DHTBootstrapNodes {
+			lines = append(lines, fmt.Sprintf(`schedule2 = dht_bootstrap_%d, 10, 3600, "dht.add_node = %s"`, i+1, node))
+		}
+	}
+	lines = append(lines,
 		"protocol.pex.set = "+onOff(c.PEX, "yes", "no"),
 		"trackers.use_udp.set = yes",
 		"encoding.add = utf8",
@@ -154,6 +165,14 @@ func (c Config) RC() string {
 		"try_import = "+quote(filepath.Join(c.Dir, customFile)),
 	)
 	return strings.Join(lines, "\n") + "\n"
+}
+
+// DHTBootstrapNodes are the well-known DHT routers the managed rtorrent asks for its first
+// nodes, the same as other clients use. Keep in step with blackbird-core's managed.rs.
+var DHTBootstrapNodes = []string{
+	"router.bittorrent.com:6881",
+	"dht.transmissionbt.com:6881",
+	"router.utorrent.com:6881",
 }
 
 func quote(path string) string {
@@ -358,4 +377,46 @@ func shutdownOverSCGI(conn net.Conn) error {
 	buf := make([]byte, 512)
 	_, err := conn.Read(buf)
 	return err
+}
+
+// PortFree reports whether rtorrent could listen on port: TCP for peers and UDP
+// for DHT, on IPv4 and, where the system has it, IPv6 (rtorrent listens on [::]).
+func PortFree(port int) bool {
+	for _, network := range []string{"tcp4", "tcp6"} {
+		l, err := net.Listen(network, net.JoinHostPort("", strconv.Itoa(port)))
+		if err != nil {
+			if network == "tcp6" && !errors.Is(err, syscall.EADDRINUSE) {
+				continue // no IPv6 here
+			}
+			return false
+		}
+		l.Close()
+	}
+	for _, network := range []string{"udp4", "udp6"} {
+		c, err := net.ListenPacket(network, net.JoinHostPort("", strconv.Itoa(port)))
+		if err != nil {
+			if network == "udp6" && !errors.Is(err, syscall.EADDRINUSE) {
+				continue
+			}
+			return false
+		}
+		c.Close()
+	}
+	return true
+}
+
+// FreePort is a port the system hands out that rtorrent could listen on.
+func FreePort() (int, error) {
+	for range 32 {
+		l, err := net.Listen("tcp4", ":0")
+		if err != nil {
+			return 0, err
+		}
+		port := l.Addr().(*net.TCPAddr).Port
+		l.Close()
+		if PortFree(port) {
+			return port, nil
+		}
+	}
+	return 0, errors.New("no free port for rtorrent")
 }

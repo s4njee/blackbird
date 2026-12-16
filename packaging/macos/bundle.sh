@@ -23,6 +23,8 @@ if [ -n "$rtorrent" ]; then
 fi
 sed "s/@VERSION@/$version/g" "$root/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
+# Debug info off before signing: it is most of the binary's size (backlog-prod U1.4).
+strip -S "$app/Contents/MacOS/"* 2>/dev/null || true
 [ -z "$rtorrent" ] || codesign --force --sign - --timestamp=none "$app/Contents/Helpers/rtorrent"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict "$app"

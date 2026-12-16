@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,7 +29,8 @@ func TestRCHasWhatTheSpecsExpect(t *testing.T) {
 		"network.scgi.open_local = /state/blackbird/rtorrent/rpc.socket",
 		"network.port_range.set = 51413-51413",
 		"network.port_random.set = no",
-		"dht.mode.set = auto",
+		"dht.mode.set = on",
+		`schedule2 = dht_bootstrap_1, 10, 3600, "dht.add_node = router.bittorrent.com:6881"`,
 		"protocol.pex.set = no",
 		"try_import = /state/blackbird/rtorrent/settings.rc",
 		"try_import = /state/blackbird/rtorrent/custom.rc",
@@ -299,5 +301,25 @@ func TestRCGolden(t *testing.T) {
 	}
 	if c.RC() != string(want) {
 		t.Errorf("rc differs from %s; regenerate with BLACKBIRD_UPDATE_GOLDEN=1 and update the Rust side:\n%s", golden, c.RC())
+	}
+}
+
+// A taken peer port is seen as taken, and a free one found instead (backlog-prod U2.4).
+func TestPorts(t *testing.T) {
+	held, err := net.Listen("tcp4", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	port := held.Addr().(*net.TCPAddr).Port
+	if PortFree(port) {
+		t.Errorf("port %d is held but looks free", port)
+	}
+	free, err := FreePort()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if free == port || !PortFree(free) {
+		t.Errorf("FreePort gave %d", free)
 	}
 }
