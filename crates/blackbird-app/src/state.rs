@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::table::columns::{ColumnId, ColumnLayout};
 use crate::table::filter::Filter;
-use crate::theme::{Accent, ThemeChoice};
+use crate::theme::{Accent, BackgroundTint, ThemeChoice};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct WindowState {
@@ -77,6 +77,8 @@ pub struct UiState {
     pub theme: ThemeChoice,
     /// The accent colour (Settings › General › Appearance), as in XXplorer.
     pub accent: Accent,
+    /// The dark themes' background tint, as in XXplorer.
+    pub tint: BackgroundTint,
     pub columns: ColumnLayout,
     pub sort: SortState,
     pub tab: Tab,
@@ -316,6 +318,7 @@ impl Default for UiState {
             detail_visible: true,
             theme: ThemeChoice::default(),
             accent: Accent::default(),
+            tint: BackgroundTint::default(),
             columns: ColumnLayout::default(),
             sort: SortState::default(),
             tab: Tab::default(),
@@ -483,6 +486,7 @@ mod tests {
             sidebar_width: 9999.0,
             theme: ThemeChoice::Light,
             accent: crate::theme::Accent::Custom([0xe5, 0x48, 0x4d]),
+            tint: BackgroundTint::Teal,
             ..Default::default()
         };
         s.window = Some(WindowState {

@@ -316,7 +316,14 @@ impl Shell {
         }));
         subs.push(cx.observe_window_appearance(window, |this, window, cx| {
             if this.state.theme == ThemeChoice::System {
-                theme::apply(ThemeChoice::System, this.state.accent, window.appearance(), cx);
+                let s = &this.state;
+                theme::apply(
+                    ThemeChoice::System,
+                    s.accent,
+                    s.tint,
+                    window.appearance(),
+                    cx,
+                );
             }
         }));
         Shell {
@@ -1947,7 +1954,7 @@ impl Shell {
                 self.show_connection_dialog_for(None, window, cx);
             }
             SettingsEvent::Edit(f) => {
-                let (theme, accent) = (self.state.theme, self.state.accent);
+                let look = (self.state.theme, self.state.accent, self.state.tint);
                 let queue = self.state.queue.clone();
                 let disk_was_enabled = self.state.notify_disk;
                 f(&mut self.state);
@@ -1963,8 +1970,9 @@ impl Shell {
                 {
                     e.set_queue(self.state.queue.config());
                 }
-                if self.state.theme != theme || self.state.accent != accent {
-                    theme::apply(self.state.theme, self.state.accent, window.appearance(), cx);
+                if (self.state.theme, self.state.accent, self.state.tint) != look {
+                    let s = &self.state;
+                    theme::apply(s.theme, s.accent, s.tint, window.appearance(), cx);
                 }
                 let (faceted, collapse, freeze) = (
                     self.state.faceted_counts,
@@ -2689,7 +2697,8 @@ impl Shell {
             .pr(px(10.))
             .border_b_1()
             .border_color(p.border)
-            .bg(p.toolbar)
+            // In panels the panel paints it, inside its rounded corners.
+            .when(!p.panels, |d| d.bg(p.toolbar))
             .child(
                 div()
                     .flex_1()
@@ -2920,7 +2929,7 @@ impl Shell {
             .px(px(14.))
             .border_t_1()
             .border_color(p.border)
-            .bg(p.toolbar)
+            .when(!p.panels, |d| d.bg(p.toolbar))
             .text_color(p.text_muted)
             .text_size(px(11.))
             .overflow_hidden()
@@ -3221,8 +3230,8 @@ impl Render for Shell {
                     .w(px(4.))
                     .flex_none()
                     .h_full()
-                    .border_l_1()
-                    .border_color(border)
+                    // In panels the panel's own edge divides; the handle is the gap's.
+                    .when(!p.panels, |d| d.border_l_1().border_color(border))
                     .cursor_col_resize()
                     .hover(move |s| s.bg(accent))
                     .on_mouse_down(
@@ -3279,12 +3288,24 @@ impl Render for Shell {
                         ),
                 );
         }
+        // XXplorer Dark: the content in a rounded panel set into the window.
+        let gap = px(crate::theme::PANEL_GAP);
         let mut main = div()
             .flex()
             .flex_col()
             .flex_1()
             .min_w_0()
-            .h_full()
+            .when(!p.panels, |d| d.h_full())
+            .when(p.panels, |d| {
+                d.my(gap)
+                    .mr(gap)
+                    .when(!self.state.sidebar_visible, |d| d.ml(gap))
+                    .rounded(px(crate::theme::PANEL_RADIUS))
+                    .border_1()
+                    .border_color(p.border)
+                    .bg(p.background)
+                    .overflow_hidden()
+            })
             .child(self.toolbar(&p, cx))
             .child(body);
 
@@ -3298,7 +3319,7 @@ impl Render for Shell {
             .font_family(SANS)
             .font_features(crate::ui::tabular())
             .text_size(px(12.))
-            .bg(p.background)
+            .bg(if p.panels { p.sidebar } else { p.background })
             .text_color(p.text)
             .on_action(cx.listener(|this, _: &Resume, _, cx| this.send(Action::Start, cx)))
             .on_action(cx.listener(|this, _: &Pause, _, cx| this.send(Action::Pause, cx)))

@@ -19,7 +19,7 @@ fn reveal(cx: &mut VisualTestContext, selector: &'static str) -> Bounds<Pixels> 
         if b.center().y < body.bottom() - px(4.) && b.center().y > body.top() + px(4.) {
             return b;
         }
-        let down = b.center().y >= body.bottom();
+        let down = b.center().y > body.center().y;
         cx.simulate_event(ScrollWheelEvent {
             position: body.center(),
             delta: ScrollDelta::Pixels(point(px(0.), if down { px(-60.) } else { px(60.) })),
@@ -269,6 +269,16 @@ fn settings_accent_picker(cx: &mut TestAppContext) {
     let fill = cx.update(|_, cx| palette(cx).accent_fill);
     let choice = shell.read_with(cx, |s, _| s.state.theme);
     assert_eq!(fill, AppTheme::resolve(choice, true).palette.accent_fill);
+
+    // XXplorer's background tints: Teal, the sixth, darkens the window and leans it teal.
+    let before = cx.update(|_, cx| palette(cx).sidebar);
+    let teal = reveal(cx, "tint-5");
+    cx.simulate_click(teal.center(), Modifiers::none());
+    assert_eq!(
+        shell.read_with(cx, |s, _| s.state.tint),
+        blackbird_app::theme::BackgroundTint::Teal
+    );
+    assert_ne!(cx.update(|_, cx| palette(cx).sidebar), before);
 
     // Custom again: the colour last picked, from the colour-code field.
     let custom = reveal(cx, "accent-kind-2");

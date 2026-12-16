@@ -20,8 +20,8 @@ use crate::table::filter::{StatusFilter, TrackerFilter};
 use crate::theme::Palette;
 use crate::ui::{dot, icon, label_color, numerals};
 
-/// XXplorer's UI scale at Plasma's default font size: its design sizes are drawn at 85 %.
-const XX_SCALE: f32 = 0.85;
+// XXplorer's UI scale at Plasma's default font size: its design sizes are drawn at 85 %.
+use crate::theme::XX_SCALE;
 
 /// One of XXplorer's design sizes, in pixels as XXplorer draws it.
 fn xx(design: f32) -> Pixels {

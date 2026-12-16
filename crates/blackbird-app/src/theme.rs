@@ -199,6 +199,108 @@ fn kde_accent(kdeglobals: &str) -> Option<[u8; 3]> {
         .or_else(|| get("Colors:Selection", "BackgroundNormal").and_then(rgb))
 }
 
+/// XXplorer's design sizes are drawn at its 85 % UI scale; the sidebar and panel match it.
+pub const XX_SCALE: f32 = 0.85;
+/// The gap between the window's edge, the sidebar and the content panel ([`Palette::panels`]).
+pub const PANEL_GAP: f32 = 8. * XX_SCALE;
+/// The content panel's corners.
+pub const PANEL_RADIUS: f32 = 10. * XX_SCALE;
+
+/// The dark themes' backgrounds, as XXplorer's Settings › Appearance › Background: the
+/// theme's own, or all but black (under half the theme's brightness) in plain grey or with a
+/// hue barely there, at most 2 levels of 255.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BackgroundTint {
+    #[default]
+    Theme,
+    Neutral,
+    Blue,
+    Violet,
+    Green,
+    Teal,
+    Red,
+    Brown,
+}
+
+impl BackgroundTint {
+    pub const ALL: [BackgroundTint; 8] = [
+        BackgroundTint::Theme,
+        BackgroundTint::Neutral,
+        BackgroundTint::Blue,
+        BackgroundTint::Violet,
+        BackgroundTint::Green,
+        BackgroundTint::Teal,
+        BackgroundTint::Red,
+        BackgroundTint::Brown,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            BackgroundTint::Theme => "Theme's own",
+            BackgroundTint::Neutral => "Neutral",
+            BackgroundTint::Blue => "Blue",
+            BackgroundTint::Violet => "Violet",
+            BackgroundTint::Green => "Green",
+            BackgroundTint::Teal => "Teal",
+            BackgroundTint::Red => "Red",
+            BackgroundTint::Brown => "Brown",
+        }
+    }
+
+    /// The hue leaned toward, in degrees; None for the theme's own and for neutral grey.
+    pub fn hue(self) -> Option<f32> {
+        match self {
+            BackgroundTint::Theme | BackgroundTint::Neutral => None,
+            BackgroundTint::Blue => Some(220.),
+            BackgroundTint::Violet => Some(265.),
+            BackgroundTint::Green => Some(145.),
+            BackgroundTint::Teal => Some(180.),
+            BackgroundTint::Red => Some(0.),
+            BackgroundTint::Brown => Some(28.),
+        }
+    }
+}
+
+/// How dark a tinted background is: this share of the theme's brightness.
+const TINT_DEPTH: f32 = 0.45;
+/// How far a tint leans toward its hue: the leading channel at most this share above grey...
+const TINT_SHARE: f32 = 0.25;
+/// ...and never more than 2 levels of 255, so it is barely there even on a border.
+const TINT_MOST: f32 = 2. / 255.;
+
+/// `colour` at `depth` of its brightness, as plain grey (`hue` None) or leaned toward `hue`
+/// degrees by a hair (XXplorer's `tinted`).
+fn tinted(colour: Hsla, hue: Option<f32>, depth: f32) -> Hsla {
+    let c = colour.to_rgb();
+    let grey = (c.r + c.g + c.b) / 3. * depth;
+    let Some(hue) = hue else {
+        return h(Rgba {
+            r: grey,
+            g: grey,
+            b: grey,
+            a: c.a,
+        });
+    };
+    let pure = Hsla {
+        h: hue / 360.,
+        s: 1.,
+        l: 0.5,
+        a: 1.,
+    }
+    .to_rgb();
+    let mean = (pure.r + pure.g + pure.b) / 3.;
+    // A pure primary sits 2/3 above the mean: scaled so that one reaches the amount.
+    let amount = (TINT_SHARE * grey).min(TINT_MOST) * 1.5;
+    let lean = |part: f32| (grey + amount * (part - mean)).clamp(0., 1.);
+    h(Rgba {
+        r: lean(pure.r),
+        g: lean(pure.g),
+        b: lean(pure.b),
+        a: c.a,
+    })
+}
+
 /// Colors the UI paints with.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
@@ -225,6 +327,9 @@ pub struct Palette {
     /// whatever accent is picked, so downloads never look like errors (a red accent) or idle
     /// text (grey).
     pub rate_down: Hsla,
+    /// XXplorer Dark's shape: the content in a rounded panel set into the window, the sidebar
+    /// flat on the window beside it. Blackbird's theme only.
+    pub panels: bool,
     /// Primary buttons and checked boxes.
     pub accent_fill: Hsla,
     /// Text and marks drawn on `accent_fill`.
@@ -293,6 +398,7 @@ pub fn navy() -> Palette {
         accent_text: h(rgb(0xfafafa)),
         accent_bright: h(rgb(0x7fa8ff)),
         rate_down: h(rgb(0x7fa8ff)),
+        panels: false,
         accent_fill: h(rgb(0x7fa8ff)),
         text_on_accent: h(rgb(0x182a4b)),
         progress: h(rgb(0x7fa8ff)),
@@ -331,6 +437,7 @@ fn console() -> Palette {
         accent_text: h(rgb(t::TEXT)),
         accent_bright: h(rgb(t::ACCENT_BRIGHT)),
         rate_down: h(rgb(t::ACCENT_BRIGHT)),
+        panels: true,
         accent_fill: h(rgb(t::ACCENT_FILL)),
         text_on_accent: h(rgb(t::TEXT_ON_ACCENT)),
         progress: h(rgb(t::PROGRESS)),
@@ -388,6 +495,7 @@ fn from_mkit(t: &Theme) -> Palette {
         accent_text: h(c.accent_text),
         accent_bright: fix(c.focus),
         rate_down: fix(c.focus),
+        panels: false,
         accent_fill: fix(c.focus),
         text_on_accent: bg,
         progress: fix(c.focus),
@@ -425,6 +533,33 @@ impl AppTheme {
         }
     }
 
+    /// With XXplorer's background tint: dark themes' backgrounds darker and leaning toward a
+    /// hue, their borders with the hue. Light and high-contrast themes keep theirs, as do text
+    /// and the accent.
+    pub fn with_tint(mut self, tint: BackgroundTint) -> Self {
+        if !self.dark || self.choice == ThemeChoice::HighContrast || tint == BackgroundTint::Theme {
+            return self;
+        }
+        let hue = tint.hue();
+        let p = &mut self.palette;
+        for colour in [
+            &mut p.background,
+            &mut p.surface,
+            &mut p.zebra,
+            &mut p.hover,
+            &mut p.control_hover,
+            &mut p.track,
+            &mut p.sidebar,
+            &mut p.toolbar,
+        ] {
+            *colour = tinted(*colour, hue, TINT_DEPTH);
+        }
+        for colour in [&mut p.border, &mut p.divider, &mut p.input_border] {
+            *colour = tinted(*colour, hue, 1.);
+        }
+        self
+    }
+
     /// With an accent colour instead of the theme's: highlights, focus rings, primary buttons
     /// and checked boxes take it, readable on every ground. Selected rows stay XXplorer's grey
     /// in Blackbird's theme, and take a tint of the colour in the others. High contrast keeps
@@ -437,7 +572,9 @@ impl AppTheme {
             return self;
         }
         let p = &mut self.palette;
-        let colour = h(rgb((u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)));
+        let colour = h(rgb((u32::from(r) << 16)
+            | (u32::from(g) << 8)
+            | u32::from(b)));
         let light = !self.dark;
         let grounds = [p.background, p.surface, p.zebra, p.sidebar, p.toolbar];
         let bright = readable(colour, &grounds, light);
@@ -503,12 +640,20 @@ fn text_on(c: Hsla) -> Hsla {
 }
 
 /// Install a theme with an accent (and the matching mkit theme) and redraw.
-pub fn apply(choice: ThemeChoice, accent: Accent, appearance: WindowAppearance, cx: &mut App) {
+pub fn apply(
+    choice: ThemeChoice,
+    accent: Accent,
+    tint: BackgroundTint,
+    appearance: WindowAppearance,
+    cx: &mut App,
+) {
     let dark = matches!(
         appearance,
         WindowAppearance::Dark | WindowAppearance::VibrantDark
     );
-    let theme = AppTheme::resolve(choice, dark).with_accent(accent);
+    let theme = AppTheme::resolve(choice, dark)
+        .with_tint(tint)
+        .with_accent(accent);
     mk::set_theme(cx, theme.mkit());
     cx.set_global(theme);
     cx.refresh_windows();
@@ -557,9 +702,14 @@ mod tests {
     fn text_contrast_in_every_theme() {
         for choice in ThemeChoice::ALL {
             for system_dark in [true, false] {
-                for accent in accents() {
-                    let t = AppTheme::resolve(choice, system_dark).with_accent(accent);
-                    let name = format!("{} with {}", t.name, accent.token());
+                for (accent, tint) in accents()
+                    .into_iter()
+                    .flat_map(|a| BackgroundTint::ALL.map(|t| (a, t)))
+                {
+                    let t = AppTheme::resolve(choice, system_dark)
+                        .with_tint(tint)
+                        .with_accent(accent);
+                    let name = format!("{} with {} on {tint:?}", t.name, accent.token());
                     let p = t.palette;
                     let grounds = [
                         ("background", p.background),
@@ -588,10 +738,16 @@ mod tests {
                         // Selected rows paint accent_text on the accent fill, over this ground.
                         let fill = over(p.accent, g);
                         let r = contrast(p.accent_text, fill);
-                        assert!(r >= 4.5, "{name}: accent_text on accent over {gn} is {r:.2}:1");
+                        assert!(
+                            r >= 4.5,
+                            "{name}: accent_text on accent over {gn} is {r:.2}:1"
+                        );
                     }
                     let r = contrast(p.text_on_accent, p.accent_fill);
-                    assert!(r >= 4.5, "{name}: text_on_accent on accent_fill is {r:.2}:1");
+                    assert!(
+                        r >= 4.5,
+                        "{name}: text_on_accent on accent_fill is {r:.2}:1"
+                    );
                 }
             }
         }
@@ -611,6 +767,61 @@ mod tests {
         }
     }
 
+    /// XXplorer's tints: all but black, under half the theme's brightness, a hue barely there
+    /// (at most 3 levels between channels) and pointing the right way; only dark themes.
+    #[test]
+    fn background_tints() {
+        let own = AppTheme::resolve(ThemeChoice::Console, true).palette;
+        let level = |c: Hsla| {
+            let c = c.to_rgb();
+            (c.r + c.g + c.b) / 3.
+        };
+        let spread = |c: Hsla| {
+            let c = c.to_rgb();
+            c.r.max(c.g).max(c.b) - c.r.min(c.g).min(c.b)
+        };
+        let neutral = AppTheme::resolve(ThemeChoice::Console, true)
+            .with_tint(BackgroundTint::Neutral)
+            .palette;
+        assert_eq!(spread(neutral.sidebar), 0.);
+        assert!((level(neutral.background) - level(own.background) * TINT_DEPTH).abs() < 1e-4);
+        let mut seen = Vec::new();
+        for tint in BackgroundTint::ALL
+            .into_iter()
+            .filter(|t| t.hue().is_some())
+        {
+            let p = AppTheme::resolve(ThemeChoice::Console, true)
+                .with_tint(tint)
+                .palette;
+            for (was, now, depth) in [
+                (own.background, p.background, TINT_DEPTH),
+                (own.sidebar, p.sidebar, TINT_DEPTH),
+                (own.border, p.border, 1.),
+            ] {
+                assert!(
+                    (level(now) - level(was) * depth).abs() < 0.5 / 255.,
+                    "{tint:?}"
+                );
+                assert!(spread(now) <= 3.01 / 255. && spread(now) > 0., "{tint:?}");
+            }
+            assert!(level(p.background) < 10. / 255., "{tint:?}: all but black");
+            let hue = p.background.h * 360.;
+            let off = ((hue - tint.hue().unwrap() + 540.) % 360. - 180.).abs();
+            assert!(off < 3., "{tint:?}: hue {hue}");
+            assert_eq!((p.text, p.accent_bright), (own.text, own.accent_bright));
+            seen.push(p.background);
+        }
+        seen.dedup();
+        assert_eq!(seen.len(), 6, "every tint differs");
+        for choice in [ThemeChoice::Light, ThemeChoice::HighContrast] {
+            let plain = AppTheme::resolve(choice, true).palette;
+            let red = AppTheme::resolve(choice, true)
+                .with_tint(BackgroundTint::Red)
+                .palette;
+            assert_eq!(plain, red, "{choice:?}");
+        }
+    }
+
     #[test]
     fn accent_tokens() {
         for accent in accents().into_iter().chain([Accent::Plasma]) {
@@ -627,7 +838,8 @@ mod tests {
 
     #[test]
     fn plasma_accent_from_kdeglobals() {
-        let picked = "[General]\nAccentColor=233,61,100\n[Colors:Selection]\nBackgroundNormal=1,2,3\n";
+        let picked =
+            "[General]\nAccentColor=233,61,100\n[Colors:Selection]\nBackgroundNormal=1,2,3\n";
         assert_eq!(kde_accent(picked), Some([233, 61, 100]));
         let scheme = "[Colors:Selection]\nBackgroundNormal=61,174,233\n";
         assert_eq!(kde_accent(scheme), Some([61, 174, 233]));

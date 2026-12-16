@@ -20,7 +20,7 @@ use crate::actions::{FocusNext, FocusPrevious, SHORTCUTS, keys};
 use crate::limits_dialog::parse_kib;
 use crate::prompt::{CONTEXT, Cancel};
 use crate::state::{UiState, parse_hhmm};
-use crate::theme::{Accent, PRESETS, Palette, ThemeChoice, palette};
+use crate::theme::{Accent, BackgroundTint, PRESETS, Palette, ThemeChoice, palette};
 use crate::ui::{checkbox, icon, mono};
 
 #[path = "settings_activity.rs"]
@@ -1286,6 +1286,7 @@ impl SettingsWindow {
             .gap(px(10.))
             .child(section_title("Appearance"))
             .child(themes)
+            .child(self.tint(p, cx))
             .child(self.accent(p, cx))
             .child(self.row("Peer countries: database file (.mmdb)", "geoip", p, cx))
             .child(hint("DB-IP Lite Country (free, CC BY 4.0) or MaxMind GeoLite2 Country (free account). Blackbird doesn't ship one.", p))
@@ -1328,6 +1329,40 @@ impl SettingsWindow {
                 self.ring(small(p, "set-reset-columns", "Reset columns"), "set-reset-columns", p, cx)
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::ResetColumns))),
             )
+            .into_any_element()
+    }
+
+    /// The dark themes' background, with XXplorer's choices.
+    fn tint(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let current = self.state.tint;
+        let mut tints = div().flex().flex_wrap().gap(px(4.));
+        for (i, tint) in BackgroundTint::ALL.into_iter().enumerate() {
+            let key = format!("tint-{i}");
+            tints = tints.child(
+                self.ring(
+                    chip(p, ("set-tint", i), tint.label(), current == tint),
+                    key.clone(),
+                    p,
+                    cx,
+                )
+                .debug_selector(move || key.clone())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if this.state.tint != tint {
+                        this.edit(move |s| s.tint = tint, cx);
+                    }
+                })),
+            );
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(div().text_color(p.text_muted).child("Background"))
+            .child(tints)
+            .child(hint(
+                "Dark themes only: all but black, with a barely noticeable colour, or the theme's own.",
+                p,
+            ))
             .into_any_element()
     }
 
@@ -1414,7 +1449,10 @@ impl SettingsWindow {
             .child(kinds)
             .child(swatches)
             .children(self.errors.get("accent_hex").map(|e| {
-                div().text_size(px(12.)).text_color(p.danger).child(e.clone())
+                div()
+                    .text_size(px(12.))
+                    .text_color(p.danger)
+                    .child(e.clone())
             }))
             .child(hint(about, p))
             .into_any_element()
@@ -1801,7 +1839,9 @@ impl Render for SettingsWindow {
         let mut nav = div()
             .flex()
             .justify_center()
-            .gap(px(4.))
+            // A narrow window wraps the tabs rather than clipping them.
+            .flex_wrap()
+            .gap(px(2.))
             .px(px(12.))
             .pb(px(8.));
         for sec in Section::ALL {
@@ -1815,7 +1855,11 @@ impl Render for SettingsWindow {
                     cx,
                 )
                 .debug_selector(move || format!("set-nav-{}", sec.label()))
-                .w(px(62.))
+                // As wide as its label, which never wraps ("Notifications" outgrew 62 px).
+                .flex_none()
+                .min_w(px(56.))
+                .px(px(5.))
+                .whitespace_nowrap()
                 .py(px(6.))
                 .flex()
                 .flex_col()
